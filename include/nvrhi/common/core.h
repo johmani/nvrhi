@@ -1,0 +1,1048 @@
+#pragma once
+
+//////////////////////////////////////////////////////////////////////////
+// Includes
+//////////////////////////////////////////////////////////////////////////
+
+#include <stdarg.h>
+#include <initializer_list>
+
+//////////////////////////////////////////////////////////////////////////
+// Assert
+//////////////////////////////////////////////////////////////////////////
+
+#ifdef NDEBUG
+#define CORE_ASSERT(...) ((void)0)
+#else
+void coreAssertFail(const char* expression, const char* file, int line);
+#define CORE_ASSERT(...) ((__VA_ARGS__) ? (void)0 : coreAssertFail(#__VA_ARGS__, __FILE__, __LINE__))
+#endif
+
+// For code that cannot be reached
+#ifdef _MSC_VER
+#define CORE_UNREACHABLE() __assume(0)
+#else
+#define CORE_UNREACHABLE() __builtin_unreachable()
+#endif
+
+//////////////////////////////////////////////////////////////////////////
+// Types
+//////////////////////////////////////////////////////////////////////////
+
+typedef signed char int8;
+typedef unsigned char uint8;
+typedef short int16;
+typedef unsigned short uint16;
+typedef int int32;
+typedef unsigned int uint32;
+#if defined(_MSC_VER)
+typedef long long int64;
+typedef unsigned long long uint64;
+typedef unsigned long long size_t;
+typedef long long ptrdiff_t;
+#else
+typedef __INT64_TYPE__ int64;
+typedef __UINT64_TYPE__ uint64;
+typedef __SIZE_TYPE__ size_t;
+typedef __PTRDIFF_TYPE__ ptrdiff_t;
+#endif
+typedef unsigned char byte;
+typedef uint64 uintptr;
+
+constexpr uint32 c_MaxUint32 = ~uint32(0);
+
+static_assert(sizeof(int8) == 1 && sizeof(uint8) == 1);
+static_assert(sizeof(int16) == 2 && sizeof(uint16) == 2 && sizeof(int32) == 4 && sizeof(uint32) == 4);
+static_assert(sizeof(int64) == 8 && sizeof(uint64) == 8 && sizeof(void*) == 8 && sizeof(size_t) == 8);
+
+typedef decltype(nullptr) NullPtr;
+
+//////////////////////////////////////////////////////////////////////////
+// Compiler intrinsics and macros
+//////////////////////////////////////////////////////////////////////////
+
+#if defined(_MSC_VER)
+extern "C"
+{
+    long _InterlockedIncrement(long volatile*);
+    long _InterlockedDecrement(long volatile*);
+    long _InterlockedCompareExchange(long volatile*, long, long);
+    long _InterlockedExchange(long volatile*, long);
+#if defined(_M_X64)
+    void _mm_pause(void);
+#elif defined(_M_ARM64)
+    void __yield(void);
+#endif
+}
+#pragma intrinsic(_InterlockedIncrement, _InterlockedDecrement, _InterlockedCompareExchange, _InterlockedExchange)
+#endif
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifdef min
+#undef min
+#endif
+#ifdef max
+#undef max
+#endif
+
+//////////////////////////////////////////////////////////////////////////
+// Threading: atomics, Mutex
+//////////////////////////////////////////////////////////////////////////
+
+inline unsigned long atomicIncrement(volatile long* ptr)
+{
+#if defined(_MSC_VER)
+    return (unsigned long)_InterlockedIncrement(ptr);
+#else
+    return (unsigned long)__atomic_add_fetch(ptr, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+inline unsigned long atomicDecrement(volatile long* ptr)
+{
+#if defined(_MSC_VER)
+    return (unsigned long)_InterlockedDecrement(ptr);
+#else
+    return (unsigned long)__atomic_sub_fetch(ptr, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+inline bool atomicCompareExchange(volatile long* ptr, long expected, long desired)
+{
+#if defined(_MSC_VER)
+    return _InterlockedCompareExchange(ptr, desired, expected) == expected;
+#else
+    return __atomic_compare_exchange_n(ptr, &expected, desired, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+#endif
+}
+
+inline void atomicStore(volatile long* ptr, long value)
+{
+#if defined(_MSC_VER)
+    _InterlockedExchange(ptr, value);
+#else
+    __atomic_store_n(ptr, value, __ATOMIC_SEQ_CST);
+#endif
+}
+
+inline void cpuPause()
+{
+#if defined(_MSC_VER)
+#if defined(_M_X64) || defined(_M_IX86)
+    _mm_pause();
+#elif defined(_M_ARM64)
+    __yield();
+#endif
+#elif defined(__x86_64__) || defined(__i386__)
+    __builtin_ia32_pause();
+#elif defined(__aarch64__)
+    __asm__ __volatile__("yield");
+#endif
+}
+
+struct Mutex
+{
+    volatile long state = 0;
+
+    Mutex() {}
+    Mutex(const Mutex&) = delete;
+    Mutex& operator=(const Mutex&) = delete;
+
+    void lock() { while (!atomicCompareExchange(&state, 0, 1)) cpuPause(); }
+    void unlock() { atomicStore(&state, 0); }
+};
+
+struct LockGuard
+{
+    Mutex* mutex;
+    LockGuard(Mutex& m) : mutex(&m) { mutex->lock(); }
+    ~LockGuard() { mutex->unlock(); }
+    LockGuard(const LockGuard&) = delete;
+    LockGuard& operator=(const LockGuard&) = delete;
+};
+
+//////////////////////////////////////////////////////////////////////////
+// Memory
+//////////////////////////////////////////////////////////////////////////
+
+#ifdef CORE_NO_CRT
+extern "C"
+{
+    void* memcpy(void*, const void*, size_t);
+    void* memmove(void*, const void*, size_t);
+    void* memset(void*, int, size_t);
+    int memcmp(const void*, const void*, size_t);
+    size_t strlen(const char*);
+    int strcmp(const char*, const char*);
+}
+#else
+#include <string.h>
+#endif
+
+struct PlacementTag {};
+inline void* operator new(size_t, PlacementTag, void* ptr) noexcept { return ptr; }
+inline void operator delete(void*, PlacementTag, void*) noexcept {}
+
+void* memAlloc(size_t size);
+void memFree(void* ptr);
+
+//////////////////////////////////////////////////////////////////////////
+// Utilities
+//////////////////////////////////////////////////////////////////////////
+
+template <class T> struct RemoveRef      { typedef T type; };
+template <class T> struct RemoveRef<T&>  { typedef T type; };
+template <class T> struct RemoveRef<T&&> { typedef T type; };
+
+template <class A, class B> struct IsSame { static constexpr bool value = false; };
+template <class A> struct IsSame<A, A> { static constexpr bool value = true; };
+
+template <class T> constexpr typename RemoveRef<T>::type&& move(T&& t) noexcept { return static_cast<typename RemoveRef<T>::type&&>(t); }
+template <class T> constexpr T&& forward(typename RemoveRef<T>::type& t) noexcept { return static_cast<T&&>(t); }
+template <class T> constexpr void swap(T& a, T& b) { T t = move(a); a = move(b); b = move(t); }
+inline int floorToInt(float v) { int i = (int)v; return i - (v < (float)i ? 1 : 0); }
+inline int ceilToInt(float v) { int i = (int)v; return i + (v > (float)i ? 1 : 0); }
+
+template <class T> constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
+template <class T> constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
+
+//////////////////////////////////////////////////////////////////////////
+// Containers: Pair, Array, StaticArray
+//////////////////////////////////////////////////////////////////////////
+
+template <class A, class B>
+struct Pair
+{
+    A first;
+    B second;
+
+    Pair() : first(), second() {}
+    Pair(const A& a, const B& b) : first(a), second(b) {}
+};
+
+template <class T>
+struct Array
+{
+    T* m_data = nullptr;
+    size_t m_size = 0;
+    size_t m_capacity = 0;
+
+    Array() {}
+
+    explicit Array(size_t n) { resize(n); }
+
+    Array(size_t n, const T& v) { resize(n, v); }
+
+    Array(const Array& o)
+    {
+        reserve(o.m_size);
+        for (size_t i = 0; i < o.m_size; i++)
+            new (PlacementTag{}, m_data + i) T(o.m_data[i]);
+        m_size = o.m_size;
+    }
+
+    Array(Array&& o) noexcept : m_data(o.m_data), m_size(o.m_size), m_capacity(o.m_capacity)
+    {
+        o.m_data = nullptr;
+        o.m_size = 0;
+        o.m_capacity = 0;
+    }
+
+    Array(std::initializer_list<T> il)
+    {
+        reserve(il.size());
+        for (const T& v : il)
+            new (PlacementTag{}, m_data + m_size++) T(v);
+    }
+
+    ~Array()
+    {
+        clear();
+        memFree(m_data);
+    }
+
+    Array& operator=(const Array& o)
+    {
+        if (this != &o)
+        {
+            clear();
+            reserve(o.m_size);
+            for (size_t i = 0; i < o.m_size; i++)
+                new (PlacementTag{}, m_data + i) T(o.m_data[i]);
+            m_size = o.m_size;
+        }
+        return *this;
+    }
+
+    Array& operator=(Array&& o) noexcept
+    {
+        if (this != &o)
+        {
+            clear();
+            memFree(m_data);
+            m_data = o.m_data;
+            m_size = o.m_size;
+            m_capacity = o.m_capacity;
+            o.m_data = nullptr;
+            o.m_size = 0;
+            o.m_capacity = 0;
+        }
+        return *this;
+    }
+
+    bool operator==(const Array& o) const
+    {
+        if (m_size != o.m_size)
+            return false;
+        for (size_t i = 0; i < m_size; i++)
+            if (!(m_data[i] == o.m_data[i]))
+                return false;
+        return true;
+    }
+
+    bool operator!=(const Array& o) const { return !(*this == o); }
+
+    size_t size() const { return m_size; }
+    size_t capacity() const { return m_capacity; }
+    bool empty() const { return m_size == 0; }
+    T* data() { return m_data; }
+    const T* data() const { return m_data; }
+    T* begin() { return m_data; }
+    T* end() { return m_data + m_size; }
+    const T* begin() const { return m_data; }
+    const T* end() const { return m_data + m_size; }
+    T& front() { CORE_ASSERT(m_size > 0); return m_data[0]; }
+    const T& front() const { CORE_ASSERT(m_size > 0); return m_data[0]; }
+    T& back() { CORE_ASSERT(m_size > 0); return m_data[m_size - 1]; }
+    const T& back() const { CORE_ASSERT(m_size > 0); return m_data[m_size - 1]; }
+    T& operator[](size_t i) { CORE_ASSERT(i < m_size); return m_data[i]; }
+    const T& operator[](size_t i) const { CORE_ASSERT(i < m_size); return m_data[i]; }
+
+    void reserve(size_t n)
+    {
+        static_assert(alignof(T) <= 16, "Array: over-aligned types are not supported");
+        if (n <= m_capacity)
+            return;
+        CORE_ASSERT(n <= (size_t)-1 / sizeof(T));
+        T* p = (T*)memAlloc(n * sizeof(T));
+        for (size_t i = 0; i < m_size; i++)
+        {
+            new (PlacementTag{}, p + i) T(move(m_data[i]));
+            m_data[i].~T();
+        }
+        memFree(m_data);
+        m_data = p;
+        m_capacity = n;
+    }
+
+    void push_back(const T& v)
+    {
+        if (m_size == m_capacity)
+        {
+            T copy(v);
+            reserve(m_capacity ? m_capacity * 2 : 4);
+            new (PlacementTag{}, m_data + m_size++) T(move(copy));
+            return;
+        }
+        new (PlacementTag{}, m_data + m_size++) T(v);
+    }
+
+    void push_back(T&& v)
+    {
+        if (m_size == m_capacity)
+        {
+            T moved(move(v));
+            reserve(m_capacity ? m_capacity * 2 : 4);
+            new (PlacementTag{}, m_data + m_size++) T(move(moved));
+            return;
+        }
+        new (PlacementTag{}, m_data + m_size++) T(move(v));
+    }
+
+    T& emplace_back()
+    {
+        if (m_size == m_capacity)
+            reserve(m_capacity ? m_capacity * 2 : 4);
+        new (PlacementTag{}, m_data + m_size) T();
+        return m_data[m_size++];
+    }
+
+    void pop_back()
+    {
+        CORE_ASSERT(m_size > 0);
+        m_data[--m_size].~T();
+    }
+
+    void clear()
+    {
+        for (size_t i = 0; i < m_size; i++)
+            m_data[i].~T();
+        m_size = 0;
+    }
+
+    void resize(size_t n)
+    {
+        if (n < m_size)
+        {
+            for (size_t i = n; i < m_size; i++)
+                m_data[i].~T();
+        }
+        else
+        {
+            reserve(n);
+            for (size_t i = m_size; i < n; i++)
+                new (PlacementTag{}, m_data + i) T();
+        }
+        m_size = n;
+    }
+
+    void resize(size_t n, const T& v)
+    {
+        if (n < m_size)
+        {
+            for (size_t i = n; i < m_size; i++)
+                m_data[i].~T();
+        }
+        else
+        {
+            T copy(v);
+            reserve(n);
+            for (size_t i = m_size; i < n; i++)
+                new (PlacementTag{}, m_data + i) T(copy);
+        }
+        m_size = n;
+    }
+};
+
+template <typename T, uint32 N>
+struct StaticArray
+{
+    enum { max_elements = N };
+
+    typedef T value_type;
+    typedef size_t size_type;
+    typedef T& reference;
+    typedef const T& const_reference;
+    typedef T* pointer;
+    typedef const T* const_pointer;
+    typedef T* iterator;
+    typedef const T* const_iterator;
+
+    StaticArray()
+        : current_size(0)
+    { }
+
+    StaticArray(size_t size)
+        : current_size(size)
+    {
+        CORE_ASSERT(size <= max_elements);
+    }
+
+    StaticArray(std::initializer_list<T> il)
+        : current_size(0)
+    {
+        for(auto i : il)
+            push_back(i);
+    }
+
+    reference operator[] (size_type pos)
+    {
+        CORE_ASSERT(pos < current_size);
+        return m_data[pos];
+    }
+
+    const_reference operator[] (size_type pos) const
+    {
+        CORE_ASSERT(pos < current_size);
+        return m_data[pos];
+    }
+
+    reference front() noexcept                  { return m_data[0]; }
+    const_reference front() const noexcept      { return m_data[0]; }
+    reference back() noexcept                   { return m_data[current_size - 1]; }
+    const_reference back() const noexcept       { return m_data[current_size - 1]; }
+
+    pointer data() noexcept                     { return m_data; }
+    const_pointer data() const noexcept         { return m_data; }
+    iterator begin() noexcept                   { return m_data; }
+    const_iterator begin() const noexcept       { return m_data; }
+    const_iterator cbegin() const noexcept      { return m_data; }
+    iterator end() noexcept                     { return m_data + current_size; }
+    const_iterator end() const noexcept         { return m_data + current_size; }
+    const_iterator cend() const noexcept        { return m_data + current_size; }
+
+    bool empty() const noexcept                 { return current_size == 0; }
+    size_t size() const noexcept                { return current_size; }
+    constexpr size_t max_size() const noexcept  { return max_elements; }
+
+    void fill(const T& value) noexcept
+    {
+        for (size_type i = 0; i < max_elements; i++)
+            m_data[i] = value;
+        current_size = max_elements;
+    }
+
+    void swap(StaticArray& other) noexcept
+    {
+        for (size_type i = 0; i < max_elements; i++)
+            ::swap(m_data[i], other.m_data[i]);
+        ::swap(current_size, other.current_size);
+    }
+
+    void push_back(const T& value) noexcept
+    {
+        CORE_ASSERT(current_size < max_elements);
+        *(data() + current_size) = value;
+        current_size++;
+    }
+
+    void push_back(T&& value) noexcept
+    {
+        CORE_ASSERT(current_size < max_elements);
+        *(data() + current_size) = move(value);
+        current_size++;
+    }
+
+    void pop_back() noexcept
+    {
+        CORE_ASSERT(current_size > 0);
+        current_size--;
+    }
+
+    void resize(size_type new_size) noexcept
+    {
+        CORE_ASSERT(new_size <= max_elements);
+
+        if (current_size > new_size)
+        {
+            for (size_type i = new_size; i < current_size; i++)
+                *(data() + i) = T{};
+        }
+        else
+        {
+            for (size_type i = current_size; i < new_size; i++)
+                *(data() + i) = T{};
+        }
+
+        current_size = new_size;
+    }
+
+    reference emplace_back() noexcept
+    {
+        CORE_ASSERT(current_size < max_elements);
+        ++current_size;
+        back() = T{};
+        return back();
+    }
+
+private:
+    T m_data[N] = {};
+    size_type current_size = 0;
+};
+
+//////////////////////////////////////////////////////////////////////////
+// String and formatting
+//////////////////////////////////////////////////////////////////////////
+
+struct String
+{
+    char* m_data = nullptr;
+    size_t m_size = 0;
+
+    String() {}
+
+    String(const char* s)
+    {
+        if (s)
+            assign(s, strlen(s));
+    }
+
+    String(const char* s, size_t n)
+    {
+        CORE_ASSERT(s || n == 0);
+        assign(s, n);
+    }
+
+    String(const String& o)
+    {
+        if (o.m_size)
+            assign(o.m_data, o.m_size);
+    }
+
+    String(String&& o) noexcept : m_data(o.m_data), m_size(o.m_size)
+    {
+        o.m_data = nullptr;
+        o.m_size = 0;
+    }
+
+    ~String() { memFree(m_data); }
+
+    String& operator=(const String& o)
+    {
+        if (this != &o)
+            assign(o.m_data, o.m_size);
+        return *this;
+    }
+
+    String& operator=(String&& o) noexcept
+    {
+        if (this != &o)
+        {
+            memFree(m_data);
+            m_data = o.m_data;
+            m_size = o.m_size;
+            o.m_data = nullptr;
+            o.m_size = 0;
+        }
+        return *this;
+    }
+
+    String& operator=(const char* s)
+    {
+        assign(s, s ? strlen(s) : 0);
+        return *this;
+    }
+
+    const char* c_str() const { return m_data ? m_data : ""; }
+    size_t size() const { return m_size; }
+    bool empty() const { return m_size == 0; }
+
+    String& operator+=(const String& o)
+    {
+        append(o.m_data, o.m_size);
+        return *this;
+    }
+
+    String& operator+=(const char* s)
+    {
+        if (s)
+            append(s, strlen(s));
+        return *this;
+    }
+
+    friend String operator+(const String& a, const String& b) { String r(a); r += b; return r; }
+    friend String operator+(const String& a, const char* b) { String r(a); r += b; return r; }
+    friend String operator+(const char* a, const String& b) { String r(a); r += b; return r; }
+
+    bool operator==(const String& o) const { return m_size == o.m_size && (m_size == 0 || memcmp(m_data, o.m_data, m_size) == 0); }
+    bool operator!=(const String& o) const { return !(*this == o); }
+    bool operator==(const char* s) const { return strcmp(c_str(), s ? s : "") == 0; }
+    bool operator!=(const char* s) const { return !(*this == s); }
+
+private:
+    void assign(const char* s, size_t n)
+    {
+        if (s == m_data && n == m_size)
+            return;
+        char* p = nullptr;
+        if (n)
+        {
+            p = (char*)memAlloc(n + 1);
+            memcpy(p, s, n);
+            p[n] = 0;
+        }
+        memFree(m_data);
+        m_data = p;
+        m_size = n;
+    }
+
+    void append(const char* s, size_t n)
+    {
+        if (!n)
+            return;
+        char* p = (char*)memAlloc(m_size + n + 1);
+        if (m_size)
+            memcpy(p, m_data, m_size);
+        memcpy(p + m_size, s, n);
+        p[m_size + n] = 0;
+        memFree(m_data);
+        m_data = p;
+        m_size += n;
+    }
+};
+
+struct FormatOut
+{
+    char* buf;
+    size_t cap;
+    size_t len;
+
+    void put(char c)
+    {
+        if (len + 1 < cap)
+            buf[len] = c;
+        len++;
+    }
+
+    void fill(char c, size_t count)
+    {
+        while (count--)
+            put(c);
+    }
+
+    void write(const char* s, size_t n)
+    {
+        for (size_t i = 0; i < n; i++)
+            put(s[i]);
+    }
+};
+
+inline size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
+{
+    FormatOut out = { buf, cap, 0 };
+
+    for (const char* p = fmt; *p; p++)
+    {
+        if (*p != '%')
+        {
+            out.put(*p);
+            continue;
+        }
+
+        p++;
+
+        bool left = false;
+        bool zero = false;
+        for (;; p++)
+        {
+            if (*p == '-')
+                left = true;
+            else if (*p == '0')
+                zero = true;
+            else
+                break;
+        }
+
+        int width = 0;
+        if (*p == '*')
+        {
+            width = va_arg(args, int);
+            if (width < 0)
+            {
+                left = true;
+                width = -width;
+            }
+            p++;
+        }
+        else
+        {
+            while (*p >= '0' && *p <= '9')
+                width = width * 10 + (*p++ - '0');
+        }
+
+        int prec = -1;
+        if (*p == '.')
+        {
+            p++;
+            prec = 0;
+            if (*p == '*')
+            {
+                prec = va_arg(args, int);
+                p++;
+            }
+            else
+            {
+                while (*p >= '0' && *p <= '9')
+                    prec = prec * 10 + (*p++ - '0');
+            }
+        }
+
+        int size = 0;
+        if (*p == 'l')
+        {
+            p++;
+            size = 1;
+            if (*p == 'l')
+            {
+                p++;
+                size = 2;
+            }
+        }
+        else if (*p == 'z')
+        {
+            p++;
+            size = 3;
+        }
+        else if (*p == 'h')
+        {
+            p++;
+            size = -1;
+            if (*p == 'h')
+            {
+                p++;
+                size = -2;
+            }
+        }
+
+        char spec = *p;
+        if (!spec)
+        {
+            out.put('%');
+            break;
+        }
+
+        if (spec == 'd' || spec == 'i' || spec == 'u' || spec == 'x' || spec == 'X')
+        {
+            unsigned long long v;
+            bool neg = false;
+
+            if (spec == 'd' || spec == 'i')
+            {
+                long long sv;
+                if (size == 2) sv = va_arg(args, long long);
+                else if (size == 1) sv = va_arg(args, long);
+                else if (size == 3) sv = va_arg(args, ptrdiff_t);
+                else if (size == -1) sv = (short)va_arg(args, int);
+                else if (size == -2) sv = (signed char)va_arg(args, int);
+                else sv = va_arg(args, int);
+
+                neg = sv < 0;
+                v = neg ? 0ull - (unsigned long long)sv : (unsigned long long)sv;
+            }
+            else
+            {
+                if (size == 2) v = va_arg(args, unsigned long long);
+                else if (size == 1) v = va_arg(args, unsigned long);
+                else if (size == 3) v = va_arg(args, size_t);
+                else if (size == -1) v = (unsigned short)va_arg(args, unsigned int);
+                else if (size == -2) v = (unsigned char)va_arg(args, unsigned int);
+                else v = va_arg(args, unsigned int);
+            }
+
+            const unsigned long long base = (spec == 'x' || spec == 'X') ? 16 : 10;
+            const char* digits = spec == 'X' ? "0123456789ABCDEF" : "0123456789abcdef";
+
+            char tmp[24];
+            size_t i = sizeof(tmp);
+            do
+            {
+                tmp[--i] = digits[v % base];
+                v /= base;
+            } while (v);
+
+            size_t n = sizeof(tmp) - i;
+            if (prec == 0 && n == 1 && tmp[i] == '0')
+                n = 0;
+
+            size_t zeros = (prec >= 0 && (size_t)prec > n) ? (size_t)prec - n : 0;
+            size_t total = n + zeros + (neg ? 1 : 0);
+            if (zero && !left && prec < 0 && width > 0 && (size_t)width > total)
+                zeros += (size_t)width - total;
+
+            total = n + zeros + (neg ? 1 : 0);
+            size_t spaces = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0;
+
+            if (!left)
+                out.fill(' ', spaces);
+            if (neg)
+                out.put('-');
+            out.fill('0', zeros);
+            out.write(tmp + i, n);
+            if (left)
+                out.fill(' ', spaces);
+        }
+        else if (spec == 's' || spec == 'c')
+        {
+            char ch;
+            const char* str;
+            size_t n = 0;
+
+            if (spec == 'c')
+            {
+                ch = (char)va_arg(args, int);
+                str = &ch;
+                n = 1;
+            }
+            else
+            {
+                str = va_arg(args, const char*);
+                if (!str)
+                    str = "(null)";
+                while (str[n] && (prec < 0 || n < (size_t)prec))
+                    n++;
+            }
+
+            size_t spaces = (width > 0 && (size_t)width > n) ? (size_t)width - n : 0;
+            if (!left)
+                out.fill(' ', spaces);
+            out.write(str, n);
+            if (left)
+                out.fill(' ', spaces);
+        }
+        else if (spec == '%')
+        {
+            out.put('%');
+        }
+        else
+        {
+            CORE_ASSERT(!"formatString: unsupported conversion");
+            out.put('%');
+            out.put(spec);
+        }
+    }
+
+    if (cap)
+        buf[out.len < cap ? out.len : cap - 1] = 0;
+
+    return out.len;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 1, 2)))
+#endif
+inline String formatString(const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    va_list copy;
+    va_copy(copy, args);
+    size_t len = formatBuffer(nullptr, 0, fmt, copy);
+    va_end(copy);
+
+    String result;
+    if (len)
+    {
+        char* p = (char*)memAlloc(len + 1);
+        formatBuffer(p, len + 1, fmt, args);
+        result = String(p, len);
+        memFree(p);
+    }
+    va_end(args);
+    return result;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Hashing
+//////////////////////////////////////////////////////////////////////////
+
+inline size_t hashMix(uint64 x)
+{
+    x ^= x >> 32;
+    x *= 0x9E3779B97F4A7C15ull;
+    x ^= x >> 29;
+    return (size_t)x;
+}
+
+template <class T> inline size_t hashValue(const T& v)
+{
+    static_assert(!__is_class(T) && !__is_union(T) && sizeof(T) <= 8, "hashValue: add an overload for this type");
+    uint64 x = 0;
+    memcpy(&x, &v, sizeof(T));
+    return hashMix(x);
+}
+
+template <class T> inline void hash_combine(size_t& seed, const T& v)
+{
+    seed ^= hashValue(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// HashMap
+//////////////////////////////////////////////////////////////////////////
+
+template <class K, class V>
+struct HashMap
+{
+    typedef Pair<K, V> Entry;
+
+    Array<Entry> m_entries;
+    uint32* m_table = nullptr;
+    size_t m_tableSize = 0;
+
+    HashMap() {}
+    HashMap(const HashMap&) = delete;
+    HashMap& operator=(const HashMap&) = delete;
+    ~HashMap() { memFree(m_table); }
+
+    size_t size() const { return m_entries.size(); }
+    bool empty() const { return m_entries.empty(); }
+    Entry* begin() { return m_entries.begin(); }
+    Entry* end() { return m_entries.end(); }
+    const Entry* begin() const { return m_entries.begin(); }
+    const Entry* end() const { return m_entries.end(); }
+
+    void clear()
+    {
+        m_entries.clear();
+        if (m_table)
+            memset(m_table, 0, m_tableSize * sizeof(uint32));
+    }
+
+    Entry* find(const K& key)
+    {
+        if (!m_tableSize)
+            return end();
+        size_t mask = m_tableSize - 1;
+        for (size_t i = hashValue(key) & mask; ; i = (i + 1) & mask)
+        {
+            uint32 slot = m_table[i];
+            if (!slot)
+                return end();
+            if (m_entries[slot - 1].first == key)
+                return &m_entries[slot - 1];
+        }
+    }
+
+    const Entry* find(const K& key) const { return const_cast<HashMap*>(this)->find(key); }
+
+    const V& at(const K& key) const
+    {
+        const Entry* e = find(key);
+        CORE_ASSERT(e != end());
+        return e->second;
+    }
+
+    V& operator[](const K& key)
+    {
+        size_t h = hashValue(key);
+        if (m_tableSize)
+        {
+            size_t mask = m_tableSize - 1;
+            for (size_t i = h & mask; m_table[i]; i = (i + 1) & mask)
+            {
+                if (m_entries[m_table[i] - 1].first == key)
+                    return m_entries[m_table[i] - 1].second;
+            }
+        }
+
+        if ((m_entries.size() + 1) * 2 > m_tableSize)
+            rehash(m_tableSize ? m_tableSize * 2 : 16);
+
+        m_entries.push_back(Entry(key, V()));
+
+        size_t mask = m_tableSize - 1;
+        size_t i = h & mask;
+        while (m_table[i])
+            i = (i + 1) & mask;
+        m_table[i] = (uint32)m_entries.size();
+        return m_entries.back().second;
+    }
+
+    bool insert(const K& key, const V& value)
+    {
+        if (find(key) != end())
+            return false;
+        (*this)[key] = value;
+        return true;
+    }
+
+private:
+    void rehash(size_t newSize)
+    {
+        memFree(m_table);
+        m_table = (uint32*)memAlloc(newSize * sizeof(uint32));
+        memset(m_table, 0, newSize * sizeof(uint32));
+        m_tableSize = newSize;
+
+        size_t mask = newSize - 1;
+        for (size_t index = 0; index < m_entries.size(); index++)
+        {
+            size_t i = hashValue(m_entries[index].first) & mask;
+            while (m_table[i])
+                i = (i + 1) & mask;
+            m_table[i] = (uint32)(index + 1);
+        }
+    }
+};

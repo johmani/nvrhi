@@ -2,7 +2,7 @@
 
 <AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
 
-    <Type Name="nvrhi::static_vector&lt;*,*&gt;">
+    <Type Name="StaticArray&lt;*,*&gt;">
         <DisplayString>{{ size={current_size} }}</DisplayString>
         <Expand>
             <ArrayItems>

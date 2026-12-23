@@ -23,12 +23,10 @@
 #include "d3d11-backend.h"
 
 #include <nvrhi/utils.h>
-#include <sstream>
-#include <iomanip>
 
 namespace nvrhi::d3d11
 {
-    void Context::error(const std::string& message) const
+    void Context::error(const String& message) const
     {
         messageCallback->message(MessageSeverity::Error, message.c_str());
     }
@@ -40,6 +38,7 @@ namespace nvrhi::d3d11
 
     DeviceHandle createDevice(const DeviceDesc& desc)
     {
+        IDevice::api = GraphicsAPI::D3D11;
         Device* device = new Device(desc);
         return DeviceHandle::Create(device);
     }
@@ -81,28 +80,6 @@ namespace nvrhi::d3d11
         }
 #endif
 
-#if NVRHI_WITH_AFTERMATH
-        if (desc.aftermathEnabled)
-        {
-            auto CheckAftermathResult = [this](GFSDK_Aftermath_Result result)
-            {
-                if (!GFSDK_Aftermath_SUCCEED(result))
-                {
-                    std::stringstream ss;
-                    ss << "Aftermath initialize call failed, result = 0x" << std::hex << std::setw(8) << result;
-                    m_Context.error(ss.str());
-                    return false;
-                }
-                return true;
-            };
-            const uint32_t aftermathFlags = GFSDK_Aftermath_FeatureFlags_EnableMarkers | GFSDK_Aftermath_FeatureFlags_EnableResourceTracking | GFSDK_Aftermath_FeatureFlags_GenerateShaderDebugInfo | GFSDK_Aftermath_FeatureFlags_EnableShaderErrorReporting;
-            bool success = CheckAftermathResult(GFSDK_Aftermath_DX11_Initialize(GFSDK_Aftermath_Version_API, aftermathFlags, m_Context.device));
-            if (success)
-                success = CheckAftermathResult(GFSDK_Aftermath_DX11_CreateContextHandle(m_Context.immediateContext, &m_Context.aftermathContext));
-            if (success)
-                m_AftermathEnabled = true;
-        }
-#endif
 
         D3D11_BUFFER_DESC bufferDesc = {};
         bufferDesc.ByteWidth = c_MaxPushConstantSize;
@@ -113,9 +90,7 @@ namespace nvrhi::d3d11
 
         if (FAILED(res))
         {
-            std::stringstream ss;
-            ss << "CreateBuffer call failed for the push constants buffer, HRESULT = 0x" << std::hex << std::setw(8) << res;
-            m_Context.error(ss.str());
+            m_Context.error(formatString("CreateBuffer call failed for the push constants buffer, HRESULT = 0x%08x", (unsigned)res));
         }
 
         m_ImmediateCommandList = CommandListHandle::Create(new CommandList(m_Context, this, CommandListParameters()));   
@@ -123,20 +98,10 @@ namespace nvrhi::d3d11
 
     Device::~Device()
     {
-        // Release the command list so that it unregisters the Aftermath marker tracker before the device is destroyed
         m_ImmediateCommandList = nullptr;
-
-#if NVRHI_WITH_AFTERMATH
-        if (m_Context.aftermathContext)
-        {
-            GFSDK_Aftermath_ReleaseContextHandle(m_Context.aftermathContext);
-            m_Context.aftermathContext = nullptr;
-        }
-        m_AftermathEnabled = false;
-#endif
     }
 
-    GraphicsAPI Device::getGraphicsAPI()
+    GraphicsAPI getGraphicsAPI(Device* device)
     {
         return GraphicsAPI::D3D11;
     }
@@ -156,30 +121,30 @@ namespace nvrhi::d3d11
         }
     }
 
-    HeapHandle Device::createHeap(const HeapDesc&)
+    HeapHandle createHeap(Device* device, const HeapDesc&)
     {
         utils::NotSupported();
         return nullptr;
     }
 
-    CommandListHandle Device::createCommandList(const CommandListParameters& params)
+    CommandListHandle createCommandList(Device* device, const CommandListParameters& params)
     {
         if (!params.enableImmediateExecution)
         {
-            m_Context.error("Deferred command lists are not supported by the D3D11 backend.");
+            device->m_Context.error("Deferred command lists are not supported by the D3D11 backend.");
             return nullptr;
         }
 
         if (params.queueType != CommandQueue::Graphics)
         {
-            m_Context.error("Non-graphics queues are not supported by the D3D11 backend.");
+            device->m_Context.error("Non-graphics queues are not supported by the D3D11 backend.");
             return nullptr;
         }
         
-        return m_ImmediateCommandList;
+        return device->m_ImmediateCommandList;
     }
 
-    void Device::getTextureTiling(ITexture* texture, uint32_t* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32_t* subresourceTilingsNum, SubresourceTiling* subresourceTilings)
+    void getTextureTiling(Device* device, ITexture* texture, uint32* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32* subresourceTilingsNum, SubresourceTiling* subresourceTilings)
     {
         (void)texture;
         (void)numTiles;
@@ -191,7 +156,7 @@ namespace nvrhi::d3d11
         utils::NotSupported();
     }
 
-    void Device::updateTextureTileMappings(ITexture* texture, const TextureTilesMapping* tileMappings, uint32_t numTileMappings, CommandQueue executionQueue)
+    void updateTextureTileMappings(Device* device, ITexture* texture, const TextureTilesMapping* tileMappings, uint32 numTileMappings, CommandQueue executionQueue)
     {
         (void)texture;
         (void)tileMappings;
@@ -201,7 +166,7 @@ namespace nvrhi::d3d11
         utils::NotSupported();
     }
 
-    SamplerFeedbackTextureHandle Device::createSamplerFeedbackTexture(ITexture* pairedTexture, const SamplerFeedbackTextureDesc& desc)
+    SamplerFeedbackTextureHandle createSamplerFeedbackTexture(Device* device, ITexture* pairedTexture, const SamplerFeedbackTextureDesc& desc)
     {
         (void)pairedTexture;
         (void)desc;
@@ -211,7 +176,7 @@ namespace nvrhi::d3d11
         return nullptr;
     }
 
-    SamplerFeedbackTextureHandle Device::createSamplerFeedbackForNativeTexture(ObjectType objectType, Object texture, ITexture* pairedTexture)
+    SamplerFeedbackTextureHandle createSamplerFeedbackForNativeTexture(Device* device, ObjectType objectType, Object texture, ITexture* pairedTexture)
     {
         (void)objectType;
         (void)texture;
@@ -222,7 +187,7 @@ namespace nvrhi::d3d11
         return nullptr;
     }
 
-    bool Device::queryFeatureSupport(Feature feature, void* pInfo, size_t infoSize)
+    bool queryFeatureSupport(Device* device, Feature feature, void* pInfo, size_t infoSize)
     {
         (void)pInfo;
         (void)infoSize;
@@ -232,9 +197,9 @@ namespace nvrhi::d3d11
         case Feature::DeferredCommandLists:
             return false;
         case Feature::SinglePassStereo:
-            return m_SinglePassStereoSupported;
+            return device->m_SinglePassStereoSupported;
         case Feature::FastGeometryShader:
-            return m_FastGeometryShaderSupported;
+            return device->m_FastGeometryShaderSupported;
         case Feature::ConservativeRasterization:
 #if NVRHI_D3D11_WITH_NVAPI
             return true;
@@ -242,22 +207,22 @@ namespace nvrhi::d3d11
             return false;
 #endif
         case Feature::ConstantBufferRanges:
-            return m_Context.immediateContext1 != nullptr;
+            return device->m_Context.immediateContext1 != nullptr;
         case Feature::HlslExtensionUAV:
-            return m_HlslExtensionsSupported;
+            return device->m_HlslExtensionsSupported;
         default:
             return false;
         }
     }
 
-    FormatSupport Device::queryFormatSupport(Format format)
+    FormatSupport queryFormatSupport(Device* device, Format format)
     {
         const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
 
         FormatSupport result = FormatSupport::None;
 
         UINT flags = 0;
-        m_Context.device->CheckFormatSupport(formatMapping.rtvFormat, &flags);
+        device->m_Context.device->CheckFormatSupport(formatMapping.rtvFormat, &flags);
 
         if (flags & D3D11_FORMAT_SUPPORT_BUFFER)
             result = result | FormatSupport::Buffer;
@@ -273,7 +238,7 @@ namespace nvrhi::d3d11
         if (formatMapping.srvFormat != formatMapping.rtvFormat)
         {
             flags = 0;
-            m_Context.device->CheckFormatSupport(formatMapping.srvFormat, &flags);
+            device->m_Context.device->CheckFormatSupport(formatMapping.srvFormat, &flags);
         }
 
         if (flags & D3D11_FORMAT_SUPPORT_IA_INDEX_BUFFER)
@@ -288,7 +253,7 @@ namespace nvrhi::d3d11
         D3D11_FEATURE_DATA_FORMAT_SUPPORT2 featureData = {};
         featureData.InFormat = formatMapping.srvFormat;
         
-        m_Context.device->CheckFeatureSupport(D3D11_FEATURE_FORMAT_SUPPORT2, &featureData, sizeof(featureData));
+        device->m_Context.device->CheckFeatureSupport(D3D11_FEATURE_FORMAT_SUPPORT2, &featureData, sizeof(featureData));
 
         if (featureData.OutFormatSupport2 & D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_ADD)
             result = result | FormatSupport::ShaderAtomic;
@@ -300,83 +265,83 @@ namespace nvrhi::d3d11
         return result;
     }
 
-    rt::PipelineHandle Device::createRayTracingPipeline(const rt::PipelineDesc&)
+    rt::PipelineHandle createRayTracingPipeline(Device* device, const rt::PipelineDesc&)
     {
         return nullptr;
     }
 
-    rt::OpacityMicromapHandle Device::createOpacityMicromap(const rt::OpacityMicromapDesc& )
+    rt::OpacityMicromapHandle createOpacityMicromap(Device* device, const rt::OpacityMicromapDesc& )
     {
         utils::NotSupported();
         return nullptr;
     }
     
-    rt::AccelStructHandle Device::createAccelStruct(const rt::AccelStructDesc&)
+    rt::AccelStructHandle createAccelStruct(Device* device, const rt::AccelStructDesc&)
     {
         return nullptr;
     }
 
-    bool Device::queryTopLevelAccelStructPrebuildInfo(const rt::AccelStructDesc&,
-        uint32_t, rt::AccelStructPrebuildInfo&)
+    bool queryTopLevelAccelStructPrebuildInfo(Device* device, const rt::AccelStructDesc&,
+        uint32, rt::AccelStructPrebuildInfo&)
     {
         utils::NotSupported();
         return false;
     }
 
-    MemoryRequirements Device::getAccelStructMemoryRequirements(rt::IAccelStruct*)
+    MemoryRequirements getAccelStructMemoryRequirements(Device* device, rt::IAccelStruct*)
     {
         utils::NotSupported();
         return MemoryRequirements();
     }
 
-    rt::cluster::OperationSizeInfo Device::getClusterOperationSizeInfo(const rt::cluster::OperationParams&)
+    rt::cluster::OperationSizeInfo getClusterOperationSizeInfo(Device* device, const rt::cluster::OperationParams&)
     {
         utils::NotSupported();
         return rt::cluster::OperationSizeInfo();
     }
 
-    bool Device::bindAccelStructMemory(rt::IAccelStruct*, IHeap*, uint64_t)
+    bool bindAccelStructMemory(Device* device, rt::IAccelStruct*, IHeap*, uint64)
     {
         utils::NotSupported();
         return false;
     }
 
-    MeshletPipelineHandle Device::createMeshletPipeline(const MeshletPipelineDesc&, FramebufferInfo const&)
+    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc&, FramebufferInfo const&)
     {
         utils::NotSupported();
         return nullptr;
     }
 
-    MeshletPipelineHandle Device::createMeshletPipeline(const MeshletPipelineDesc&, IFramebuffer*)
+    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc&, IFramebuffer*)
     {
         utils::NotSupported();
         return nullptr;
     }
 
-    bool Device::waitForIdle()
+    bool waitForIdle(Device* device)
     {
-        if (!m_WaitForIdleQuery)
+        if (!device->m_WaitForIdleQuery)
         {
-            m_WaitForIdleQuery = createEventQuery();
+            device->m_WaitForIdleQuery = createEventQuery(device);
         }
 
-        if (!m_WaitForIdleQuery)
+        if (!device->m_WaitForIdleQuery)
             return false;
 
-        setEventQuery(m_WaitForIdleQuery, CommandQueue::Graphics);
-        waitEventQuery(m_WaitForIdleQuery);
-        resetEventQuery(m_WaitForIdleQuery);
+        setEventQuery(device, device->m_WaitForIdleQuery, CommandQueue::Graphics);
+        waitEventQuery(device, device->m_WaitForIdleQuery);
+        resetEventQuery(device, device->m_WaitForIdleQuery);
         return true;
     }
 
-    CommandListLifetimeTrackerHandle Device::createCommandListLifetimeTracker(CommandQueue executionQueue)
+    CommandListLifetimeTrackerHandle createCommandListLifetimeTracker(Device* device, CommandQueue executionQueue)
     {
         (void)executionQueue;
-        m_Context.error("CommandListLifetimeTracker is not supported by the D3D11 backend.");
+        device->m_Context.error("CommandListLifetimeTracker is not supported by the D3D11 backend.");
         return nullptr;
     }
 
-    SamplerHandle Device::createSampler(const SamplerDesc& d)
+    SamplerHandle createSampler(Device* device, const SamplerDesc& d)
     {
         D3D11_SAMPLER_DESC desc11;
 
@@ -400,7 +365,7 @@ namespace nvrhi::d3d11
         desc11.AddressW = convertSamplerAddressMode(d.addressW);
 
         desc11.MipLODBias = d.mipBias;
-        desc11.MaxAnisotropy = std::max((UINT)d.maxAnisotropy, 1U);
+        desc11.MaxAnisotropy = max((UINT)d.maxAnisotropy, 1U);
         desc11.ComparisonFunc = D3D11_COMPARISON_LESS;
         desc11.BorderColor[0] = d.borderColor.r;
         desc11.BorderColor[1] = d.borderColor.g;
@@ -410,12 +375,10 @@ namespace nvrhi::d3d11
         desc11.MaxLOD = D3D11_FLOAT32_MAX;
 
         RefCountPtr<ID3D11SamplerState> sState;
-        const HRESULT res = m_Context.device->CreateSamplerState(&desc11, &sState);
+        const HRESULT res = device->m_Context.device->CreateSamplerState(&desc11, &sState);
         if (FAILED(res))
         {
-            std::stringstream ss;
-            ss << "CreateSamplerState call failed, HRESULT = 0x" << std::hex << std::setw(8) << res;
-            m_Context.error(ss.str());
+            device->m_Context.error(formatString("CreateSamplerState call failed, HRESULT = 0x%08x", (unsigned)res));
             return nullptr;
         }
 
@@ -425,25 +388,25 @@ namespace nvrhi::d3d11
         return SamplerHandle::Create(sampler);
     }
 
-    coopvec::DeviceFeatures Device::queryCoopVecFeatures()
+    coopvec::DeviceFeatures queryCoopVecFeatures(Device* device)
     {
         utils::NotSupported();
         return coopvec::DeviceFeatures();
     }
 
-    coopvec::MatMulFormatSupport Device::queryCoopVecMatMulFormatSupport(const coopvec::MatMulFormatCombo&)
+    coopvec::MatMulFormatSupport queryCoopVecMatMulFormatSupport(Device* device, const coopvec::MatMulFormatCombo&)
     {
         utils::NotSupported();
         return coopvec::MatMulFormatSupport{};
     }
 
-    coopvec::TrainingFormatSupport Device::queryCoopVecTrainingFormatSupport(coopvec::DataType)
+    coopvec::TrainingFormatSupport queryCoopVecTrainingFormatSupport(Device* device, coopvec::DataType)
     {
         utils::NotSupported();
         return coopvec::TrainingFormatSupport{};
     }
 
-    size_t Device::getCoopVecMatrixSize(coopvec::DataType, coopvec::MatrixLayout, int, int)
+    size_t getCoopVecMatrixSize(Device* device, coopvec::DataType, coopvec::MatrixLayout, int, int)
     {
         utils::NotSupported();
         return 0;

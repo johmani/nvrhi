@@ -104,11 +104,11 @@ namespace nvrhi
         static_assert(sizeof(c_FormatInfo) / sizeof(FormatInfo) == size_t(Format::COUNT), 
             "The format info table doesn't have the right number of elements");
 
-        if (uint32_t(format) >= uint32_t(Format::COUNT))
+        if (uint32(format) >= uint32(Format::COUNT))
             return c_FormatInfo[0]; // UNKNOWN
 
-        const FormatInfo& info = c_FormatInfo[uint32_t(format)];
-        assert(info.format == format);
+        const FormatInfo& info = c_FormatInfo[uint32(format)];
+        CORE_ASSERT(info.format == format);
         return info;
     }
 

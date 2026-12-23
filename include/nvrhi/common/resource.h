@@ -22,13 +22,11 @@
 
 #pragma once 
 
-#include <atomic>
-#include <cstdint>
-#include <type_traits>
+#include <nvrhi/common/core.h>
 
 namespace nvrhi
 {
-    typedef uint32_t ObjectType;
+    typedef uint32 ObjectType;
 
     // ObjectTypes namespace contains identifiers for various object types. 
     // All constants have to be distinct. Implementations of NVRHI may extend the list.
@@ -92,11 +90,11 @@ namespace nvrhi
     struct Object
     {
         union {
-            uint64_t integer;
+            uint64 integer;
             void* pointer;
         };
 
-        Object(uint64_t i) : integer(i) { }  // NOLINT(cppcoreguidelines-pro-type-member-init)
+        Object(uint64 i) : integer(i) { }  // NOLINT(cppcoreguidelines-pro-type-member-init)
         Object(void* p) : pointer(p) { }     // NOLINT(cppcoreguidelines-pro-type-member-init)
 
         template<typename T> operator T* () const { return static_cast<T*>(pointer); }
@@ -185,7 +183,7 @@ namespace nvrhi
         {
         }
 
-        RefCountPtr(std::nullptr_t) noexcept : ptr_(nullptr)
+        RefCountPtr(NullPtr) noexcept : ptr_(nullptr)
         {
         }
 
@@ -202,7 +200,7 @@ namespace nvrhi
 
         // copy ctor that allows to instanatiate class when U* is convertible to T*
         template<class U>
-        RefCountPtr(const RefCountPtr<U> &other, typename std::enable_if<std::is_convertible<U*, T*>::value, void *>::type * = nullptr) noexcept :
+        RefCountPtr(const RefCountPtr<U> &other) noexcept :
             ptr_(other.ptr_)
         
         {
@@ -219,7 +217,7 @@ namespace nvrhi
 
         // Move ctor that allows instantiation of a class when U* is convertible to T*
         template<class U>
-        RefCountPtr(RefCountPtr<U>&& other, typename std::enable_if<std::is_convertible<U*, T*>::value, void *>::type * = nullptr) noexcept :
+        RefCountPtr(RefCountPtr<U>&& other) noexcept :
             ptr_(other.ptr_)
         {
             other.ptr_ = nullptr;
@@ -230,7 +228,7 @@ namespace nvrhi
             InternalRelease();
         }
 
-        RefCountPtr& operator=(std::nullptr_t) noexcept
+        RefCountPtr& operator=(NullPtr) noexcept
         {
             InternalRelease();
             return *this;
@@ -348,7 +346,7 @@ namespace nvrhi
 
                 // Attaching to the same object only works if duplicate references are being coalesced. Otherwise
                 // re-attaching will cause the pointer to be released and may cause a crash on a subsequent dereference.
-                assert(ref != 0 || ptr_ != other);
+                CORE_ASSERT(ref != 0 || ptr_ != other);
             }
 
             ptr_ = other;
@@ -381,16 +379,16 @@ namespace nvrhi
     class RefCounter : public T
     {
     private:
-        std::atomic<unsigned long> m_refCount = 1;
+        volatile long m_refCount = 1;
     public:
         virtual unsigned long AddRef() override 
         {
-            return ++m_refCount;
+            return atomicIncrement(&m_refCount);
         }
 
         virtual unsigned long Release() override
         {
-            unsigned long result = --m_refCount;
+            unsigned long result = atomicDecrement(&m_refCount);
             if (result == 0) {
                 delete this;
             }
@@ -399,7 +397,7 @@ namespace nvrhi
 
         virtual unsigned long GetRefCount() override 
         {
-            return m_refCount.load();
+            return (unsigned long)m_refCount;
         }
     };
 

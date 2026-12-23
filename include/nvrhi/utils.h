@@ -22,7 +22,6 @@
 
 #pragma once
 
-#include <mutex>
 #include <nvrhi/nvrhi.h>
 
 namespace nvrhi::utils
@@ -33,18 +32,18 @@ namespace nvrhi::utils
 
 
     NVRHI_API BufferDesc CreateStaticConstantBufferDesc(
-        uint32_t byteSize,
+        uint32 byteSize,
         const char* debugName);
 
     NVRHI_API BufferDesc CreateVolatileConstantBufferDesc(
-        uint32_t byteSize,
+        uint32 byteSize,
         const char* debugName,
-        uint32_t maxVersions);
+        uint32 maxVersions);
 
     NVRHI_API bool CreateBindingSetAndLayout(
         IDevice* device, 
         nvrhi::ShaderType visibility,
-        uint32_t registerSpace,
+        uint32 registerSpace,
         const BindingSetDesc& bindingSetDesc, 
         BindingLayoutHandle& bindingLayout, 
         BindingSetHandle& bindingSet,
@@ -53,7 +52,7 @@ namespace nvrhi::utils
     NVRHI_API void ClearColorAttachment(
         ICommandList* commandList,
         IFramebuffer* framebuffer,
-        uint32_t attachmentIndex,
+        uint32 attachmentIndex,
         Color color
     );
 
@@ -61,7 +60,7 @@ namespace nvrhi::utils
         ICommandList* commandList,
         IFramebuffer* framebuffer,
         float depth,
-        uint32_t stencil
+        uint32 stencil
     );
 
     NVRHI_API void BuildBottomLevelAccelStruct(
@@ -95,15 +94,15 @@ namespace nvrhi::utils
     
     NVRHI_API const char* GraphicsAPIToString(GraphicsAPI api);
     NVRHI_API const char* TextureDimensionToString(TextureDimension dimension);
-    NVRHI_API const char* DebugNameToString(const std::string& debugName);
+    NVRHI_API const char* DebugNameToString(const String& debugName);
     NVRHI_API const char* ShaderStageToString(ShaderType stage);
     NVRHI_API const char* ResourceTypeToString(ResourceType type);
     NVRHI_API const char* FormatToString(Format format);
     NVRHI_API const char* CommandQueueToString(CommandQueue queue);
 
-    std::string GenerateHeapDebugName(const HeapDesc& desc);
-    std::string GenerateTextureDebugName(const TextureDesc& desc);
-    std::string GenerateBufferDebugName(const BufferDesc& desc);
+    String GenerateHeapDebugName(const HeapDesc& desc);
+    String GenerateTextureDebugName(const TextureDesc& desc);
+    String GenerateBufferDebugName(const BufferDesc& desc);
 
     void NotImplemented();
     void NotSupported();
@@ -120,9 +119,9 @@ namespace nvrhi::utils
 
     private:
         int m_NextAvailable = 0;
-        std::vector<bool> m_Allocated;
+        Array<bool> m_Allocated;
         bool m_MultiThreaded;
-        std::mutex m_Mutex;
+        Mutex m_Mutex;
     };
 
     // Automatic begin/end marker for command list
@@ -132,7 +131,7 @@ namespace nvrhi::utils
         ICommandList* m_commandList;
         ScopedMarker(ICommandList* commandList, const char* markerName) : m_commandList(commandList)
         {
-            m_commandList->beginMarker(markerName);
+            beginMarker(m_commandList, markerName);
         }
 
         ScopedMarker(CommandListHandle* commandList, const char* markerName) :
@@ -141,7 +140,7 @@ namespace nvrhi::utils
 
         ~ScopedMarker()
         {
-            m_commandList->endMarker();
+            endMarker(m_commandList);
         }
     };
 

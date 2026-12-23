@@ -21,41 +21,39 @@
 */
 
 #include "d3d11-backend.h"
-#include <nvrhi/common/containers.h>
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
-#include <algorithm>
 
 
 namespace nvrhi::d3d11
 {
 
-BindingLayoutHandle Device::createBindingLayout(const BindingLayoutDesc& desc)
+BindingLayoutHandle createBindingLayout(Device* device, const BindingLayoutDesc& desc)
 {
     BindingLayout* layout = new BindingLayout();
     layout->desc = desc;
     return BindingLayoutHandle::Create(layout);
 }
 
-BindingLayoutHandle Device::createBindlessLayout(const BindlessLayoutDesc&)
+BindingLayoutHandle createBindlessLayout(Device* device, const BindlessLayoutDesc&)
 {
     return nullptr;
 }
 
-BindingSetHandle Device::createBindingSet(const BindingSetDesc& desc, IBindingLayout* layout)
+BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IBindingLayout* layout)
 {
     BindingSet *ret = new BindingSet();
     ret->desc = desc;
     ret->layout = layout;
-    ret->visibility = layout->getDesc()->visibility;
+    ret->visibility = getDesc(layout)->visibility;
 
     // See https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11devicecontext1-vssetconstantbuffers1 
-    const uint32_t sizeOfConstantInBytes = 16u;
+    const uint32 sizeOfConstantInBytes = 16u;
 
     for (const BindingSetItem& binding : desc.bindings)
     {
-        uint32_t slot = binding.slot + binding.arrayElement;
+        uint32 slot = binding.slot + binding.arrayElement;
 
         switch (binding.type)  // NOLINT(clang-diagnostic-switch-enum)
         {
@@ -67,11 +65,11 @@ BindingSetHandle Device::createBindingSet(const BindingSetDesc& desc, IBindingLa
             if (!resolveComponentMapping(binding.overrideComponentMapping, texture->desc.defaultComponentMapping).isIdentity())
                 utils::NotSupported();
 
-            assert(ret->SRVs[slot] == nullptr);
+            CORE_ASSERT(ret->SRVs[slot] == nullptr);
             ret->SRVs[slot] = texture->getSRV(binding.format, binding.subresources, binding.dimension);
 
-            ret->minSRVSlot = std::min(ret->minSRVSlot, slot);
-            ret->maxSRVSlot = std::max(ret->maxSRVSlot, slot);
+            ret->minSRVSlot = min(ret->minSRVSlot, slot);
+            ret->maxSRVSlot = max(ret->maxSRVSlot, slot);
         }
 
         break;
@@ -82,8 +80,8 @@ BindingSetHandle Device::createBindingSet(const BindingSetDesc& desc, IBindingLa
 
             ret->UAVs[slot] = texture->getUAV(binding.format, binding.subresources, binding.dimension);
 
-            ret->minUAVSlot = std::min(ret->minUAVSlot, slot);
-            ret->maxUAVSlot = std::max(ret->maxUAVSlot, slot);
+            ret->minUAVSlot = min(ret->minUAVSlot, slot);
+            ret->maxUAVSlot = max(ret->maxUAVSlot, slot);
         }
 
         break;
@@ -94,11 +92,11 @@ BindingSetHandle Device::createBindingSet(const BindingSetDesc& desc, IBindingLa
         {
             const auto buffer = checked_cast<Buffer*>(binding.resourceHandle);
 
-            assert(ret->SRVs[slot] == nullptr);
+            CORE_ASSERT(ret->SRVs[slot] == nullptr);
             ret->SRVs[slot] = buffer->getSRV(binding.format, binding.range, binding.type);
 
-            ret->minSRVSlot = std::min(ret->minSRVSlot, slot);
-            ret->maxSRVSlot = std::max(ret->maxSRVSlot, slot);
+            ret->minSRVSlot = min(ret->minSRVSlot, slot);
+            ret->maxSRVSlot = max(ret->maxSRVSlot, slot);
         }
 
         break;
@@ -110,8 +108,8 @@ BindingSetHandle Device::createBindingSet(const BindingSetDesc& desc, IBindingLa
             const auto buffer = checked_cast<Buffer*>(binding.resourceHandle);
             ret->UAVs[slot] = buffer->getUAV(binding.format, binding.range, binding.type);
 
-            ret->minUAVSlot = std::min(ret->minUAVSlot, slot);
-            ret->maxUAVSlot = std::max(ret->maxUAVSlot, slot);
+            ret->minUAVSlot = min(ret->minUAVSlot, slot);
+            ret->maxUAVSlot = max(ret->maxUAVSlot, slot);
         }
 
         break;
@@ -120,7 +118,7 @@ BindingSetHandle Device::createBindingSet(const BindingSetDesc& desc, IBindingLa
         case ResourceType::ConstantBuffer:
         case ResourceType::VolatileConstantBuffer:
         {
-            assert(ret->constantBuffers[slot] == nullptr);
+            CORE_ASSERT(ret->constantBuffers[slot] == nullptr);
 
             const auto buffer = checked_cast<Buffer*>(binding.resourceHandle);
             const BufferRange range = binding.range.resolve(buffer->desc);
@@ -131,41 +129,41 @@ BindingSetHandle Device::createBindingSet(const BindingSetDesc& desc, IBindingLa
             ret->constantBufferOffsets[slot] = (UINT)range.byteOffset / sizeOfConstantInBytes;
             ret->constantBufferCounts[slot] = align((UINT)range.byteSize, c_ConstantBufferOffsetSizeAlignment) / sizeOfConstantInBytes;
 
-            ret->minConstantBufferSlot = std::min(ret->minConstantBufferSlot, slot);
-            ret->maxConstantBufferSlot = std::max(ret->maxConstantBufferSlot, slot);
+            ret->minConstantBufferSlot = min(ret->minConstantBufferSlot, slot);
+            ret->maxConstantBufferSlot = max(ret->maxConstantBufferSlot, slot);
         }
 
         break;
 
         case ResourceType::Sampler:
         {
-            assert(ret->samplers[slot] == nullptr);
+            CORE_ASSERT(ret->samplers[slot] == nullptr);
 
             const auto sampler = checked_cast<Sampler*>(binding.resourceHandle);
             ret->samplers[slot] = sampler->sampler.Get();
 
-            ret->minSamplerSlot = std::min(ret->minSamplerSlot, slot);
-            ret->maxSamplerSlot = std::max(ret->maxSamplerSlot, slot);
+            ret->minSamplerSlot = min(ret->minSamplerSlot, slot);
+            ret->maxSamplerSlot = max(ret->maxSamplerSlot, slot);
         }
 
         break;
 
         case ResourceType::PushConstants:
         {
-            ret->constantBuffers[slot] = m_Context.pushConstantBuffer;
+            ret->constantBuffers[slot] = device->m_Context.pushConstantBuffer;
             // Set the offset and size of the CB range, in 16-byte constants, same as for constant buffers.
             ret->constantBufferOffsets[slot] = 0;
             ret->constantBufferCounts[slot] = align(c_MaxPushConstantSize, c_ConstantBufferOffsetSizeAlignment) / sizeOfConstantInBytes;
 
-            ret->minConstantBufferSlot = std::min(ret->minConstantBufferSlot, slot);
-            ret->maxConstantBufferSlot = std::max(ret->maxConstantBufferSlot, slot);
+            ret->minConstantBufferSlot = min(ret->minConstantBufferSlot, slot);
+            ret->maxConstantBufferSlot = max(ret->maxConstantBufferSlot, slot);
         }
 
         break;
 
         default: {
-            const std::string message = std::string("Unsupported resource binding type: ") + utils::ResourceTypeToString(binding.type);
-            m_Context.error(message);
+            const String message = String("Unsupported resource binding type: ") + utils::ResourceTypeToString(binding.type);
+            device->m_Context.error(message);
             continue;
         }
         }
@@ -179,17 +177,17 @@ BindingSetHandle Device::createBindingSet(const BindingSetDesc& desc, IBindingLa
     return BindingSetHandle::Create(ret);
 }
 
-DescriptorTableHandle Device::createDescriptorTable(IBindingLayout*)
+DescriptorTableHandle createDescriptorTable(Device* device, IBindingLayout*)
 {
     return nullptr;
 }
 
-void Device::resizeDescriptorTable(IDescriptorTable*, uint32_t, bool)
+void resizeDescriptorTable(Device* device, IDescriptorTable*, uint32, bool)
 {
     utils::NotSupported();
 }
 
-bool Device::writeDescriptorTable(IDescriptorTable*, const BindingSetItem&)
+bool writeDescriptorTable(Device* device, IDescriptorTable*, const BindingSetItem&)
 {
     utils::NotSupported();
     return false;
@@ -218,7 +216,7 @@ bool BindingSet::isSupersetOf(const BindingSet& other) const
 
 void CommandList::prepareToBindGraphicsResourceSets(
     const BindingSetVector& resourceSets, 
-    const static_vector<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets,
+    const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets,
     const IGraphicsPipeline* _currentPipeline,
     const IGraphicsPipeline* _newPipeline, 
     bool updateFramebuffer, 
@@ -228,7 +226,7 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
     if (currentResourceSets)
     {
-        assert(_currentPipeline);
+        CORE_ASSERT(_currentPipeline);
 
         const GraphicsPipeline* currentPipeline = checked_cast<const GraphicsPipeline*>(_currentPipeline);
         const GraphicsPipeline* newPipeline = checked_cast<const GraphicsPipeline*>(_newPipeline);
@@ -242,10 +240,10 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
         if (currentPipeline->shaderMask == newPipeline->shaderMask)
         {
-            for (uint32_t i = 0; i < uint32_t(outSetsToBind.size()); i++)
+            for (uint32 i = 0; i < uint32(outSetsToBind.size()); i++)
             {
                 if (outSetsToBind[i])
-                    for (uint32_t j = 0; j < uint32_t(setsToUnbind.size()); j++)
+                    for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
                     {
                         if (outSetsToBind[i] == setsToUnbind[j])
                         {
@@ -258,10 +256,10 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
             if (!updateFramebuffer)
             {
-                for (uint32_t i = 0; i < uint32_t(outSetsToBind.size()); i++)
+                for (uint32 i = 0; i < uint32(outSetsToBind.size()); i++)
                 {
                     if (outSetsToBind[i])
-                        for (uint32_t j = 0; j < uint32_t(setsToUnbind.size()); j++)
+                        for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
                         {
                             if (setsToUnbind[j] && checked_cast<BindingSet*>(outSetsToBind[i])->isSupersetOf(*checked_cast<BindingSet*>(setsToUnbind[j])))
                             {
@@ -408,7 +406,7 @@ void CommandList::bindGraphicsResourceSets(
 
 void CommandList::bindComputeResourceSets(
     const BindingSetVector& resourceSets,
-    const static_vector<BindingSetHandle,c_MaxBindingLayouts>* currentResourceSets) const
+    const StaticArray<BindingSetHandle,c_MaxBindingLayouts>* currentResourceSets) const
 {
     BindingSetVector setsToBind = resourceSets;
 
@@ -421,10 +419,10 @@ void CommandList::bindComputeResourceSets(
             setsToUnbind.push_back(bindingSet);
         }
 
-        for (uint32_t i = 0; i < uint32_t(setsToBind.size()); i++)
+        for (uint32 i = 0; i < uint32(setsToBind.size()); i++)
         {
             if (setsToBind[i])
-                for (uint32_t j = 0; j < uint32_t(setsToUnbind.size()); j++)
+                for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
                 {
                     if (setsToBind[i] == setsToUnbind[j])
                     {
@@ -435,10 +433,10 @@ void CommandList::bindComputeResourceSets(
                 }
         }
         
-        for (uint32_t i = 0; i < uint32_t(setsToBind.size()); i++)
+        for (uint32 i = 0; i < uint32(setsToBind.size()); i++)
         {
             if (setsToBind[i])
-                for (uint32_t j = 0; j < uint32_t(setsToUnbind.size()); j++)
+                for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
                 {
                     BindingSet* setToBind = checked_cast<BindingSet*>(setsToBind[i]);
                     BindingSet* setToUnbind = checked_cast<BindingSet*>(setsToUnbind[j]);

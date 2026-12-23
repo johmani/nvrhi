@@ -22,12 +22,10 @@
 
 #include <nvrhi/nvrhi.h>
 #include <nvrhi/utils.h>
-#include <cmath>
-
 namespace nvrhi
 {
     // Do not move this function into the header.
-    bool verifyHeaderVersion(uint32_t version)
+    bool verifyHeaderVersion(uint32 version)
     {
         return version == c_HeaderVersion;
     }
@@ -36,18 +34,18 @@ namespace nvrhi
     {
         TextureSlice ret(*this);
 
-        assert(mipLevel < desc.mipLevels);
+        CORE_ASSERT(mipLevel < desc.mipLevels);
 
-        if (width == uint32_t(-1))
-            ret.width = std::max(desc.width >> mipLevel, 1u);
+        if (width == uint32(-1))
+            ret.width = max(desc.width >> mipLevel, 1u);
 
-        if (height == uint32_t(-1))
-            ret.height = std::max(desc.height >> mipLevel, 1u);
+        if (height == uint32(-1))
+            ret.height = max(desc.height >> mipLevel, 1u);
 
-        if (depth == uint32_t(-1))
+        if (depth == uint32(-1))
         {
             if (desc.dimension == TextureDimension::Texture3D)
-                ret.depth = std::max(desc.depth >> mipLevel, 1u);
+                ret.depth = max(desc.depth >> mipLevel, 1u);
             else
                 ret.depth = 1;
         }
@@ -66,8 +64,8 @@ namespace nvrhi
         }
         else
         {
-            int lastMipLevelPlusOne = std::min(baseMipLevel + numMipLevels, desc.mipLevels);
-            ret.numMipLevels = MipLevel(std::max(0u, lastMipLevelPlusOne - baseMipLevel));
+            int lastMipLevelPlusOne = min(baseMipLevel + numMipLevels, desc.mipLevels);
+            ret.numMipLevels = MipLevel(max(0u, lastMipLevelPlusOne - baseMipLevel));
         }
 
         switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
@@ -78,8 +76,8 @@ namespace nvrhi
         case TextureDimension::TextureCubeArray:
         case TextureDimension::Texture2DMSArray: {
             ret.baseArraySlice = baseArraySlice;
-            int lastArraySlicePlusOne = std::min(baseArraySlice + numArraySlices, desc.arraySize);
-            ret.numArraySlices = ArraySlice(std::max(0u, lastArraySlicePlusOne - baseArraySlice));
+            int lastArraySlicePlusOne = min(baseArraySlice + numArraySlices, desc.arraySize);
+            ret.numArraySlices = ArraySlice(max(0u, lastArraySlicePlusOne - baseArraySlice));
             break;
         }
         default: 
@@ -113,11 +111,11 @@ namespace nvrhi
     BufferRange BufferRange::resolve(const BufferDesc& desc) const
     {
         BufferRange result;
-        result.byteOffset = std::min(byteOffset, desc.byteSize);
+        result.byteOffset = min(byteOffset, desc.byteSize);
         if (byteSize == 0)
             result.byteSize = desc.byteSize - result.byteOffset;
         else
-            result.byteSize = std::min(byteSize, desc.byteSize - result.byteOffset);
+            result.byteSize = min(byteSize, desc.byteSize - result.byteOffset);
         return result;
     }
     
@@ -129,9 +127,9 @@ namespace nvrhi
             destBlendAlpha == BlendFactor::ConstantColor || destBlendAlpha == BlendFactor::OneMinusConstantColor;
     }
 
-    bool BlendState::usesConstantColor(uint32_t numTargets) const
+    bool BlendState::usesConstantColor(uint32 numTargets) const
     {
-        for (uint32_t rt = 0; rt < numTargets; rt++)
+        for (uint32 rt = 0; rt < numTargets; rt++)
         {
             if (targets[rt].usesConstantColor())
                 return true;
@@ -145,19 +143,19 @@ namespace nvrhi
         for (size_t i = 0; i < desc.colorAttachments.size(); i++)
         {
             const FramebufferAttachment& attachment = desc.colorAttachments[i];
-            colorFormats.push_back(attachment.format == Format::UNKNOWN && attachment.texture ? attachment.texture->getDesc().format : attachment.format);
+            colorFormats.push_back(attachment.format == Format::UNKNOWN && attachment.texture ? getDesc(attachment.texture).format : attachment.format);
         }
 
         if (desc.depthAttachment.valid())
         {
-            const TextureDesc& textureDesc = desc.depthAttachment.texture->getDesc();
+            const TextureDesc& textureDesc = getDesc(desc.depthAttachment.texture);
             depthFormat = textureDesc.format;
             sampleCount = textureDesc.sampleCount;
             sampleQuality = textureDesc.sampleQuality;
         }
         else if (!desc.colorAttachments.empty() && desc.colorAttachments[0].valid())
         {
-            const TextureDesc& textureDesc = desc.colorAttachments[0].texture->getDesc();
+            const TextureDesc& textureDesc = getDesc(desc.colorAttachments[0].texture);
             sampleCount = textureDesc.sampleCount;
             sampleQuality = textureDesc.sampleQuality;
         }
@@ -168,41 +166,41 @@ namespace nvrhi
     {
         if (desc.depthAttachment.valid())
         {
-            const TextureDesc& textureDesc = desc.depthAttachment.texture->getDesc();
+            const TextureDesc& textureDesc = getDesc(desc.depthAttachment.texture);
             TextureSubresourceSet const subresources = desc.depthAttachment.subresources.resolve(textureDesc, true);
-            width = std::max(textureDesc.width >> subresources.baseMipLevel, 1u);
-            height = std::max(textureDesc.height >> subresources.baseMipLevel, 1u);
+            width = max(textureDesc.width >> subresources.baseMipLevel, 1u);
+            height = max(textureDesc.height >> subresources.baseMipLevel, 1u);
             arraySize = subresources.numArraySlices;
         }
         else if (!desc.colorAttachments.empty() && desc.colorAttachments[0].valid())
         {
-            const TextureDesc& textureDesc = desc.colorAttachments[0].texture->getDesc();
+            const TextureDesc& textureDesc = getDesc(desc.colorAttachments[0].texture);
             TextureSubresourceSet const subresources = desc.colorAttachments[0].subresources.resolve(textureDesc, true);
-            width = std::max(textureDesc.width >> subresources.baseMipLevel, 1u);
-            height = std::max(textureDesc.height >> subresources.baseMipLevel, 1u);
+            width = max(textureDesc.width >> subresources.baseMipLevel, 1u);
+            height = max(textureDesc.height >> subresources.baseMipLevel, 1u);
             arraySize = subresources.numArraySlices;
         }
     }
 
-    void ICommandList::setResourceStatesForFramebuffer(IFramebuffer* framebuffer)
+    void setResourceStatesForFramebuffer(ICommandList* commandList, IFramebuffer* framebuffer)
     {
-        const FramebufferDesc& desc = framebuffer->getDesc();
+        const FramebufferDesc& desc = nvrhi::getDesc(framebuffer);
 
         for (const auto& attachment : desc.colorAttachments)
         {
-            setTextureState(attachment.texture, attachment.subresources,
+            setTextureState(commandList, attachment.texture, attachment.subresources,
                 ResourceStates::RenderTarget);
         }
 
         if (desc.depthAttachment.valid())
         {
-            setTextureState(desc.depthAttachment.texture, desc.depthAttachment.subresources,
+            setTextureState(commandList, desc.depthAttachment.texture, desc.depthAttachment.subresources,
                 desc.depthAttachment.isReadOnly ? ResourceStates::DepthRead : ResourceStates::DepthWrite);
         }
         
         if (desc.shadingRateAttachment.valid())
         {
-            setTextureState(desc.shadingRateAttachment.texture, desc.shadingRateAttachment.subresources,
+            setTextureState(commandList, desc.shadingRateAttachment.texture, desc.shadingRateAttachment.subresources,
                 nvrhi::ResourceStates::ShadingRateSurface);
         }
     }
@@ -244,7 +242,7 @@ namespace nvrhi
         }
     }
 
-    size_t coopvec::getOptimalMatrixStride(coopvec::DataType type, coopvec::MatrixLayout layout, uint32_t rows, uint32_t columns)
+    size_t coopvec::getOptimalMatrixStride(coopvec::DataType type, coopvec::MatrixLayout layout, uint32 rows, uint32 columns)
     {
         size_t const dataTypeSize = coopvec::getDataTypeSize(type);
         

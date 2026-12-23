@@ -33,29 +33,29 @@ namespace nvrhi
     finished executing, the objects are transitioned into the "available" state, i.e. 0.
      */
 
-    constexpr uint64_t c_VersionSubmittedFlag = 0x8000000000000000;
-    constexpr uint32_t c_VersionQueueShift = 60;
-    constexpr uint32_t c_VersionQueueMask = 0x7;
-    constexpr uint64_t c_VersionIDMask = 0x0FFFFFFFFFFFFFFF;
+    constexpr uint64 c_VersionSubmittedFlag = 0x8000000000000000;
+    constexpr uint32 c_VersionQueueShift = 60;
+    constexpr uint32 c_VersionQueueMask = 0x7;
+    constexpr uint64 c_VersionIDMask = 0x0FFFFFFFFFFFFFFF;
 
-    constexpr uint64_t MakeVersion(uint64_t id, CommandQueue queue, bool submitted)
+    constexpr uint64 MakeVersion(uint64 id, CommandQueue queue, bool submitted)
     {
-        uint64_t result = (id & c_VersionIDMask) | (uint64_t(queue) << c_VersionQueueShift);
+        uint64 result = (id & c_VersionIDMask) | (uint64(queue) << c_VersionQueueShift);
         if (submitted) result |= c_VersionSubmittedFlag;
         return result;
     }
 
-    constexpr uint64_t VersionGetInstance(uint64_t version)
+    constexpr uint64 VersionGetInstance(uint64 version)
     {
         return version & c_VersionIDMask;
     }
 
-    constexpr CommandQueue VersionGetQueue(uint64_t version)
+    constexpr CommandQueue VersionGetQueue(uint64 version)
     {
         return CommandQueue((version >> c_VersionQueueShift) & c_VersionQueueMask);
     }
 
-    constexpr bool VersionGetSubmitted(uint64_t version)
+    constexpr bool VersionGetSubmitted(uint64 version)
     {
         return (version & c_VersionSubmittedFlag) != 0;
     }

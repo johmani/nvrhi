@@ -146,7 +146,7 @@ namespace nvrhi::d3d11
         }
     }
 
-    D3D_PRIMITIVE_TOPOLOGY convertPrimType(PrimitiveType pt, uint32_t controlPoints)
+    D3D_PRIMITIVE_TOPOLOGY convertPrimType(PrimitiveType pt, uint32 controlPoints)
     {
         //setup the primitive type
         switch (pt)

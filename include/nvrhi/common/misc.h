@@ -22,8 +22,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <cassert>
+#include <nvrhi/common/core.h>
 
 namespace nvrhi 
 {
@@ -37,7 +36,7 @@ namespace nvrhi
         if (a.size() != b.size())
             return true;
 
-        for (uint32_t i = 0; i < uint32_t(a.size()); i++)
+        for (uint32 i = 0; i < uint32(a.size()); i++)
         {
             if (a[i] != b[i])
                 return true;
@@ -46,16 +45,16 @@ namespace nvrhi
         return false;
     }
 
-    template<typename T, typename U> [[nodiscard]] uint32_t arrayDifferenceMask(const T& a, const U& b)
+    template<typename T, typename U> [[nodiscard]] uint32 arrayDifferenceMask(const T& a, const U& b)
     {
-        assert(a.size() <= 32);
-        assert(b.size() <= 32);
+        CORE_ASSERT(a.size() <= 32);
+        CORE_ASSERT(b.size() <= 32);
 
         if (a.size() != b.size())
             return ~0u;
 
-        uint32_t mask = 0;
-        for (uint32_t i = 0; i < uint32_t(a.size()); i++)
+        uint32 mask = 0;
+        for (uint32 i = 0; i < uint32(a.size()); i++)
         {
             if (a[i] != b[i])
                 mask |= (1 << i);
@@ -64,9 +63,9 @@ namespace nvrhi
         return mask;
     }
 
-    inline uint32_t hash_to_u32(size_t hash)
+    inline uint32 hash_to_u32(size_t hash)
     {
-        return uint32_t(hash) ^ (uint32_t(hash >> 32));
+        return uint32(hash) ^ (uint32(hash >> 32));
     }
 
     // A type cast that is safer than static_cast in debug builds, and is a simple static_cast in release builds.
@@ -74,11 +73,11 @@ namespace nvrhi
     template <typename T, typename U>
     T checked_cast(U u)
     {
-        static_assert(!std::is_same<T, U>::value, "Redundant checked_cast");
-#ifdef _DEBUG
+        static_assert(!IsSame<T, U>::value, "Redundant checked_cast");
+#if defined(_DEBUG) && (defined(_CPPRTTI) || defined(__GXX_RTTI))
         if (!u) return nullptr;
         T t = dynamic_cast<T>(u);
-        if (!t) assert(!"Invalid type cast");  // NOLINT(clang-diagnostic-string-conversion)
+        if (!t) CORE_ASSERT(!"Invalid type cast");  // NOLINT(clang-diagnostic-string-conversion)
         return t;
 #else
         return static_cast<T>(u);

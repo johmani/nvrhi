@@ -22,12 +22,9 @@
 
 #include "d3d11-backend.h"
 
-#include <nvrhi/common/containers.h>
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
-#include <sstream>
-#include <iomanip>
 
 
 namespace nvrhi::d3d11
@@ -39,10 +36,7 @@ static bool checkedCreateQuery(const D3D11_QUERY_DESC& queryDesc, const char* na
 
     if (FAILED(res))
     {
-        std::stringstream ss;
-        ss << "CreateQuery call failed for " << name
-           << ", HRESULT = 0x" << std::hex << std::setw(8) << res;
-        context.error(ss.str());
+        context.error(formatString("CreateQuery call failed for %s, HRESULT = 0x%08x", name, (unsigned)res));
 
         return false;
     }
@@ -50,7 +44,7 @@ static bool checkedCreateQuery(const D3D11_QUERY_DESC& queryDesc, const char* na
     return true;
 }
 
-EventQueryHandle Device::createEventQuery()
+EventQueryHandle createEventQuery(Device* device)
 {
     EventQuery *ret = new EventQuery();
 
@@ -58,7 +52,7 @@ EventQueryHandle Device::createEventQuery()
     queryDesc.Query = D3D11_QUERY_EVENT;
     queryDesc.MiscFlags = 0;
 
-    if (!checkedCreateQuery(queryDesc, "EventQuery", m_Context, &ret->query))
+    if (!checkedCreateQuery(queryDesc, "EventQuery", device->m_Context, &ret->query))
     {
         delete ret;
         return nullptr;
@@ -67,16 +61,16 @@ EventQueryHandle Device::createEventQuery()
     return EventQueryHandle::Create(ret);
 }
 
-void Device::setEventQuery(IEventQuery* _query, CommandQueue queue)
+void setEventQuery(Device* device, IEventQuery* _query, CommandQueue queue)
 {
     (void)queue;
 
     EventQuery* query = checked_cast<EventQuery*>(_query);
 
-    m_Context.immediateContext->End(query->query.Get());
+    device->m_Context.immediateContext->End(query->query.Get());
 }
 
-bool Device::pollEventQuery(IEventQuery* _query)
+bool pollEventQuery(Device* device, IEventQuery* _query)
 {
     EventQuery* query = checked_cast<EventQuery*>(_query);
 
@@ -85,7 +79,7 @@ bool Device::pollEventQuery(IEventQuery* _query)
         return true;
     }
 
-    const HRESULT hr = m_Context.immediateContext->GetData(query->query.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+    const HRESULT hr = device->m_Context.immediateContext->GetData(query->query.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
 
     if (SUCCEEDED(hr))
     {
@@ -96,7 +90,7 @@ bool Device::pollEventQuery(IEventQuery* _query)
     }
 }
 
-void Device::waitEventQuery(IEventQuery* _query)
+void waitEventQuery(Device* device, IEventQuery* _query)
 {
     EventQuery* query = checked_cast<EventQuery*>(_query);
 
@@ -108,20 +102,20 @@ void Device::waitEventQuery(IEventQuery* _query)
     HRESULT hr;
 
     do {
-        hr = m_Context.immediateContext->GetData(query->query.Get(), nullptr, 0, 0);
+        hr = device->m_Context.immediateContext->GetData(query->query.Get(), nullptr, 0, 0);
     } while (hr == S_FALSE);
 
-    assert(SUCCEEDED(hr));
+    CORE_ASSERT(SUCCEEDED(hr));
 }
 
-void Device::resetEventQuery(IEventQuery* _query)
+void resetEventQuery(Device* device, IEventQuery* _query)
 {
     EventQuery* query = checked_cast<EventQuery*>(_query);
 
     query->resolved = false;
 }
 
-TimerQueryHandle Device::createTimerQuery(void)
+TimerQueryHandle createTimerQuery(Device* device)
 {
     TimerQuery *ret = new TimerQuery();
 
@@ -130,7 +124,7 @@ TimerQueryHandle Device::createTimerQuery(void)
     queryDesc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
     queryDesc.MiscFlags = 0;
 
-    if (!checkedCreateQuery(queryDesc, "TimerQuery Disjoint", m_Context, &ret->disjoint))
+    if (!checkedCreateQuery(queryDesc, "TimerQuery Disjoint", device->m_Context, &ret->disjoint))
     {
         delete ret;
         return nullptr;
@@ -139,13 +133,13 @@ TimerQueryHandle Device::createTimerQuery(void)
     queryDesc.Query = D3D11_QUERY_TIMESTAMP;
     queryDesc.MiscFlags = 0;
 
-    if (!checkedCreateQuery(queryDesc, "TimerQuery Start", m_Context, &ret->start))
+    if (!checkedCreateQuery(queryDesc, "TimerQuery Start", device->m_Context, &ret->start))
     {
         delete ret;
         return nullptr;
     }
 
-    if (!checkedCreateQuery(queryDesc, "TimerQuery End", m_Context, &ret->end))
+    if (!checkedCreateQuery(queryDesc, "TimerQuery End", device->m_Context, &ret->end))
     {
         delete ret;
         return nullptr;
@@ -154,25 +148,25 @@ TimerQueryHandle Device::createTimerQuery(void)
     return TimerQueryHandle::Create(ret);
 }
 
-void CommandList::beginTimerQuery(ITimerQuery* _query)
+void beginTimerQuery(CommandList* commandList, ITimerQuery* _query)
 {
     TimerQuery* query = checked_cast<TimerQuery*>(_query);
 
-    assert(!query->resolved);
-    m_Context.immediateContext->Begin(query->disjoint.Get());
-    m_Context.immediateContext->End(query->start.Get());
+    CORE_ASSERT(!query->resolved);
+    commandList->m_Context.immediateContext->Begin(query->disjoint.Get());
+    commandList->m_Context.immediateContext->End(query->start.Get());
 }
 
-void CommandList::endTimerQuery(ITimerQuery* _query)
+void endTimerQuery(CommandList* commandList, ITimerQuery* _query)
 {
     TimerQuery* query = checked_cast<TimerQuery*>(_query);
 
-    assert(!query->resolved);
-    m_Context.immediateContext->End(query->end.Get());
-    m_Context.immediateContext->End(query->disjoint.Get());
+    CORE_ASSERT(!query->resolved);
+    commandList->m_Context.immediateContext->End(query->end.Get());
+    commandList->m_Context.immediateContext->End(query->disjoint.Get());
 }
 
-bool Device::pollTimerQuery(ITimerQuery* _query)
+bool pollTimerQuery(Device* device, ITimerQuery* _query)
 {
     TimerQuery* query = checked_cast<TimerQuery*>(_query);
 
@@ -181,7 +175,7 @@ bool Device::pollTimerQuery(ITimerQuery* _query)
         return true;
     }
 
-    const HRESULT hr = m_Context.immediateContext->GetData(query->disjoint.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+    const HRESULT hr = device->m_Context.immediateContext->GetData(query->disjoint.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
 
     if (SUCCEEDED(hr))
     {
@@ -193,7 +187,7 @@ bool Device::pollTimerQuery(ITimerQuery* _query)
     }
 }
 
-float Device::getTimerQueryTime(ITimerQuery* _query)
+float getTimerQueryTime(Device* device, ITimerQuery* _query)
 {
     TimerQuery* query = checked_cast<TimerQuery*>(_query);
 
@@ -204,9 +198,9 @@ float Device::getTimerQueryTime(ITimerQuery* _query)
         D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjointData;
 
         do {
-            hr = m_Context.immediateContext->GetData(query->disjoint.Get(), &disjointData, sizeof(disjointData), 0);
+            hr = device->m_Context.immediateContext->GetData(query->disjoint.Get(), &disjointData, sizeof(disjointData), 0);
         } while (hr == S_FALSE);
-        assert(SUCCEEDED(hr));
+        CORE_ASSERT(SUCCEEDED(hr));
 
         query->resolved = true;
 
@@ -217,14 +211,14 @@ float Device::getTimerQueryTime(ITimerQuery* _query)
         } else {
             UINT64 startTime = 0, endTime = 0;
             do {
-                hr = m_Context.immediateContext->GetData(query->start.Get(), &startTime, sizeof(startTime), 0);
+                hr = device->m_Context.immediateContext->GetData(query->start.Get(), &startTime, sizeof(startTime), 0);
             } while (hr == S_FALSE);
-            assert(SUCCEEDED(hr));
+            CORE_ASSERT(SUCCEEDED(hr));
 
             do {
-                hr = m_Context.immediateContext->GetData(query->end.Get(), &endTime, sizeof(endTime), 0);
+                hr = device->m_Context.immediateContext->GetData(query->end.Get(), &endTime, sizeof(endTime), 0);
             } while (hr == S_FALSE);
-            assert(SUCCEEDED(hr));
+            CORE_ASSERT(SUCCEEDED(hr));
 
             double delta = double(endTime - startTime);
             double frequency = double(disjointData.Frequency);
@@ -235,7 +229,7 @@ float Device::getTimerQueryTime(ITimerQuery* _query)
     return query->time;
 }
 
-void Device::resetTimerQuery(ITimerQuery* _query)
+void resetTimerQuery(Device* device, ITimerQuery* _query)
 {
     TimerQuery* query = checked_cast<TimerQuery*>(_query);
 

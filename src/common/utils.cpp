@@ -21,7 +21,6 @@
 */
 
 #include <nvrhi/utils.h>
-#include <sstream>
 
 namespace nvrhi::utils
 {
@@ -40,7 +39,7 @@ namespace nvrhi::utils
     }
 
     BufferDesc CreateStaticConstantBufferDesc(
-        uint32_t byteSize,
+        uint32 byteSize,
         const char* debugName)
     {
         BufferDesc constantBufferDesc;
@@ -52,9 +51,9 @@ namespace nvrhi::utils
     }
 
     BufferDesc CreateVolatileConstantBufferDesc(
-        uint32_t byteSize,
+        uint32 byteSize,
         const char* debugName,
-        uint32_t maxVersions)
+        uint32 maxVersions)
     {
         BufferDesc constantBufferDesc;
         constantBufferDesc.byteSize = byteSize;
@@ -68,13 +67,13 @@ namespace nvrhi::utils
     bool CreateBindingSetAndLayout(
         nvrhi::IDevice* device,
         nvrhi::ShaderType visibility,
-        uint32_t registerSpace,
+        uint32 registerSpace,
         const nvrhi::BindingSetDesc& bindingSetDesc,
         nvrhi::BindingLayoutHandle& bindingLayout,
         nvrhi::BindingSetHandle& bindingSet,
         bool registerSpaceIsDescriptorSet)
     {
-        auto convertSetToLayout = [](const std::vector<BindingSetItem>& setDesc, std::vector<BindingLayoutItem>& layoutDesc)
+        auto convertSetToLayout = [](const Array<BindingSetItem>& setDesc, Array<BindingLayoutItem>& layoutDesc)
         {
             for (auto& item : setDesc)
             {
@@ -83,7 +82,7 @@ namespace nvrhi::utils
                 layoutItem.type = item.type;
                 layoutItem.size = 1;
                 if (item.type == ResourceType::PushConstants)
-                    layoutItem.size = uint32_t(item.range.byteSize);
+                    layoutItem.size = uint32(item.range.byteSize);
                 layoutDesc.push_back(layoutItem);
             }
         };
@@ -96,7 +95,7 @@ namespace nvrhi::utils
             bindingLayoutDesc.registerSpaceIsDescriptorSet = registerSpaceIsDescriptorSet;
             convertSetToLayout(bindingSetDesc.bindings, bindingLayoutDesc.bindings);
             
-            bindingLayout = device->createBindingLayout(bindingLayoutDesc);
+            bindingLayout = createBindingLayout(device, bindingLayoutDesc);
 
             if (!bindingLayout)
                 return false;
@@ -104,7 +103,7 @@ namespace nvrhi::utils
 
         if (!bindingSet)
         {
-            bindingSet = device->createBindingSet(bindingSetDesc, bindingLayout);
+            bindingSet = createBindingSet(device, bindingSetDesc, bindingLayout);
 
             if (!bindingSet)
                 return false;
@@ -113,29 +112,30 @@ namespace nvrhi::utils
         return true;
     }
 
-    void ClearColorAttachment(ICommandList* commandList, IFramebuffer* framebuffer, uint32_t attachmentIndex, Color color)
+    void ClearColorAttachment(ICommandList* commandList, IFramebuffer* framebuffer, uint32 attachmentIndex, Color color)
     {
-        const FramebufferAttachment& att = framebuffer->getDesc().colorAttachments[attachmentIndex];
+        const FramebufferAttachment& att = getDesc(framebuffer).colorAttachments[attachmentIndex];
         if (att.texture)
         {
-            commandList->clearTextureFloat(att.texture, att.subresources, color);
+            clearTextureFloat(commandList, att.texture, att.subresources, color);
         }
     }
 
-    void ClearDepthStencilAttachment(ICommandList* commandList, IFramebuffer* framebuffer, float depth, uint32_t stencil)
+    void ClearDepthStencilAttachment(ICommandList* commandList, IFramebuffer* framebuffer, float depth, uint32 stencil)
     {
-        const FramebufferAttachment& att = framebuffer->getDesc().depthAttachment;
+        const FramebufferAttachment& att = getDesc(framebuffer).depthAttachment;
         if (att.texture)
         {
-            const FormatInfo& formatInfo = getFormatInfo(att.texture->getDesc().format);
-            commandList->clearDepthStencilTexture(att.texture, att.subresources, formatInfo.hasDepth, depth,
-                formatInfo.hasStencil, uint8_t(stencil));
+            const TextureDesc& textureDesc = getDesc(att.texture);
+            const FormatInfo& formatInfo = getFormatInfo(textureDesc.format);
+            clearDepthStencilTexture(commandList, att.texture, att.subresources, formatInfo.hasDepth, depth,
+                formatInfo.hasStencil, uint8(stencil));
         }
     }
 
     void BuildBottomLevelAccelStruct(ICommandList* commandList, rt::IAccelStruct* as, const rt::AccelStructDesc& desc)
     {
-        commandList->buildBottomLevelAccelStruct(as, 
+        buildBottomLevelAccelStruct(commandList, as, 
             desc.bottomLevelGeometries.data(),
             desc.bottomLevelGeometries.size(),
             desc.buildFlags);
@@ -143,22 +143,22 @@ namespace nvrhi::utils
 
     void TextureUavBarrier(ICommandList* commandList, ITexture* texture)
     {
-        commandList->setTextureState(texture, AllSubresources, ResourceStates::UnorderedAccess);
+        setTextureState(commandList, texture, AllSubresources, ResourceStates::UnorderedAccess);
     }
 
     void BufferUavBarrier(ICommandList* commandList, IBuffer* buffer)
     {
-        commandList->setBufferState(buffer, ResourceStates::UnorderedAccess);
+        setBufferState(commandList, buffer, ResourceStates::UnorderedAccess);
     }
 
     Format ChooseFormat(IDevice* device, nvrhi::FormatSupport requiredFeatures, const nvrhi::Format* requestedFormats, size_t requestedFormatCount)
     {
-        assert(device);
-        assert(requestedFormats || requestedFormatCount == 0);
+        CORE_ASSERT(device);
+        CORE_ASSERT(requestedFormats || requestedFormatCount == 0);
 
         for (size_t i = 0; i < requestedFormatCount; i++)
         {
-            if ((device->queryFormatSupport(requestedFormats[i]) & requiredFeatures) == requiredFeatures)
+            if ((queryFormatSupport(device, requestedFormats[i]) & requiredFeatures) == requiredFeatures)
                 return requestedFormats[i];
         }
 
@@ -194,7 +194,7 @@ namespace nvrhi::utils
         }
     }
 
-    const char* DebugNameToString(const std::string& debugName)
+    const char* DebugNameToString(const String& debugName)
     {
         return debugName.empty() ? "<UNNAMED>" : debugName.c_str();
     }
@@ -267,52 +267,36 @@ namespace nvrhi::utils
         }
     }
 
-    std::string GenerateHeapDebugName(const HeapDesc& desc)
+    String GenerateHeapDebugName(const HeapDesc& desc)
     {
-        std::stringstream ss;
-
-        ss << "Unnamed ";
-
+        const char* typeName;
         switch(desc.type)
         {
-        case HeapType::DeviceLocal:
-            ss << "DeviceLocal";
-            break;
-        case HeapType::Upload: 
-            ss << "Upload";
-            break;
-        case HeapType::Readback: 
-            ss << "Readback";
-            break;
-        default: 
-            ss << "Invalid-Type";
-            break;
+        case HeapType::DeviceLocal: typeName = "DeviceLocal"; break;
+        case HeapType::Upload:      typeName = "Upload"; break;
+        case HeapType::Readback:    typeName = "Readback"; break;
+        default:                    typeName = "Invalid-Type"; break;
         }
 
-        ss << " Heap (" << desc.capacity << " bytes)";
-
-        return ss.str();
+        return formatString("Unnamed %s Heap (%llu bytes)", typeName, (unsigned long long)desc.capacity);
     }
 
-    std::string GenerateTextureDebugName(const TextureDesc& desc)
+    String GenerateTextureDebugName(const TextureDesc& desc)
     {
-        std::stringstream ss;
-
-        ss << "Unnamed " << TextureDimensionToString(desc.dimension);
-        ss << " (" << getFormatInfo(desc.format).name;
-        ss << ", Width = " << desc.width;
+        String s = formatString("Unnamed %s (%s, Width = %u",
+            TextureDimensionToString(desc.dimension), getFormatInfo(desc.format).name, desc.width);
 
         if (desc.dimension >= TextureDimension::Texture2D)
-            ss << ", Height = " << desc.height;
+            s += formatString(", Height = %u", desc.height);
 
         if (desc.dimension == TextureDimension::Texture3D)
-            ss << ", Depth = " << desc.depth;
+            s += formatString(", Depth = %u", desc.depth);
 
         if (desc.dimension == TextureDimension::Texture1DArray ||
             desc.dimension == TextureDimension::Texture2DArray ||
             desc.dimension == TextureDimension::TextureCubeArray ||
             desc.dimension == TextureDimension::Texture2DMSArray)
-            ss << ", ArraySize = " << desc.arraySize;
+            s += formatString(", ArraySize = %u", desc.arraySize);
 
         if (desc.dimension == TextureDimension::Texture1D ||
             desc.dimension == TextureDimension::Texture1DArray ||
@@ -320,65 +304,63 @@ namespace nvrhi::utils
             desc.dimension == TextureDimension::Texture2DArray ||
             desc.dimension == TextureDimension::TextureCube ||
             desc.dimension == TextureDimension::TextureCubeArray)
-            ss << ", MipLevels = " << desc.mipLevels;
+            s += formatString(", MipLevels = %u", desc.mipLevels);
 
         if (desc.dimension == TextureDimension::Texture2DMS ||
             desc.dimension == TextureDimension::Texture2DMSArray)
-            ss << ", SampleCount = " << desc.sampleCount << ", SampleQuality = " << desc.sampleQuality;
+            s += formatString(", SampleCount = %u, SampleQuality = %u", desc.sampleCount, desc.sampleQuality);
 
-        if (desc.isRenderTarget) ss << ", IsRenderTarget";
-        if (desc.isUAV)          ss << ", IsUAV";
-        if (desc.isTypeless)     ss << ", IsTypeless";
+        if (desc.isRenderTarget) s += ", IsRenderTarget";
+        if (desc.isUAV)          s += ", IsUAV";
+        if (desc.isTypeless)     s += ", IsTypeless";
 
-        ss << ")";
+        s += ")";
 
-        return ss.str();
+        return s;
     }
 
-    std::string GenerateBufferDebugName(const BufferDesc& desc)
+    String GenerateBufferDebugName(const BufferDesc& desc)
     {
-        std::stringstream ss;
-
-        ss << "Unnamed Buffer (ByteSize = " << desc.byteSize;
+        String s = formatString("Unnamed Buffer (ByteSize = %llu", (unsigned long long)desc.byteSize);
 
         if (desc.format != Format::UNKNOWN)
-            ss << ", Format = " << getFormatInfo(desc.format).name;
+            s += formatString(", Format = %s", getFormatInfo(desc.format).name);
 
         if (desc.structStride > 0)
-            ss << ", StructStride = " << desc.structStride;
+            s += formatString(", StructStride = %u", desc.structStride);
 
         if (desc.isVolatile)
-            ss << ", IsVolatile, MaxVersions = " << desc.maxVersions;
+            s += formatString(", IsVolatile, MaxVersions = %u", desc.maxVersions);
 
-        if (desc.canHaveUAVs) ss << ", CanHaveUAVs";
-        if (desc.canHaveTypedViews) ss << ", CanHaveTypedViews";
-        if (desc.canHaveRawViews) ss << ", CanHaveRawViews";
-        if (desc.isVertexBuffer) ss << ", IsVertexBuffer";
-        if (desc.isIndexBuffer) ss << ", IsIndexBuffer";
-        if (desc.isConstantBuffer) ss << ", IsConstantBuffer";
-        if (desc.isDrawIndirectArgs) ss << ", IsDrawIndirectArgs";
-        if (desc.isAccelStructBuildInput) ss << ", IsAccelStructBuildInput";
-        if (desc.isAccelStructStorage) ss << ", IsAccelStructStorage";
-        if (desc.isShaderBindingTable) ss << ", IsShaderBindingTable";
+        if (desc.canHaveUAVs) s += ", CanHaveUAVs";
+        if (desc.canHaveTypedViews) s += ", CanHaveTypedViews";
+        if (desc.canHaveRawViews) s += ", CanHaveRawViews";
+        if (desc.isVertexBuffer) s += ", IsVertexBuffer";
+        if (desc.isIndexBuffer) s += ", IsIndexBuffer";
+        if (desc.isConstantBuffer) s += ", IsConstantBuffer";
+        if (desc.isDrawIndirectArgs) s += ", IsDrawIndirectArgs";
+        if (desc.isAccelStructBuildInput) s += ", IsAccelStructBuildInput";
+        if (desc.isAccelStructStorage) s += ", IsAccelStructStorage";
+        if (desc.isShaderBindingTable) s += ", IsShaderBindingTable";
 
-        ss << ")";
+        s += ")";
 
-        return ss.str();
+        return s;
     }
 
     void NotImplemented()
     {
-        assert(!"Not Implemented");  // NOLINT(clang-diagnostic-string-conversion)
+        CORE_ASSERT(!"Not Implemented");  // NOLINT(clang-diagnostic-string-conversion)
     }
 
     void NotSupported()
     {
-        assert(!"Not Supported");  // NOLINT(clang-diagnostic-string-conversion)
+        CORE_ASSERT(!"Not Supported");  // NOLINT(clang-diagnostic-string-conversion)
     }
 
     void InvalidEnum()
     {
-        assert(!"Invalid Enumeration Value");  // NOLINT(clang-diagnostic-string-conversion)
+        CORE_ASSERT(!"Invalid Enumeration Value");  // NOLINT(clang-diagnostic-string-conversion)
     }
 
     BitSetAllocator::BitSetAllocator(const size_t capacity, bool multithreaded)
@@ -422,7 +404,7 @@ namespace nvrhi::utils
                 m_Mutex.lock();
 
             m_Allocated[index] = false;
-            m_NextAvailable = std::min(m_NextAvailable, index);
+            m_NextAvailable = min(m_NextAvailable, index);
 
             if (m_MultiThreaded)
                 m_Mutex.unlock();

@@ -24,8 +24,6 @@
 
 #include <nvrhi/utils.h>
 #include <nvrhi/common/misc.h>
-#include <sstream>
-#include <iomanip>
 
 namespace nvrhi::d3d11
 {
@@ -43,28 +41,28 @@ namespace nvrhi::d3d11
         }
     }
 
-    Object Texture::getNativeView(ObjectType objectType, Format format, TextureSubresourceSet subresources, TextureDimension dimension, bool isReadOnlyDSV,
-        std::optional<ComponentMapping> overrideComponentMapping)
+    Object getNativeView(Texture* texture, ObjectType objectType, Format format, TextureSubresourceSet subresources, TextureDimension dimension, bool isReadOnlyDSV,
+        uint16 overrideComponentMapping)
     {
         switch (objectType)
         {
         case ObjectTypes::D3D11_RenderTargetView:
-            return getRTV(format, subresources);
+            return texture->getRTV(format, subresources);
         case ObjectTypes::D3D11_DepthStencilView:
-            return getDSV(subresources, isReadOnlyDSV);
+            return texture->getDSV(subresources, isReadOnlyDSV);
         case ObjectTypes::D3D11_ShaderResourceView:
             // D3D11_SHADER_RESOURCE_VIEW_DESC has no component-mapping field.
-            if (!resolveComponentMapping(overrideComponentMapping, desc.defaultComponentMapping).isIdentity())
+            if (!resolveComponentMapping(overrideComponentMapping, texture->desc.defaultComponentMapping).isIdentity())
                 utils::NotSupported();
-            return getSRV(format, subresources, dimension);
+            return texture->getSRV(format, subresources, dimension);
         case ObjectTypes::D3D11_UnorderedAccessView:
-            return getUAV(format, subresources, dimension);
+            return texture->getUAV(format, subresources, dimension);
         default:
             return nullptr;
         }
     }
 
-    TextureHandle Device::createTexture(const TextureDesc& d, CpuAccessMode cpuAccess) const
+    TextureHandle Device::createStagingBackingTexture(const TextureDesc& d, CpuAccessMode cpuAccess) const
     {
         if (d.isVirtual)
         {
@@ -128,10 +126,7 @@ namespace nvrhi::d3d11
             const HRESULT res = m_Context.device->CreateTexture1D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
-                std::stringstream ss;
-                ss << "CreateTexture1D call failed for texture " << utils::DebugNameToString(d.debugName)
-                    << ", HRESULT = 0x" << std::hex << std::setw(8) << res;
-                m_Context.error(ss.str());
+                m_Context.error(formatString("CreateTexture1D call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(d.debugName), (unsigned)res));
                 return nullptr;
             }
 
@@ -166,10 +161,7 @@ namespace nvrhi::d3d11
             const HRESULT res = m_Context.device->CreateTexture2D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
-                std::stringstream ss;
-                ss << "CreateTexture2D call failed for texture " << utils::DebugNameToString(d.debugName)
-                    << ", HRESULT = 0x" << std::hex << std::setw(8) << res;
-                m_Context.error(ss.str());
+                m_Context.error(formatString("CreateTexture2D call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(d.debugName), (unsigned)res));
                 return nullptr;
             }
 
@@ -194,10 +186,7 @@ namespace nvrhi::d3d11
             HRESULT res = m_Context.device->CreateTexture3D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
-                std::stringstream ss;
-                ss << "CreateTexture3D call failed for texture " << utils::DebugNameToString(d.debugName)
-                    << ", HRESULT = 0x" << std::hex << std::setw(8) << res;
-                m_Context.error(ss.str());
+                m_Context.error(formatString("CreateTexture3D call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(d.debugName), (unsigned)res));
                 return nullptr;
             }
 
@@ -229,24 +218,24 @@ namespace nvrhi::d3d11
         return TextureHandle::Create(texture);
     }
 
-    TextureHandle Device::createTexture(const TextureDesc& d)
+    TextureHandle createTexture(Device* device, const TextureDesc& d)
     {
-        return createTexture(d, CpuAccessMode::None);
+        return device->createStagingBackingTexture(d, CpuAccessMode::None);
     }
 
-    MemoryRequirements Device::getTextureMemoryRequirements(ITexture*)
+    MemoryRequirements getTextureMemoryRequirements(Device* device, ITexture*)
     {
         utils::NotSupported();
         return MemoryRequirements();
     }
 
-    bool Device::bindTextureMemory(ITexture*, IHeap*, uint64_t)
+    bool bindTextureMemory(Device* device, ITexture*, IHeap*, uint64)
     {
         utils::NotSupported();
         return false;
     }
     
-    nvrhi::TextureHandle Device::createHandleForNativeTexture(ObjectType objectType, Object _texture, const TextureDesc& desc)
+    nvrhi::TextureHandle createHandleForNativeTexture(Device* device, ObjectType objectType, Object _texture, const TextureDesc& desc)
     {
         if (!_texture.pointer)
             return nullptr;
@@ -254,31 +243,31 @@ namespace nvrhi::d3d11
         if (objectType != ObjectTypes::D3D11_Resource)
             return nullptr;
 
-        Texture* texture = new Texture(m_Context);
+        Texture* texture = new Texture(device->m_Context);
         texture->desc = desc;
         texture->resource = static_cast<ID3D11Resource*>(_texture.pointer);
 
         return TextureHandle::Create(texture);
     }
     
-    StagingTextureHandle Device::createStagingTexture(const TextureDesc& d, CpuAccessMode cpuAccess)
+    StagingTextureHandle createStagingTexture(Device* device, const TextureDesc& d, CpuAccessMode cpuAccess)
     {
-        assert(cpuAccess != CpuAccessMode::None);
+        CORE_ASSERT(cpuAccess != CpuAccessMode::None);
         StagingTexture *ret = new StagingTexture();
-        TextureHandle t = createTexture(d, cpuAccess);
+        TextureHandle t = device->createStagingBackingTexture(d, cpuAccess);
         ret->texture = checked_cast<Texture*>(t.Get());
         ret->cpuAccess = cpuAccess;
         return StagingTextureHandle::Create(ret);
     }
 
-    void CommandList::clearTextureFloat(ITexture* _texture, TextureSubresourceSet subresources, const Color& clearColor)
+    void clearTextureFloat(CommandList* commandList, ITexture* _texture, TextureSubresourceSet subresources, const Color& clearColor)
     {
         Texture* texture = checked_cast<Texture*>(_texture);
 
 #ifdef _DEBUG
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
-        assert(!formatInfo.hasDepth && !formatInfo.hasStencil);
-        assert(texture->desc.isUAV || texture->desc.isRenderTarget);
+        CORE_ASSERT(!formatInfo.hasDepth && !formatInfo.hasStencil);
+        CORE_ASSERT(texture->desc.isUAV || texture->desc.isRenderTarget);
 #endif
 
         subresources = subresources.resolve(texture->desc, false);
@@ -291,13 +280,13 @@ namespace nvrhi::d3d11
             {
                 ID3D11UnorderedAccessView* uav = texture->getUAV(Format::UNKNOWN, currentMipSlice, TextureDimension::Unknown);
 
-                m_Context.immediateContext->ClearUnorderedAccessViewFloat(uav, &clearColor.r);
+                commandList->m_Context.immediateContext->ClearUnorderedAccessViewFloat(uav, &clearColor.r);
             }
             else if (texture->desc.isRenderTarget)
             {
                 ID3D11RenderTargetView* rtv = texture->getRTV(Format::UNKNOWN, currentMipSlice);
 
-                m_Context.immediateContext->ClearRenderTargetView(rtv, &clearColor.r);
+                commandList->m_Context.immediateContext->ClearRenderTargetView(rtv, &clearColor.r);
             }
             else
             {
@@ -306,7 +295,7 @@ namespace nvrhi::d3d11
         }
     }
 
-    void CommandList::clearDepthStencilTexture(ITexture* t, TextureSubresourceSet subresources, bool clearDepth, float depth, bool clearStencil, uint8_t stencil)
+    void clearDepthStencilTexture(CommandList* commandList, ITexture* t, TextureSubresourceSet subresources, bool clearDepth, float depth, bool clearStencil, uint8 stencil)
     {
         if (!clearDepth && !clearStencil)
         {
@@ -317,11 +306,11 @@ namespace nvrhi::d3d11
 
 #ifdef _DEBUG
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
-        assert(texture->desc.isRenderTarget);
-        assert(formatInfo.hasDepth || formatInfo.hasStencil);
+        CORE_ASSERT(texture->desc.isRenderTarget);
+        CORE_ASSERT(formatInfo.hasDepth || formatInfo.hasStencil);
 #endif
 
-        subresources = subresources.resolve(texture->getDesc(), false);
+        subresources = subresources.resolve(nvrhi::getDesc(texture), false);
 
         for (MipLevel mipLevel = subresources.baseMipLevel; mipLevel < subresources.baseMipLevel + subresources.numMipLevels; mipLevel++)
         {
@@ -334,20 +323,20 @@ namespace nvrhi::d3d11
                 UINT clearFlags = 0;
                 if (clearDepth)   clearFlags |= D3D11_CLEAR_DEPTH;
                 if (clearStencil) clearFlags |= D3D11_CLEAR_STENCIL;
-                m_Context.immediateContext->ClearDepthStencilView(dsv, clearFlags, depth, stencil);
+                commandList->m_Context.immediateContext->ClearDepthStencilView(dsv, clearFlags, depth, stencil);
             }
         }
     }
 
-    void CommandList::clearTextureUInt(ITexture* _texture, TextureSubresourceSet subresources, uint32_t clearColor)
+    void clearTextureUInt(CommandList* commandList, ITexture* _texture, TextureSubresourceSet subresources, uint32 clearColor)
     {
         Texture* texture = checked_cast<Texture*>(_texture);
 
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
 #ifdef _DEBUG
-        assert(!formatInfo.hasDepth && !formatInfo.hasStencil);
-        assert(texture->desc.isUAV || texture->desc.isRenderTarget);
-        assert(formatInfo.blockSize == 1);
+        CORE_ASSERT(!formatInfo.hasDepth && !formatInfo.hasStencil);
+        CORE_ASSERT(texture->desc.isUAV || texture->desc.isRenderTarget);
+        CORE_ASSERT(formatInfo.blockSize == 1);
 #endif
 
         Format interpretFormat = texture->desc.format;
@@ -389,15 +378,15 @@ namespace nvrhi::d3d11
             {
                 ID3D11UnorderedAccessView* uav = texture->getUAV(interpretFormat, currentMipSlice, TextureDimension::Unknown);
 
-                uint32_t clearValues[4] = { clearColor, clearColor, clearColor, clearColor };
-                m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
+                uint32 clearValues[4] = { clearColor, clearColor, clearColor, clearColor };
+                commandList->m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
             }
             else if (texture->desc.isRenderTarget)
             {
                 ID3D11RenderTargetView* rtv = texture->getRTV(Format::UNKNOWN, currentMipSlice);
 
                 float clearValues[4] = { float(clearColor), float(clearColor), float(clearColor), float(clearColor) };
-                m_Context.immediateContext->ClearRenderTargetView(rtv, clearValues);
+                commandList->m_Context.immediateContext->ClearRenderTargetView(rtv, clearValues);
             }
             else
             {
@@ -406,14 +395,14 @@ namespace nvrhi::d3d11
         }
     }
 
-    void CommandList::clearSamplerFeedbackTexture(ISamplerFeedbackTexture* texture)
+    void clearSamplerFeedbackTexture(CommandList* commandList, ISamplerFeedbackTexture* texture)
     {
         (void)texture;
 
         utils::NotSupported();
     }
 
-    void CommandList::decodeSamplerFeedbackTexture(IBuffer* buffer, ISamplerFeedbackTexture* texture, nvrhi::Format format)
+    void decodeSamplerFeedbackTexture(CommandList* commandList, IBuffer* buffer, ISamplerFeedbackTexture* texture, nvrhi::Format format)
     {
         (void)buffer;
         (void)texture;
@@ -422,7 +411,7 @@ namespace nvrhi::d3d11
         utils::NotSupported();
     }
 
-    void CommandList::setSamplerFeedbackTextureState(ISamplerFeedbackTexture* texture, ResourceStates stateBits)
+    void setSamplerFeedbackTextureState(CommandList* commandList, ISamplerFeedbackTexture* texture, ResourceStates stateBits)
     {
         (void)texture;
         (void)stateBits;
@@ -430,14 +419,14 @@ namespace nvrhi::d3d11
         utils::NotSupported();
     }
 
-    void CommandList::copyTexture(ID3D11Resource *dst, const TextureDesc& dstDesc, const TextureSlice& dstSlice,
+    void CommandList::copyTextureResource(ID3D11Resource *dst, const TextureDesc& dstDesc, const TextureSlice& dstSlice,
                                              ID3D11Resource *src, const TextureDesc& srcDesc, const TextureSlice& srcSlice)
     {
         auto resolvedSrcSlice = srcSlice.resolve(srcDesc);
         auto resolvedDstSlice = dstSlice.resolve(dstDesc);
 
-        assert(resolvedDstSlice.width == resolvedSrcSlice.width);
-        assert(resolvedDstSlice.height == resolvedSrcSlice.height);
+        CORE_ASSERT(resolvedDstSlice.width == resolvedSrcSlice.width);
+        CORE_ASSERT(resolvedDstSlice.height == resolvedSrcSlice.height);
 
         UINT srcSubresource = D3D11CalcSubresource(resolvedSrcSlice.mipLevel, resolvedSrcSlice.arraySlice, srcDesc.mipLevels);
         UINT dstSubresource = D3D11CalcSubresource(resolvedDstSlice.mipLevel, resolvedDstSlice.arraySlice, dstDesc.mipLevels);
@@ -458,43 +447,43 @@ namespace nvrhi::d3d11
                                        &srcBox);
     }
 
-    void CommandList::copyTexture(ITexture* _dst, const TextureSlice& dstSlice, ITexture* _src, const TextureSlice& srcSlice)
+    void copyTexture(CommandList* commandList, ITexture* _dst, const TextureSlice& dstSlice, ITexture* _src, const TextureSlice& srcSlice)
     {
         Texture* src = checked_cast<Texture*>(_src);
         Texture* dst = checked_cast<Texture*>(_dst);
 
-        copyTexture(dst->resource, dst->desc, dstSlice,
+        commandList->copyTextureResource(dst->resource, dst->desc, dstSlice,
                     src->resource, src->desc, srcSlice);
     }
 
-    void CommandList::copyTexture(IStagingTexture* _dst, const TextureSlice& dstSlice, ITexture* _src, const TextureSlice& srcSlice)
+    void copyTexture(CommandList* commandList, IStagingTexture* _dst, const TextureSlice& dstSlice, ITexture* _src, const TextureSlice& srcSlice)
     {
         Texture* src = checked_cast<Texture*>(_src);
         StagingTexture* dst = checked_cast<StagingTexture*>(_dst);
 
-        copyTexture(dst->texture->resource, dst->texture->desc, dstSlice,
+        commandList->copyTextureResource(dst->texture->resource, dst->texture->desc, dstSlice,
                     src->resource, src->desc, srcSlice);
     }
 
-    void CommandList::copyTexture(ITexture* _dst, const TextureSlice& dstSlice, IStagingTexture* _src, const TextureSlice& srcSlice)
+    void copyTexture(CommandList* commandList, ITexture* _dst, const TextureSlice& dstSlice, IStagingTexture* _src, const TextureSlice& srcSlice)
     {
         StagingTexture* src = checked_cast<StagingTexture*>(_src);
         Texture* dst = checked_cast<Texture*>(_dst);
 
-        copyTexture(dst->resource, dst->desc, dstSlice,
+        commandList->copyTextureResource(dst->resource, dst->desc, dstSlice,
                     src->texture->resource, src->texture->desc, srcSlice);
     }
 
-    void CommandList::writeTexture(ITexture* _dest, uint32_t arraySlice, uint32_t mipLevel, const void* data, size_t rowPitch, size_t depthPitch)
+    void writeTexture(CommandList* commandList, ITexture* _dest, uint32 arraySlice, uint32 mipLevel, const void* data, size_t rowPitch, size_t depthPitch)
     {
         Texture* dest = checked_cast<Texture*>(_dest);
 
         UINT subresource = D3D11CalcSubresource(mipLevel, arraySlice, dest->desc.mipLevels);
 
-        m_Context.immediateContext->UpdateSubresource(dest->resource, subresource, nullptr, data, UINT(rowPitch), UINT(depthPitch));
+        commandList->m_Context.immediateContext->UpdateSubresource(dest->resource, subresource, nullptr, data, UINT(rowPitch), UINT(depthPitch));
     }
 
-    void CommandList::resolveTexture(ITexture* _dest, const TextureSubresourceSet& dstSubresources, ITexture* _src, const TextureSubresourceSet& srcSubresources)
+    void resolveTexture(CommandList* commandList, ITexture* _dest, const TextureSubresourceSet& dstSubresources, ITexture* _src, const TextureSubresourceSet& srcSubresources)
     {
         Texture* dest = checked_cast<Texture*>(_dest);
         Texture* src = checked_cast<Texture*>(_src);
@@ -512,20 +501,20 @@ namespace nvrhi::d3d11
         {
             for (MipLevel mipLevel = 0; mipLevel < dstSR.numMipLevels; mipLevel++)
             {
-                uint32_t dstSubresource = D3D11CalcSubresource(mipLevel + dstSR.baseMipLevel, arrayIndex + dstSR.baseArraySlice, dest->desc.mipLevels);
-                uint32_t srcSubresource = D3D11CalcSubresource(mipLevel + srcSR.baseMipLevel, arrayIndex + srcSR.baseArraySlice, src->desc.mipLevels);
-                m_Context.immediateContext->ResolveSubresource(dest->resource, dstSubresource, src->resource, srcSubresource, formatMapping.rtvFormat);
+                uint32 dstSubresource = D3D11CalcSubresource(mipLevel + dstSR.baseMipLevel, arrayIndex + dstSR.baseArraySlice, dest->desc.mipLevels);
+                uint32 srcSubresource = D3D11CalcSubresource(mipLevel + srcSR.baseMipLevel, arrayIndex + srcSR.baseArraySlice, src->desc.mipLevels);
+                commandList->m_Context.immediateContext->ResolveSubresource(dest->resource, dstSubresource, src->resource, srcSubresource, formatMapping.rtvFormat);
             }
         }
     }
 
-    void *Device::mapStagingTexture(IStagingTexture* _stagingTexture, const TextureSlice& slice, CpuAccessMode cpuAccess, size_t *outRowPitch)
+    void * mapStagingTexture(Device* device, IStagingTexture* _stagingTexture, const TextureSlice& slice, CpuAccessMode cpuAccess, size_t *outRowPitch)
     {
         StagingTexture* stagingTexture = checked_cast<StagingTexture*>(_stagingTexture);
 
-        assert(slice.x == 0);
-        assert(slice.y == 0);
-        assert(cpuAccess != CpuAccessMode::None);
+        CORE_ASSERT(slice.x == 0);
+        CORE_ASSERT(slice.y == 0);
+        CORE_ASSERT(cpuAccess != CpuAccessMode::None);
 
         Texture *t = stagingTexture->texture;
         auto resolvedSlice = slice.resolve(t->desc);
@@ -534,24 +523,24 @@ namespace nvrhi::d3d11
         switch(cpuAccess)  // NOLINT(clang-diagnostic-switch-enum)
         {
             case CpuAccessMode::Read:
-                assert(stagingTexture->cpuAccess == CpuAccessMode::Read);
+                CORE_ASSERT(stagingTexture->cpuAccess == CpuAccessMode::Read);
                 mapType = D3D11_MAP_READ;
                 break;
 
             case CpuAccessMode::Write:
-                assert(stagingTexture->cpuAccess == CpuAccessMode::Write);
+                CORE_ASSERT(stagingTexture->cpuAccess == CpuAccessMode::Write);
                 mapType = D3D11_MAP_WRITE;
                 break;
 
             default:
-                m_Context.error("Unsupported CpuAccessMode in mapStagingTexture");
+                device->m_Context.error("Unsupported CpuAccessMode in mapStagingTexture");
                 return nullptr;
         }
 
         UINT subresource = D3D11CalcSubresource(resolvedSlice.mipLevel, resolvedSlice.arraySlice, t->desc.mipLevels);
 
         D3D11_MAPPED_SUBRESOURCE res;
-        if (SUCCEEDED(m_Context.immediateContext->Map(t->resource, subresource, mapType, 0, &res)))
+        if (SUCCEEDED(device->m_Context.immediateContext->Map(t->resource, subresource, mapType, 0, &res)))
         {
             stagingTexture->mappedSubresource = subresource;
             *outRowPitch = (size_t) res.RowPitch;
@@ -561,12 +550,12 @@ namespace nvrhi::d3d11
         }
     }
 
-    void Device::unmapStagingTexture(IStagingTexture* _t)
+    void unmapStagingTexture(Device* device, IStagingTexture* _t)
     {
         StagingTexture* t = checked_cast<StagingTexture*>(_t);
 
-        assert(t->mappedSubresource != UINT(-1));
-        m_Context.immediateContext->Unmap(t->texture->resource, t->mappedSubresource);
+        CORE_ASSERT(t->mappedSubresource != UINT(-1));
+        device->m_Context.immediateContext->Unmap(t->texture->resource, t->mappedSubresource);
         t->mappedSubresource = UINT(-1);
     }
     
@@ -643,10 +632,7 @@ namespace nvrhi::d3d11
                 viewDesc.Texture3D.MipLevels = subresources.numMipLevels;
                 break;
             default: {
-                std::stringstream ss;
-                ss << "Texture " << utils::DebugNameToString(desc.debugName)
-                    << " has unsupported dimension for SRV: " << utils::TextureDimensionToString(desc.dimension);
-                m_Context.error(ss.str());
+                m_Context.error(formatString("Texture %s has unsupported dimension for SRV: %s", utils::DebugNameToString(desc.debugName), utils::TextureDimensionToString(desc.dimension)));
                 return nullptr;
             }
             }
@@ -654,10 +640,7 @@ namespace nvrhi::d3d11
             const HRESULT res = m_Context.device->CreateShaderResourceView(resource, &viewDesc, &srvPtr);
             if (FAILED(res))
             {
-                std::stringstream ss;
-                ss << "CreateShaderResourceView call failed for texture " << utils::DebugNameToString(desc.debugName)
-                   << ", HRESULT = 0x" << std::hex << std::setw(8) << res;
-                m_Context.error(ss.str());
+                m_Context.error(formatString("CreateShaderResourceView call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
             }
         }
         return srvPtr;
@@ -728,10 +711,7 @@ namespace nvrhi::d3d11
                 viewDesc.Texture3D.MipSlice = subresources.baseMipLevel;
                 break;
             default: {
-                std::stringstream ss;
-                ss << "Texture " << utils::DebugNameToString(desc.debugName)
-                    << " has unsupported dimension for RTV: " << utils::TextureDimensionToString(desc.dimension);
-                m_Context.error(ss.str());
+                m_Context.error(formatString("Texture %s has unsupported dimension for RTV: %s", utils::DebugNameToString(desc.debugName), utils::TextureDimensionToString(desc.dimension)));
                 return nullptr;
             }
             }
@@ -739,10 +719,7 @@ namespace nvrhi::d3d11
             const HRESULT res = m_Context.device->CreateRenderTargetView(resource, &viewDesc, &rtvPtr);
             if (FAILED(res))
             {
-                std::stringstream ss;
-                ss << "CreateRenderTargetView call failed for texture " << utils::DebugNameToString(desc.debugName)
-                    << ", HRESULT = 0x" << std::hex << std::setw(8) << res;
-                m_Context.error(ss.str());
+                m_Context.error(formatString("CreateRenderTargetView call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
             }
         }
         return rtvPtr;
@@ -811,10 +788,7 @@ namespace nvrhi::d3d11
                 viewDesc.Texture2DMSArray.ArraySize = subresources.numArraySlices;
                 break;
             default: {
-                std::stringstream ss;
-                ss << "Texture " << utils::DebugNameToString(desc.debugName)
-                    << " has unsupported dimension for DSV: " << utils::TextureDimensionToString(desc.dimension);
-                m_Context.error(ss.str());
+                m_Context.error(formatString("Texture %s has unsupported dimension for DSV: %s", utils::DebugNameToString(desc.debugName), utils::TextureDimensionToString(desc.dimension)));
                 return nullptr;
             }
             }
@@ -822,10 +796,7 @@ namespace nvrhi::d3d11
             const HRESULT res = m_Context.device->CreateDepthStencilView(resource, &viewDesc, &dsvPtr);
             if (FAILED(res))
             {
-                std::stringstream ss;
-                ss << "CreateDepthStencilView call failed for texture " << utils::DebugNameToString(desc.debugName)
-                    << ", HRESULT = 0x" << std::hex << std::setw(8) << res;
-                m_Context.error(ss.str());
+                m_Context.error(formatString("CreateDepthStencilView call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
             }
         }
         return dsvPtr;
@@ -882,10 +853,7 @@ namespace nvrhi::d3d11
                 viewDesc.Texture3D.MipSlice = subresources.baseMipLevel;
                 break;
             default: {
-                std::stringstream ss;
-                ss << "Texture " << utils::DebugNameToString(desc.debugName)
-                   << " has unsupported dimension for UAV: " << utils::TextureDimensionToString(desc.dimension);
-                m_Context.error(ss.str());
+                m_Context.error(formatString("Texture %s has unsupported dimension for UAV: %s", utils::DebugNameToString(desc.debugName), utils::TextureDimensionToString(desc.dimension)));
                 return nullptr;
             }
             }
@@ -893,14 +861,11 @@ namespace nvrhi::d3d11
             const HRESULT res = m_Context.device->CreateUnorderedAccessView(resource, &viewDesc, &uavPtr);
             if (FAILED(res))
             {
-                std::stringstream ss;
-                ss << "CreateUnorderedAccessView call failed for texture " << utils::DebugNameToString(desc.debugName)
-                    << ", HRESULT = 0x" << std::hex << std::setw(8) << res;
-                m_Context.error(ss.str());
+                m_Context.error(formatString("CreateUnorderedAccessView call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
             }
         }
         return uavPtr;
     }
 
 
-} // nanmespace nvrhi::d3d11
+} // namespace nvrhi::d3d11

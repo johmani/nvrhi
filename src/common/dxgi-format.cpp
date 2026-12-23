@@ -106,8 +106,8 @@ namespace nvrhi
         static_assert(sizeof(c_FormatMappings) / sizeof(DxgiFormatMapping) == size_t(Format::COUNT), 
             "The format mapping table doesn't have the right number of elements");
 
-        const DxgiFormatMapping& mapping = c_FormatMappings[uint32_t(abstractFormat)];
-        assert(mapping.abstractFormat == abstractFormat);
+        const DxgiFormatMapping& mapping = c_FormatMappings[uint32(abstractFormat)];
+        CORE_ASSERT(mapping.abstractFormat == abstractFormat);
         return mapping;
     }
 }

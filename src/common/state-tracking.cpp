@@ -24,26 +24,21 @@
 
 #include <nvrhi/utils.h>
 
-#include <sstream>
 
 namespace nvrhi
 {
-    bool verifyPermanentResourceState(ResourceStates permanentState, ResourceStates requiredState, bool isTexture, const std::string& debugName, IMessageCallback* messageCallback)
+    bool verifyPermanentResourceState(ResourceStates permanentState, ResourceStates requiredState, bool isTexture, const String& debugName, IMessageCallback* messageCallback)
     {
         if ((permanentState & requiredState) != requiredState)
         {
-            std::stringstream ss;
-            ss << "Permanent " << (isTexture ? "texture " : "buffer ") << utils::DebugNameToString(debugName)
-                << " doesn't have the right state bits. Required: 0x" << std::hex << uint32_t(requiredState)
-                << ", present: 0x" << std::hex << uint32_t(permanentState);
-            messageCallback->message(MessageSeverity::Error, ss.str().c_str());
+            messageCallback->message(MessageSeverity::Error, formatString("Permanent %s%s doesn't have the right state bits. Required: 0x%x, present: 0x%x", (isTexture ? "texture " : "buffer "), utils::DebugNameToString(debugName), (unsigned)(uint32(requiredState)), (unsigned)(uint32(permanentState))).c_str());
             return false;
         }
 
         return true;
     }
 
-    static uint32_t calcSubresource(MipLevel mipLevel, ArraySlice arraySlice, const TextureDesc& desc)
+    static uint32 calcSubresource(MipLevel mipLevel, ArraySlice arraySlice, const TextureDesc& desc)
     {
         return mipLevel + arraySlice * desc.mipLevels;
     }
@@ -86,7 +81,7 @@ namespace nvrhi
             {
                 for (ArraySlice arraySlice = subresources.baseArraySlice; arraySlice < subresources.baseArraySlice + subresources.numArraySlices; arraySlice++)
                 {
-                    uint32_t subresource = calcSubresource(mipLevel, arraySlice, desc);
+                    uint32 subresource = calcSubresource(mipLevel, arraySlice, desc);
                     tracking->subresourceStates[subresource] = stateBits;
                 }
             }
@@ -109,10 +104,7 @@ namespace nvrhi
         bool permanent = true;
         if (!subresources.isEntireTexture(desc))
         {
-            std::stringstream ss;
-            ss << "Attempted to perform a permanent state transition on a subset of subresources of texture "
-                << utils::DebugNameToString(desc.debugName);
-            m_MessageCallback->message(MessageSeverity::Error, ss.str().c_str());
+            m_MessageCallback->message(MessageSeverity::Error, formatString("Attempted to perform a permanent state transition on a subset of subresources of texture %s", utils::DebugNameToString(desc.debugName)).c_str());
             permanent = false;
         }
 
@@ -120,7 +112,7 @@ namespace nvrhi
 
         if (permanent)
         {
-            m_PermanentTextureStates.push_back(std::make_pair(texture, stateBits));
+            m_PermanentTextureStates.push_back(Pair<TextureStateExtension*, ResourceStates>(texture, stateBits));
             getTextureStateTracking(texture, true)->permanentTransition = true;
         }
     }
@@ -129,7 +121,7 @@ namespace nvrhi
     {
         requireBufferState(buffer, stateBits);
 
-        m_PermanentBufferStates.push_back(std::make_pair(buffer, stateBits));
+        m_PermanentBufferStates.push_back(Pair<BufferStateExtension*, ResourceStates>(buffer, stateBits));
     }
 
     ResourceStates CommandListResourceStateTracker::getTextureSubresourceState(TextureStateExtension* texture, ArraySlice arraySlice, MipLevel mipLevel)
@@ -146,7 +138,7 @@ namespace nvrhi
         if (tracking->subresourceStates.empty())
             return tracking->state;
 
-        uint32_t subresource = calcSubresource(mipLevel, arraySlice, texture->descRef);
+        uint32 subresource = calcSubresource(mipLevel, arraySlice, texture->descRef);
         return tracking->subresourceStates[subresource];
     }
 
@@ -174,11 +166,7 @@ namespace nvrhi
 
         if (tracking->subresourceStates.empty() && tracking->state == ResourceStates::Unknown)
         {
-            std::stringstream ss;
-            ss << "Unknown prior state of texture " << utils::DebugNameToString(texture->descRef.debugName) << ". "
-                "Call CommandList::beginTrackingTextureState(...) before using the texture or use the "
-                "keepInitialState and initialState members of TextureDesc.";
-            m_MessageCallback->message(MessageSeverity::Error, ss.str().c_str());
+            m_MessageCallback->message(MessageSeverity::Error, formatString("Unknown prior state of texture %s. Call CommandList::beginTrackingTextureState(...) before using the texture or use the keepInitialState and initialState members of TextureDesc.", utils::DebugNameToString(texture->descRef.debugName)).c_str());
         }
         
         if (subresources.isEntireTexture(texture->descRef) && tracking->subresourceStates.empty())
@@ -225,18 +213,13 @@ namespace nvrhi
             {
                 for (MipLevel mipLevel = subresources.baseMipLevel; mipLevel < subresources.baseMipLevel + subresources.numMipLevels; mipLevel++)
                 {
-                    uint32_t subresourceIndex = calcSubresource(mipLevel, arraySlice, texture->descRef);
+                    uint32 subresourceIndex = calcSubresource(mipLevel, arraySlice, texture->descRef);
 
                     auto priorState = tracking->subresourceStates[subresourceIndex];
 
                     if (priorState == ResourceStates::Unknown && !stateExpanded)
                     {
-                        std::stringstream ss;
-                        ss << "Unknown prior state of texture " << utils::DebugNameToString(texture->descRef.debugName)
-                            << " subresource (MipLevel = " << mipLevel << ", ArraySlice = " << arraySlice << "). "
-                            "Call CommandList::beginTrackingTextureState(...) before using the texture or use the "
-                            "keepInitialState and initialState members of TextureDesc.";
-                        m_MessageCallback->message(MessageSeverity::Error, ss.str().c_str());
+                        m_MessageCallback->message(MessageSeverity::Error, formatString("Unknown prior state of texture %s subresource (MipLevel = %u, ArraySlice = %u). Call CommandList::beginTrackingTextureState(...) before using the texture or use the keepInitialState and initialState members of TextureDesc.", utils::DebugNameToString(texture->descRef.debugName), mipLevel, arraySlice).c_str());
                     }
                     
                     bool transitionNecessary = priorState != state;
@@ -289,11 +272,7 @@ namespace nvrhi
 
         if (tracking->state == ResourceStates::Unknown)
         {
-            std::stringstream ss;
-            ss << "Unknown prior state of buffer " << utils::DebugNameToString(buffer->descRef.debugName) << ". "
-                "Call CommandList::beginTrackingBufferState(...) before using the buffer or use the "
-                "keepInitialState and initialState members of BufferDesc.";
-            m_MessageCallback->message(MessageSeverity::Error, ss.str().c_str());
+            m_MessageCallback->message(MessageSeverity::Error, formatString("Unknown prior state of buffer %s. Call CommandList::beginTrackingBufferState(...) before using the buffer or use the keepInitialState and initialState members of BufferDesc.", utils::DebugNameToString(buffer->descRef.debugName)).c_str());
         }
 
         bool transitionNecessary = tracking->state != state;
@@ -340,7 +319,7 @@ namespace nvrhi
             if (buffer->descRef.keepInitialState && 
                 !buffer->permanentState &&
                 !buffer->descRef.isVolatile &&
-                !tracking->permanentTransition)
+                !tracking.permanentTransition)
             {
                 requireBufferState(buffer, buffer->descRef.initialState);
             }
@@ -353,7 +332,7 @@ namespace nvrhi
         {
             if (texture->descRef.keepInitialState && 
                 !texture->permanentState && 
-                !tracking->permanentTransition)
+                !tracking.permanentTransition)
             {
                 requireTextureState(texture, AllSubresources, texture->descRef.initialState);
             }
@@ -366,10 +345,7 @@ namespace nvrhi
         {
             if (texture->permanentState != 0 && texture->permanentState != state)
             {
-                std::stringstream ss;
-                ss << "Attempted to switch permanent state of texture " << utils::DebugNameToString(texture->descRef.debugName)
-                    << " from 0x" << std::hex << uint32_t(texture->permanentState) << " to 0x" << std::hex << uint32_t(state);
-                m_MessageCallback->message(MessageSeverity::Error, ss.str().c_str());
+                m_MessageCallback->message(MessageSeverity::Error, formatString("Attempted to switch permanent state of texture %s from 0x%x to 0x%x", utils::DebugNameToString(texture->descRef.debugName), (unsigned)(uint32(texture->permanentState)), (unsigned)(uint32(state))).c_str());
                 continue;
             }
 
@@ -381,10 +357,7 @@ namespace nvrhi
         {
             if (buffer->permanentState != 0 && buffer->permanentState != state)
             {
-                std::stringstream ss;
-                ss << "Attempted to switch permanent state of buffer " << utils::DebugNameToString(buffer->descRef.debugName)
-                    << " from 0x" << std::hex << uint32_t(buffer->permanentState) << " to 0x" << std::hex << uint32_t(state);
-                m_MessageCallback->message(MessageSeverity::Error, ss.str().c_str());
+                m_MessageCallback->message(MessageSeverity::Error, formatString("Attempted to switch permanent state of buffer %s from 0x%x to 0x%x", utils::DebugNameToString(buffer->descRef.debugName), (unsigned)(uint32(buffer->permanentState)), (unsigned)(uint32(state))).c_str());
                 continue;
             }
 
@@ -408,16 +381,13 @@ namespace nvrhi
 
         if (it != m_TextureStates.end())
         {
-            return it->second.get();
+            return &it->second;
         }
 
         if (!allowCreate)
             return nullptr;
         
-        std::unique_ptr<TextureState> trackingRef = std::make_unique<TextureState>();
-
-        TextureState* tracking = trackingRef.get();
-        m_TextureStates.insert(std::make_pair(texture, std::move(trackingRef)));
+        TextureState* tracking = &m_TextureStates[texture];
         
         if (texture->descRef.keepInitialState)
         {
@@ -433,16 +403,13 @@ namespace nvrhi
 
         if (it != m_BufferStates.end())
         {
-            return it->second.get();
+            return &it->second;
         }
 
         if (!allowCreate)
             return nullptr;
 
-        std::unique_ptr<BufferState> trackingRef = std::make_unique<BufferState>();
-
-        BufferState* tracking = trackingRef.get();
-        m_BufferStates.insert(std::make_pair(buffer, std::move(trackingRef)));
+        BufferState* tracking = &m_BufferStates[buffer];
                                                    
         if (buffer->descRef.keepInitialState)
         {
@@ -454,7 +421,7 @@ namespace nvrhi
 
     ResourceStates getShaderResourceStateForBindingLayout(IBindingLayout* bindingLayout)
     {
-        ShaderType const visibility = bindingLayout->getDesc()->visibility;
+        ShaderType const visibility = getDesc(bindingLayout)->visibility;
         
         bool const hasPixelShader = (visibility & ShaderType::Pixel) != 0;
 

@@ -31,18 +31,10 @@ namespace nvrhi::d3d11
         , m_Desc(params)
     {
         m_Context.immediateContext->QueryInterface(IID_PPV_ARGS(&m_UserDefinedAnnotation));
-#if NVRHI_WITH_AFTERMATH
-        if (m_Device->isAftermathEnabled())
-            m_Device->getAftermathCrashDumpHelper().registerAftermathMarkerTracker(&m_AftermathTracker);
-#endif
     }
 
     CommandList::~CommandList()
     {
-#if NVRHI_WITH_AFTERMATH
-        if (m_Device->isAftermathEnabled())
-            m_Device->getAftermathCrashDumpHelper().unRegisterAftermathMarkerTracker(&m_AftermathTracker);
-#endif
     }
 
     Object CommandList::getNativeObject(ObjectType objectType)
@@ -56,62 +48,62 @@ namespace nvrhi::d3d11
         }
     }
 
-    void CommandList::open()
+    void open(CommandList* commandList)
     {
-        clearState();
+        clearState(commandList);
     }
 
-    void CommandList::close()
+    void close(CommandList* commandList)
     {
-        while (m_NumUAVOverlapCommands > 0)
-            leaveUAVOverlapSection();
+        while (commandList->m_NumUAVOverlapCommands > 0)
+            commandList->leaveUAVOverlapSection();
 
-        clearState();
+        clearState(commandList);
     }
 
-    void CommandList::clearState()
+    void clearState(CommandList* commandList)
     {
-        m_Context.immediateContext->ClearState();
+        commandList->m_Context.immediateContext->ClearState();
 
 #if NVRHI_D3D11_WITH_NVAPI
-        if (m_CurrentGraphicsStateValid && m_CurrentSinglePassStereoState.enabled)
+        if (commandList->m_CurrentGraphicsStateValid && commandList->m_CurrentSinglePassStereoState.enabled)
         {
-            NvAPI_D3D_SetSinglePassStereoMode(m_Context.immediateContext, 1, 0, 0);
+            NvAPI_D3D_SetSinglePassStereoMode(commandList->m_Context.immediateContext, 1, 0, 0);
         }
 #endif
 
-        m_CurrentGraphicsStateValid = false;
-        m_CurrentComputeStateValid = false;
+        commandList->m_CurrentGraphicsStateValid = false;
+        commandList->m_CurrentComputeStateValid = false;
 
         // Release the strong references to pipeline objects
-        m_CurrentGraphicsPipeline = nullptr;
-        m_CurrentFramebuffer = nullptr;
-        m_CurrentBindings.resize(0);
-        m_CurrentVertexBuffers.resize(0);
-        m_CurrentIndexBuffer = nullptr;
-        m_CurrentComputePipeline = nullptr;
-        m_CurrentIndirectBuffer = nullptr;
-        m_CurrentBlendConstantColor = Color{};
+        commandList->m_CurrentGraphicsPipeline = nullptr;
+        commandList->m_CurrentFramebuffer = nullptr;
+        commandList->m_CurrentBindings.resize(0);
+        commandList->m_CurrentVertexBuffers.resize(0);
+        commandList->m_CurrentIndexBuffer = nullptr;
+        commandList->m_CurrentComputePipeline = nullptr;
+        commandList->m_CurrentIndirectBuffer = nullptr;
+        commandList->m_CurrentBlendConstantColor = Color{};
     }
 
-    void CommandList::setEnableUavBarriersForTexture(ITexture* texture, bool enableBarriers)
+    void setEnableUavBarriersForTexture(CommandList* commandList, ITexture* texture, bool enableBarriers)
     {
         (void)texture;
 
         if (enableBarriers)
-            leaveUAVOverlapSection();
+            commandList->leaveUAVOverlapSection();
         else
-            enterUAVOverlapSection();
+            commandList->enterUAVOverlapSection();
     }
 
-    void CommandList::setEnableUavBarriersForBuffer(IBuffer* buffer, bool enableBarriers)
+    void setEnableUavBarriersForBuffer(CommandList* commandList, IBuffer* buffer, bool enableBarriers)
     {
         (void)buffer;
 
         if (enableBarriers)
-            leaveUAVOverlapSection();
+            commandList->leaveUAVOverlapSection();
         else
-            enterUAVOverlapSection();
+            commandList->enterUAVOverlapSection();
     }
 
     void CommandList::enterUAVOverlapSection()
@@ -131,119 +123,108 @@ namespace nvrhi::d3d11
             NvAPI_D3D11_EndUAVOverlap(m_Context.immediateContext);
 #endif
 
-        m_NumUAVOverlapCommands = std::max(0, m_NumUAVOverlapCommands - 1);
+        m_NumUAVOverlapCommands = max(0, m_NumUAVOverlapCommands - 1);
     }
 
-    void CommandList::beginMarker(const char* name)
+    void beginMarker(CommandList* commandList, const char* name)
     {
-        if (m_UserDefinedAnnotation)
+        if (commandList->m_UserDefinedAnnotation)
         {
             wchar_t bufW[1024];
             MultiByteToWideChar(CP_ACP, MB_PRECOMPOSED, name, -1, bufW, ARRAYSIZE(bufW));
 
-            m_UserDefinedAnnotation->BeginEvent(bufW);
+            commandList->m_UserDefinedAnnotation->BeginEvent(bufW);
         }
-#if NVRHI_WITH_AFTERMATH
-        if (m_Device->isAftermathEnabled())
-        {
-            const size_t aftermathMarker = m_AftermathTracker.pushEvent(name);
-            GFSDK_Aftermath_SetEventMarker(m_Context.aftermathContext, (const void*)aftermathMarker, 0);
-        }
-#endif
     }
 
-    void CommandList::endMarker()
+    void endMarker(CommandList* commandList)
     {
-        if (m_UserDefinedAnnotation)
+        if (commandList->m_UserDefinedAnnotation)
         {
-            m_UserDefinedAnnotation->EndEvent();
+            commandList->m_UserDefinedAnnotation->EndEvent();
         }
-#if NVRHI_WITH_AFTERMATH
-        if (m_Device->isAftermathEnabled())
-            m_AftermathTracker.popEvent();
-#endif
     }
     
     static char g_PushConstantPaddingBuffer[c_MaxPushConstantSize] = {};
 
-    void CommandList::setPushConstants(const void* data, size_t byteSize)
+    void setPushConstants(CommandList* commandList, const void* data, size_t byteSize)
     {
         if (byteSize > c_MaxPushConstantSize)
             return;
 
         memcpy(g_PushConstantPaddingBuffer, data, byteSize);
 
-        m_Context.immediateContext->UpdateSubresource(
-            m_Context.pushConstantBuffer, 0, nullptr, 
+        commandList->m_Context.immediateContext->UpdateSubresource(
+            commandList->m_Context.pushConstantBuffer, 0, nullptr, 
             g_PushConstantPaddingBuffer, 0, 0);
     }
 
-    void CommandList::setMeshletState(const MeshletState&)
+    void setMeshletState(CommandList* commandList, const MeshletState&)
     {
         utils::NotSupported();
     }
 
-    void CommandList::dispatchMesh(uint32_t, uint32_t, uint32_t)
+    void dispatchMesh(CommandList* commandList, uint32, uint32, uint32)
     {
         utils::NotSupported();
     }
 
-    void CommandList::dispatchMeshIndirect(uint32_t, uint32_t)
+    void dispatchMeshIndirect(CommandList* commandList, uint32, uint32)
     {
         utils::NotSupported();
     }
 
-    void CommandList::dispatchMeshIndirectCount(uint32_t, uint32_t, uint32_t)
+    void dispatchMeshIndirectCount(CommandList* commandList, uint32, uint32, uint32)
     {
         utils::NotSupported();
     }
 
-    void CommandList::setRayTracingState(const rt::State&)
+    void setRayTracingState(CommandList* commandList, const rt::State&)
     {
         utils::NotSupported();
     }
 
-    void CommandList::dispatchRays(const rt::DispatchRaysArguments&)
+    void dispatchRays(CommandList* commandList, const rt::DispatchRaysArguments&)
     {
         utils::NotSupported();
     }
 
-    void CommandList::buildOpacityMicromap(rt::IOpacityMicromap* , const rt::OpacityMicromapDesc& )
+    void buildOpacityMicromap(CommandList* commandList, rt::IOpacityMicromap* , const rt::OpacityMicromapDesc& )
     {
         utils::NotSupported();
     }
 
-    void CommandList::buildBottomLevelAccelStruct(rt::IAccelStruct*, const rt::GeometryDesc*, size_t, rt::AccelStructBuildFlags)
+    void buildBottomLevelAccelStruct(CommandList* commandList, rt::IAccelStruct*, const rt::GeometryDesc*, size_t, rt::AccelStructBuildFlags)
     {
         utils::NotSupported();
     }
 
-    void CommandList::compactBottomLevelAccelStructs()
+    void compactBottomLevelAccelStructs(CommandList* commandList)
     {
         utils::NotSupported();
     }
 
-    void CommandList::copyRaytracingAccelerationStructure(rt::IAccelStruct*, rt::IAccelStruct*)
+    void copyRaytracingAccelerationStructure(CommandList* commandList, rt::IAccelStruct*, rt::IAccelStruct*)
     {
         utils::NotSupported();
     }
 
-    void CommandList::buildTopLevelAccelStruct(rt::IAccelStruct*, const rt::InstanceDesc*, size_t, rt::AccelStructBuildFlags)
+    void buildTopLevelAccelStruct(CommandList* commandList, rt::IAccelStruct*, const rt::InstanceDesc*, size_t, rt::AccelStructBuildFlags)
     {
         utils::NotSupported();
     }
 
-    void CommandList::buildTopLevelAccelStructFromBuffer(rt::IAccelStruct*, nvrhi::IBuffer*, uint64_t, size_t, rt::AccelStructBuildFlags)
+    void buildTopLevelAccelStructFromBuffer(CommandList* commandList, rt::IAccelStruct*, nvrhi::IBuffer*, uint64, size_t, rt::AccelStructBuildFlags)
     {
         utils::NotSupported();
     }
 
-    void CommandList::executeMultiIndirectClusterOperation(const rt::cluster::OperationDesc&)
+    void executeMultiIndirectClusterOperation(CommandList* commandList, const rt::cluster::OperationDesc&)
     {
         utils::NotSupported();
     }
 
-    void CommandList::convertCoopVecMatrices(coopvec::ConvertMatrixLayoutDesc const*, size_t)
+    void convertCoopVecMatrices(CommandList* commandList, coopvec::ConvertMatrixLayoutDesc const*, size_t)
     {
         utils::NotSupported();
     }

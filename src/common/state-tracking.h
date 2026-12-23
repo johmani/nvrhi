@@ -23,8 +23,6 @@
 #pragma once
 
 #include <nvrhi/nvrhi.h>
-#include <memory>
-#include <unordered_map>
 
 namespace nvrhi
 {
@@ -52,7 +50,7 @@ namespace nvrhi
 
     struct TextureState
     {
-        std::vector<ResourceStates> subresourceStates;
+        Array<ResourceStates> subresourceStates;
         ResourceStates state = ResourceStates::Unknown;
         bool enableUavBarriers = true;
         bool firstUavBarrierPlaced = false;
@@ -114,29 +112,29 @@ namespace nvrhi
         void keepTextureInitialStates();
         void commandListSubmitted();
 
-        [[nodiscard]] const std::vector<TextureBarrier>& getTextureBarriers() const { return m_TextureBarriers; }
-        [[nodiscard]] const std::vector<BufferBarrier>& getBufferBarriers() const { return m_BufferBarriers; }
+        [[nodiscard]] const Array<TextureBarrier>& getTextureBarriers() const { return m_TextureBarriers; }
+        [[nodiscard]] const Array<BufferBarrier>& getBufferBarriers() const { return m_BufferBarriers; }
         void clearBarriers() { m_TextureBarriers.clear(); m_BufferBarriers.clear(); }
 
     private:
         IMessageCallback* m_MessageCallback;
 
-        std::unordered_map<TextureStateExtension*, std::unique_ptr<TextureState>> m_TextureStates;
-        std::unordered_map<BufferStateExtension*, std::unique_ptr<BufferState>> m_BufferStates;
+        HashMap<TextureStateExtension*, TextureState> m_TextureStates;
+        HashMap<BufferStateExtension*, BufferState> m_BufferStates;
 
         // Deferred transitions of textures and buffers to permanent states.
         // They are executed only when the command list is executed, not when the app calls setPermanentTextureState or setPermanentBufferState.
-        std::vector<std::pair<TextureStateExtension*, ResourceStates>> m_PermanentTextureStates;
-        std::vector<std::pair<BufferStateExtension*, ResourceStates>> m_PermanentBufferStates;
+        Array<Pair<TextureStateExtension*, ResourceStates>> m_PermanentTextureStates;
+        Array<Pair<BufferStateExtension*, ResourceStates>> m_PermanentBufferStates;
 
-        std::vector<TextureBarrier> m_TextureBarriers;
-        std::vector<BufferBarrier> m_BufferBarriers;
+        Array<TextureBarrier> m_TextureBarriers;
+        Array<BufferBarrier> m_BufferBarriers;
 
         TextureState* getTextureStateTracking(TextureStateExtension* texture, bool allowCreate);
         BufferState* getBufferStateTracking(BufferStateExtension* buffer, bool allowCreate);
     };
 
-    bool verifyPermanentResourceState(ResourceStates permanentState, ResourceStates requiredState, bool isTexture, const std::string& debugName, IMessageCallback* messageCallback);
+    bool verifyPermanentResourceState(ResourceStates permanentState, ResourceStates requiredState, bool isTexture, const String& debugName, IMessageCallback* messageCallback);
 
     // Derives the state for SRV type resources used in binding sets.
     // We don't want to include the PixelShaderResource bit everywhere because it cannot be used in a compute queue.

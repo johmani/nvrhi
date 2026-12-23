@@ -27,7 +27,7 @@
 namespace nvrhi::d3d11
 {
 
-    ComputePipelineHandle Device::createComputePipeline(const ComputePipelineDesc& desc)
+    ComputePipelineHandle createComputePipeline(Device* device, const ComputePipelineDesc& desc)
     {
         ComputePipeline *pso = new ComputePipeline();
         pso->desc = desc;
@@ -37,54 +37,54 @@ namespace nvrhi::d3d11
         return ComputePipelineHandle::Create(pso);
     }
 
-    void CommandList::setComputeState(const ComputeState& state)
+    void setComputeState(CommandList* commandList, const ComputeState& state)
     {
         ComputePipeline* pso = checked_cast<ComputePipeline*>(state.pipeline);
 
-        if (m_CurrentGraphicsStateValid)
+        if (commandList->m_CurrentGraphicsStateValid)
         {
             // If the previous operation has been a Draw call, there is a possibility of RT/UAV/SRV hazards.
             // Unbind everything to be sure, and to avoid checking the binding sets against each other. 
             // This only happens on switches between compute and graphics modes.
 
-            clearState();
+            clearState(commandList);
         }
 
-        bool updatePipeline = !m_CurrentComputeStateValid || pso != m_CurrentComputePipeline;
-        bool updateBindings = updatePipeline || arraysAreDifferent(m_CurrentBindings, state.bindings);
+        bool updatePipeline = !commandList->m_CurrentComputeStateValid || pso != commandList->m_CurrentComputePipeline;
+        bool updateBindings = updatePipeline || arraysAreDifferent(commandList->m_CurrentBindings, state.bindings);
 
-        if (updatePipeline) m_Context.immediateContext->CSSetShader(pso->shader, nullptr, 0);
-        if (updateBindings) bindComputeResourceSets(state.bindings, m_CurrentComputeStateValid ? &m_CurrentBindings : nullptr);
+        if (updatePipeline) commandList->m_Context.immediateContext->CSSetShader(pso->shader, nullptr, 0);
+        if (updateBindings) commandList->bindComputeResourceSets(state.bindings, commandList->m_CurrentComputeStateValid ? &commandList->m_CurrentBindings : nullptr);
 
-        m_CurrentIndirectBuffer = state.indirectParams;
+        commandList->m_CurrentIndirectBuffer = state.indirectParams;
 
         if (updatePipeline || updateBindings)
         {
-            m_CurrentComputePipeline = pso;
+            commandList->m_CurrentComputePipeline = pso;
 
-            m_CurrentBindings.resize(state.bindings.size());
+            commandList->m_CurrentBindings.resize(state.bindings.size());
             for (size_t i = 0; i < state.bindings.size(); i++)
             {
-                m_CurrentBindings[i] = state.bindings[i];
+                commandList->m_CurrentBindings[i] = state.bindings[i];
             }
 
-            m_CurrentComputeStateValid = true;
+            commandList->m_CurrentComputeStateValid = true;
         }
     }
 
-    void CommandList::dispatch(uint32_t groupsX, uint32_t groupsY, uint32_t groupsZ)
+    void dispatch(CommandList* commandList, uint32 groupsX, uint32 groupsY, uint32 groupsZ)
     {
-        m_Context.immediateContext->Dispatch(groupsX, groupsY, groupsZ);
+        commandList->m_Context.immediateContext->Dispatch(groupsX, groupsY, groupsZ);
     }
 
-    void CommandList::dispatchIndirect(uint32_t offsetBytes)
+    void dispatchIndirect(CommandList* commandList, uint32 offsetBytes)
     {
-        Buffer* indirectParams = checked_cast<Buffer*>(m_CurrentIndirectBuffer.Get());
+        Buffer* indirectParams = checked_cast<Buffer*>(commandList->m_CurrentIndirectBuffer.Get());
         
         if (indirectParams) // validation layer will issue an error otherwise
         {
-            m_Context.immediateContext->DispatchIndirect(indirectParams->resource, (UINT)offsetBytes);
+            commandList->m_Context.immediateContext->DispatchIndirect(indirectParams->resource, (UINT)offsetBytes);
         }
     }
 
-} // nanmespace nvrhi::d3d11
+} // namespace nvrhi::d3d11

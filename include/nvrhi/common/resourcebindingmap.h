@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <nvrhi/common/containers.h>
+#include <nvrhi/common/core.h>
 #include <nvrhi/nvrhi.h>
-#include <unordered_map>
 
 namespace nvrhi {
 
@@ -34,11 +33,11 @@ struct TextureBindingKey : public TextureSubresourceSet
     Format format = Format::UNKNOWN;
     bool isReadOnlyDSV = false;
     // Packed ComponentMapping; always 0 for view types that carry no mapping.
-    uint16_t componentMapping = 0;
+    uint16 componentMapping = 0;
 
     TextureBindingKey() = default;
 
-    TextureBindingKey(const TextureSubresourceSet& b, Format _format, bool _isReadOnlyDSV = false, uint16_t _componentMapping = 0)
+    TextureBindingKey(const TextureSubresourceSet& b, Format _format, bool _isReadOnlyDSV = false, uint16 _componentMapping = 0)
         : TextureSubresourceSet(b)
         , format(_format)
         , isReadOnlyDSV(_isReadOnlyDSV)
@@ -56,7 +55,7 @@ struct TextureBindingKey : public TextureSubresourceSet
 };
 
 template <typename T>
-using TextureBindingKey_HashMap = std::unordered_map<TextureBindingKey, T>;
+using TextureBindingKey_HashMap = HashMap<TextureBindingKey, T>;
 
 struct BufferBindingKey : public BufferRange
 {
@@ -80,27 +79,18 @@ struct BufferBindingKey : public BufferRange
     }
 };
 
-} // namespace nvrhi
-
-namespace std
+inline size_t hashValue(const TextureBindingKey& s)
 {
-    template<> struct hash<nvrhi::TextureBindingKey>
-    {
-        std::size_t operator()(nvrhi::TextureBindingKey const& s) const noexcept
-        {
-            return std::hash<nvrhi::Format>()(s.format)
-                ^ std::hash<nvrhi::TextureSubresourceSet>()(s)
-                ^ std::hash<bool>()(s.isReadOnlyDSV)
-                ^ std::hash<uint16_t>()(s.componentMapping);
-        }
-    };
-
-    template<> struct hash<nvrhi::BufferBindingKey>
-    {
-        std::size_t operator()(nvrhi::BufferBindingKey const& s) const noexcept
-        {
-            return std::hash<nvrhi::Format>()(s.format)
-                ^ std::hash<nvrhi::BufferRange>()(s);
-        }
-    };
+    return hashValue(s.format)
+        ^ hashValue(static_cast<const TextureSubresourceSet&>(s))
+        ^ hashValue(s.isReadOnlyDSV)
+        ^ hashValue(s.componentMapping);
 }
+
+inline size_t hashValue(const BufferBindingKey& s)
+{
+    return hashValue(s.format)
+        ^ hashValue(static_cast<const BufferRange&>(s));
+}
+
+} // namespace nvrhi

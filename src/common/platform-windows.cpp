@@ -1,0 +1,113 @@
+// Windows-specific runtime code for CORE_NO_CRT builds: heap, entry point, compiler hooks
+#include <nvrhi/common/core.h>
+
+#if defined(CORE_NO_CRT) && defined(_WIN32)
+
+#include <windows.h>
+#pragma comment(lib, "kernel32.lib")
+
+#if defined(_MSC_VER)
+#define CORE_TRAP() __fastfail(7)
+#else
+#define CORE_TRAP() __builtin_trap()
+#endif
+
+//////////////////////////////////////////////////////////////////////////
+// Compiler hooks
+//////////////////////////////////////////////////////////////////////////
+
+extern "C"
+{
+#if defined(_MSC_VER)
+    int _fltused = 0;
+
+    int __cdecl _purecall()
+    {
+        CORE_TRAP();
+        return 0;
+    }
+#else
+    void __cxa_pure_virtual() { CORE_TRAP(); }
+#endif
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Memory: heap
+//////////////////////////////////////////////////////////////////////////
+
+void* memAlloc(size_t size)
+{
+    void* ptr = HeapAlloc(GetProcessHeap(), 0, size);
+    if (!ptr)
+        CORE_TRAP();
+    return ptr;
+}
+
+void memFree(void* ptr)
+{
+    if (ptr)
+        HeapFree(GetProcessHeap(), 0, ptr);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Assert
+//////////////////////////////////////////////////////////////////////////
+
+#ifndef NDEBUG
+
+// no formatString here: it can assert itself
+void coreAssertFail(const char* expression, const char* file, int line)
+{
+    char number[12];
+    char* digits = number + sizeof(number) - 1;
+    *digits = 0;
+    unsigned value = (unsigned)line;
+    do
+    {
+        *--digits = (char)('0' + value % 10);
+        value /= 10;
+    } while (value);
+
+    const char* parts[] = { file, "(", digits, "): assertion failed: ", expression, "\n" };
+    for (const char* part : parts)
+        OutputDebugStringA(part);
+
+#if defined(_MSC_VER)
+    __debugbreak();
+#endif
+    CORE_TRAP();
+}
+
+#endif
+
+//////////////////////////////////////////////////////////////////////////
+// Entry point
+//////////////////////////////////////////////////////////////////////////
+
+#ifndef CORE_NO_ENTRY
+
+#if defined(_MSC_VER)
+#pragma section(".CRT$XCA", long, read)
+#pragma section(".CRT$XCZ", long, read)
+extern "C"
+{
+    __declspec(allocate(".CRT$XCA")) void (__cdecl* core_init_begin[])(void) = { nullptr };
+    __declspec(allocate(".CRT$XCZ")) void (__cdecl* core_init_end[])(void) = { nullptr };
+}
+#endif
+
+extern "C" void WinMainCRTStartup()
+{
+#if defined(_MSC_VER)
+    for (void (__cdecl** f)(void) = core_init_begin + 1; f < core_init_end; f++)
+    {
+        if (*f)
+            (*f)();
+    }
+#endif
+    ExitProcess((UINT)WinMain(GetModuleHandleA(nullptr), nullptr, GetCommandLineA(), SW_SHOWDEFAULT));
+}
+
+#endif
+
+#endif
