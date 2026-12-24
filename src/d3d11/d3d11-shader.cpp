@@ -22,11 +22,13 @@
 
 #include "d3d11-backend.h"
 
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
 
-namespace nvrhi::d3d11
+namespace nvrhi
 {
     void getBytecode(Shader* shader, const void** ppBytecode, size_t* pSize)
     {
@@ -83,7 +85,7 @@ namespace nvrhi::d3d11
     }
 #endif
 
-    static void createShaderFailed(const char* function, const HRESULT res, const ShaderDesc& d, const Context& context)
+    static void createShaderFailed(const char* function, const HRESULT res, const ShaderDesc& d, const d3d11::Context& context)
     {
         context.error(formatString("%s call failed for shader %s, HRESULT = 0x%08x", function, utils::DebugNameToString(d.debugName), (unsigned)res));
     }
@@ -91,7 +93,8 @@ namespace nvrhi::d3d11
     ShaderHandle createShader(Device* device, const ShaderDesc& d, const void* binary, const size_t binarySize)
     {
         // Attach a RefCountPtr right away so that it's destroyed on an error exit
-        RefCountPtr<Shader> shader = RefCountPtr<Shader>::Create(new Shader());
+        ShaderHandle handle = ShaderHandle::Create(new Shader());
+        Shader* shader = handle.Get();
 
         switch (d.shaderType)  // NOLINT(clang-diagnostic-switch-enum)
         {
@@ -290,19 +293,17 @@ namespace nvrhi::d3d11
         }
 
         shader->desc = d;
-        return shader;  // NOLINT(clang-diagnostic-return-std-move-in-c++11)
+        return handle;
     }
     
-    ShaderHandle createShaderSpecialization(Device* device, IShader*, const ShaderSpecialization*, uint32)
+    ShaderHandle createShaderSpecialization(Device* device, Shader*, const ShaderSpecialization*, uint32)
     {
         utils::NotSupported();
         return nullptr;
     }
 
-    InputLayoutHandle createInputLayout(Device* device, const VertexAttributeDesc* d, uint32 attributeCount, IShader* _vertexShader)
+    InputLayoutHandle createInputLayout(Device* device, const VertexAttributeDesc* d, uint32 attributeCount, Shader* vertexShader)
     {
-        Shader* vertexShader = checked_cast<Shader*>(_vertexShader);
-
         if (vertexShader == nullptr)
         {
             device->m_Context.error("No vertex shader provided to createInputLayout");
@@ -366,4 +367,6 @@ namespace nvrhi::d3d11
         return InputLayoutHandle::Create(inputLayout);
     }
 
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11

@@ -27,11 +27,11 @@
 
 namespace nvrhi
 {
-    bool verifyPermanentResourceState(ResourceStates permanentState, ResourceStates requiredState, bool isTexture, const String& debugName, IMessageCallback* messageCallback)
+    bool verifyPermanentResourceState(ResourceStates permanentState, ResourceStates requiredState, bool isTexture, const String& debugName, const MessageCallback& messageCallback)
     {
         if ((permanentState & requiredState) != requiredState)
         {
-            messageCallback->message(MessageSeverity::Error, formatString("Permanent %s%s doesn't have the right state bits. Required: 0x%x, present: 0x%x", (isTexture ? "texture " : "buffer "), utils::DebugNameToString(debugName), (unsigned)(uint32(requiredState)), (unsigned)(uint32(permanentState))).c_str());
+            sendMessage(messageCallback, MessageSeverity::Error, formatString("Permanent %s%s doesn't have the right state bits. Required: 0x%x, present: 0x%x", (isTexture ? "texture " : "buffer "), utils::DebugNameToString(debugName), (unsigned)(uint32(requiredState)), (unsigned)(uint32(permanentState))).c_str());
             return false;
         }
 
@@ -104,7 +104,7 @@ namespace nvrhi
         bool permanent = true;
         if (!subresources.isEntireTexture(desc))
         {
-            m_MessageCallback->message(MessageSeverity::Error, formatString("Attempted to perform a permanent state transition on a subset of subresources of texture %s", utils::DebugNameToString(desc.debugName)).c_str());
+            sendMessage(m_MessageCallback, MessageSeverity::Error, formatString("Attempted to perform a permanent state transition on a subset of subresources of texture %s", utils::DebugNameToString(desc.debugName)).c_str());
             permanent = false;
         }
 
@@ -166,7 +166,7 @@ namespace nvrhi
 
         if (tracking->subresourceStates.empty() && tracking->state == ResourceStates::Unknown)
         {
-            m_MessageCallback->message(MessageSeverity::Error, formatString("Unknown prior state of texture %s. Call CommandList::beginTrackingTextureState(...) before using the texture or use the keepInitialState and initialState members of TextureDesc.", utils::DebugNameToString(texture->descRef.debugName)).c_str());
+            sendMessage(m_MessageCallback, MessageSeverity::Error, formatString("Unknown prior state of texture %s. Call CommandList::beginTrackingTextureState(...) before using the texture or use the keepInitialState and initialState members of TextureDesc.", utils::DebugNameToString(texture->descRef.debugName)).c_str());
         }
         
         if (subresources.isEntireTexture(texture->descRef) && tracking->subresourceStates.empty())
@@ -219,7 +219,7 @@ namespace nvrhi
 
                     if (priorState == ResourceStates::Unknown && !stateExpanded)
                     {
-                        m_MessageCallback->message(MessageSeverity::Error, formatString("Unknown prior state of texture %s subresource (MipLevel = %u, ArraySlice = %u). Call CommandList::beginTrackingTextureState(...) before using the texture or use the keepInitialState and initialState members of TextureDesc.", utils::DebugNameToString(texture->descRef.debugName), mipLevel, arraySlice).c_str());
+                        sendMessage(m_MessageCallback, MessageSeverity::Error, formatString("Unknown prior state of texture %s subresource (MipLevel = %u, ArraySlice = %u). Call CommandList::beginTrackingTextureState(...) before using the texture or use the keepInitialState and initialState members of TextureDesc.", utils::DebugNameToString(texture->descRef.debugName), mipLevel, arraySlice).c_str());
                     }
                     
                     bool transitionNecessary = priorState != state;
@@ -272,7 +272,7 @@ namespace nvrhi
 
         if (tracking->state == ResourceStates::Unknown)
         {
-            m_MessageCallback->message(MessageSeverity::Error, formatString("Unknown prior state of buffer %s. Call CommandList::beginTrackingBufferState(...) before using the buffer or use the keepInitialState and initialState members of BufferDesc.", utils::DebugNameToString(buffer->descRef.debugName)).c_str());
+            sendMessage(m_MessageCallback, MessageSeverity::Error, formatString("Unknown prior state of buffer %s. Call CommandList::beginTrackingBufferState(...) before using the buffer or use the keepInitialState and initialState members of BufferDesc.", utils::DebugNameToString(buffer->descRef.debugName)).c_str());
         }
 
         bool transitionNecessary = tracking->state != state;
@@ -345,7 +345,7 @@ namespace nvrhi
         {
             if (texture->permanentState != 0 && texture->permanentState != state)
             {
-                m_MessageCallback->message(MessageSeverity::Error, formatString("Attempted to switch permanent state of texture %s from 0x%x to 0x%x", utils::DebugNameToString(texture->descRef.debugName), (unsigned)(uint32(texture->permanentState)), (unsigned)(uint32(state))).c_str());
+                sendMessage(m_MessageCallback, MessageSeverity::Error, formatString("Attempted to switch permanent state of texture %s from 0x%x to 0x%x", utils::DebugNameToString(texture->descRef.debugName), (unsigned)(uint32(texture->permanentState)), (unsigned)(uint32(state))).c_str());
                 continue;
             }
 
@@ -357,7 +357,7 @@ namespace nvrhi
         {
             if (buffer->permanentState != 0 && buffer->permanentState != state)
             {
-                m_MessageCallback->message(MessageSeverity::Error, formatString("Attempted to switch permanent state of buffer %s from 0x%x to 0x%x", utils::DebugNameToString(buffer->descRef.debugName), (unsigned)(uint32(buffer->permanentState)), (unsigned)(uint32(state))).c_str());
+                sendMessage(m_MessageCallback, MessageSeverity::Error, formatString("Attempted to switch permanent state of buffer %s from 0x%x to 0x%x", utils::DebugNameToString(buffer->descRef.debugName), (unsigned)(uint32(buffer->permanentState)), (unsigned)(uint32(state))).c_str());
                 continue;
             }
 
@@ -419,7 +419,7 @@ namespace nvrhi
         return tracking;
     }
 
-    ResourceStates getShaderResourceStateForBindingLayout(IBindingLayout* bindingLayout)
+    ResourceStates getShaderResourceStateForBindingLayout(BindingLayout* bindingLayout)
     {
         ShaderType const visibility = getDesc(bindingLayout)->visibility;
         

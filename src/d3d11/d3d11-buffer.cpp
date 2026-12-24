@@ -23,21 +23,23 @@
 
 #include "d3d11-backend.h"
 
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
-namespace nvrhi::d3d11
+namespace nvrhi
 {
 
-    Object Buffer::getNativeObject(ObjectType objectType)
+    Object getNativeObject(Buffer* object, ObjectType objectType)
     {
         switch (objectType)
         {
         case ObjectTypes::D3D11_Resource:
         case ObjectTypes::D3D11_Buffer:
-            return Object(resource.Get());
+            return Object(object->resource.Get());
         case ObjectTypes::SharedHandle:
-            return Object(sharedHandle);
+            return Object(object->sharedHandle);
         default:
             return nullptr;
         }
@@ -113,7 +115,7 @@ namespace nvrhi::d3d11
             isShared = true;
         }
 
-        RefCountPtr<ID3D11Buffer> newBuffer;
+        d3d11::ComPtr<ID3D11Buffer> newBuffer;
         const HRESULT res = device->m_Context.device->CreateBuffer(&desc11, nullptr, &newBuffer);
         if (FAILED(res))
         {
@@ -124,13 +126,13 @@ namespace nvrhi::d3d11
         HANDLE sharedHandle = nullptr;
         if (isShared)
         {
-            RefCountPtr<IDXGIResource1 > pDxgiResource1;
+            d3d11::ComPtr<IDXGIResource1> pDxgiResource1;
             if (SUCCEEDED(newBuffer->QueryInterface(IID_PPV_ARGS(&pDxgiResource1))))
                 pDxgiResource1->GetSharedHandle(&sharedHandle);
         }
 
         if (!d.debugName.empty())
-            SetDebugName(newBuffer, d.debugName.c_str());
+            d3d11::SetDebugName(newBuffer, d.debugName.c_str());
 
         Buffer* buffer = new Buffer(device->m_Context);
         buffer->desc = d;
@@ -139,10 +141,8 @@ namespace nvrhi::d3d11
         return BufferHandle::Create(buffer);
     }
 
-    void writeBuffer(CommandList* commandList, IBuffer* _buffer, const void* data, size_t dataSize, uint64 destOffsetBytes)
+    void writeBuffer(CommandList* commandList, Buffer* buffer, const void* data, size_t dataSize, uint64 destOffsetBytes)
     {
-        Buffer* buffer = checked_cast<Buffer*>(_buffer);
-
         CORE_ASSERT(destOffsetBytes + dataSize <= c_MaxUint32);
 
         if (buffer->desc.cpuAccess == CpuAccessMode::Write)
@@ -172,25 +172,22 @@ namespace nvrhi::d3d11
         }
     }
 
-    void clearBufferUInt(CommandList* commandList, IBuffer* buffer, uint32 clearValue)
+    void clearBufferUInt(CommandList* commandList, Buffer* buffer, uint32 clearValue)
     {
-        const BufferDesc& bufferDesc = nvrhi::getDesc(buffer);
+        const BufferDesc& bufferDesc = getDesc(buffer);
         ResourceType viewType = bufferDesc.structStride != 0
             ? ResourceType::StructuredBuffer_UAV
             : (bufferDesc.canHaveRawViews && bufferDesc.format == Format::UNKNOWN)
                 ? ResourceType::RawBuffer_UAV
                 : ResourceType::TypedBuffer_UAV;
-        ID3D11UnorderedAccessView* uav = checked_cast<Buffer*>(buffer)->getUAV(Format::UNKNOWN, EntireBuffer, viewType);
+        ID3D11UnorderedAccessView* uav = buffer->getUAV(Format::UNKNOWN, EntireBuffer, viewType);
 
         UINT clearValues[4] = { clearValue, clearValue, clearValue, clearValue };
         commandList->m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
     }
 
-    void copyBuffer(CommandList* commandList, IBuffer* _dest, uint64 destOffsetBytes, IBuffer* _src, uint64 srcOffsetBytes, uint64 dataSizeBytes)
+    void copyBuffer(CommandList* commandList, Buffer* dest, uint64 destOffsetBytes, Buffer* src, uint64 srcOffsetBytes, uint64 dataSizeBytes)
     {
-        Buffer* dest = checked_cast<Buffer*>(_dest);
-        Buffer* src = checked_cast<Buffer*>(_src);
-
         CORE_ASSERT(destOffsetBytes + dataSizeBytes <= c_MaxUint32);
         CORE_ASSERT(srcOffsetBytes + dataSizeBytes <= c_MaxUint32);
 
@@ -205,10 +202,8 @@ namespace nvrhi::d3d11
         commandList->m_Context.immediateContext->CopySubresourceRegion(dest->resource, 0, (UINT)destOffsetBytes, 0, 0, src->resource, 0, &srcBox);
     }
     
-    void * mapBuffer(Device* device, IBuffer* _buffer, CpuAccessMode flags)
+    void * mapBuffer(Device* device, Buffer* buffer, CpuAccessMode flags)
     {
-        Buffer* buffer = checked_cast<Buffer*>(_buffer);
-
         D3D11_MAP mapType;
         switch(flags)  // NOLINT(clang-diagnostic-switch-enum)
         {
@@ -236,20 +231,18 @@ namespace nvrhi::d3d11
         }
     }
 
-    void unmapBuffer(Device* device, IBuffer* _buffer)
+    void unmapBuffer(Device* device, Buffer* buffer)
     {
-        Buffer* buffer = checked_cast<Buffer*>(_buffer);
-
         device->m_Context.immediateContext->Unmap(buffer->resource, 0);
     }
 
-    MemoryRequirements getBufferMemoryRequirements(Device* device, IBuffer*)
+    MemoryRequirements getBufferMemoryRequirements(Device* device, Buffer*)
     {
         utils::NotSupported();
         return MemoryRequirements();
     }
 
-    bool bindBufferMemory(Device* device, IBuffer*, IHeap*, uint64)
+    bool bindBufferMemory(Device* device, Buffer*, Heap*, uint64)
     {
         utils::NotSupported();
         return false;
@@ -280,7 +273,7 @@ namespace nvrhi::d3d11
 
         range = range.resolve(desc);
 
-        RefCountPtr<ID3D11ShaderResourceView>& srv = m_ShaderResourceViews[BufferBindingKey(range, format, type)];
+        d3d11::ComPtr<ID3D11ShaderResourceView>& srv = m_ShaderResourceViews[BufferBindingKey(range, format, type)];
         if (srv)
             return srv;
 
@@ -340,7 +333,7 @@ namespace nvrhi::d3d11
 
         range = range.resolve(desc);
 
-        RefCountPtr<ID3D11UnorderedAccessView>& uav = m_UnorderedAccessViews[BufferBindingKey(range, format, type)];
+        d3d11::ComPtr<ID3D11UnorderedAccessView>& uav = m_UnorderedAccessViews[BufferBindingKey(range, format, type)];
         if (uav)
             return uav;
         
@@ -391,4 +384,6 @@ namespace nvrhi::d3d11
     }
     
 	
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11

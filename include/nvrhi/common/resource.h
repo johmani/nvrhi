@@ -102,42 +102,14 @@ namespace nvrhi
 
     struct MemoryRequirements;
 
-    class IResource
-    {
-    protected:
-        IResource() = default;
-        virtual ~IResource() = default;
-
-    public:
-        virtual unsigned long AddRef() = 0;
-        virtual unsigned long Release() = 0;
-        virtual unsigned long GetRefCount() = 0;
-
-        // Returns a native object or interface, for example ID3D11Device*, or nullptr if the requested interface is unavailable.
-        // Does *not* AddRef the returned interface.
-        virtual Object getNativeObject(ObjectType objectType) { (void)objectType; return nullptr; }
-        
-        // Optional backing-memory query. Returns false without changing output when unavailable.
-        // See doc/memory-queries.md for supported resources and accounting limitations.
-        virtual bool queryMemoryRequirements(MemoryRequirements& outRequirements) { (void)outRequirements; return false; }
-
-        // Non-copyable and non-movable
-        IResource(const IResource&) = delete;
-        IResource(const IResource&&) = delete;
-        IResource& operator=(const IResource&) = delete;
-        IResource& operator=(const IResource&&) = delete;
-    };
-
-
     //////////////////////////////////////////////////////////////////////////
     // RefCountPtr
     // Mostly a copy of Microsoft::WRL::ComPtr<T>
     //////////////////////////////////////////////////////////////////////////
 
     template <typename T>
-    class RefCountPtr
+    struct RefCountPtr
     {
-    public:
         typedef T InterfaceType;
 
         template <bool b, typename U = void>
@@ -151,33 +123,31 @@ namespace nvrhi
             typedef U type;
         };
 
-    protected:
         InterfaceType *ptr_;
-        template<class U> friend class RefCountPtr;
+        template<class U> friend struct RefCountPtr;
 
         void InternalAddRef() const noexcept
         {
             if (ptr_ != nullptr)
             {
-                ptr_->AddRef();
+                AddRef(ptr_);
             }
         }
 
-        unsigned long InternalRelease() noexcept
+        uint32 InternalRelease() noexcept
         {
-            unsigned long ref = 0;
+            uint32 ref = 0;
             T* temp = ptr_;
 
             if (temp != nullptr)
             {
                 ptr_ = nullptr;
-                ref = temp->Release();
+                ref = Release(temp);
             }
 
             return ref;
         }
 
-    public:
 
         RefCountPtr() noexcept : ptr_(nullptr)
         {
@@ -341,7 +311,7 @@ namespace nvrhi
         {
             if (ptr_ != nullptr)
             {
-                auto ref = ptr_->Release();
+                auto ref = Release(ptr_);
                 (void)ref;
 
                 // Attaching to the same object only works if duplicate references are being coalesced. Otherwise
@@ -360,45 +330,10 @@ namespace nvrhi
             return Ptr;
         }
 
-        unsigned long Reset()
+        uint32 Reset()
         {
             return InternalRelease();
         }
     };    // RefCountPtr
-
-    typedef RefCountPtr<IResource> ResourceHandle;
-
-    //////////////////////////////////////////////////////////////////////////
-    // RefCounter<T>
-    // A class that implements reference counting in a way compatible with RefCountPtr.
-    // Intended usage is to use it as a base class for interface implementations, like so:
-    // class Texture : public RefCounter<ITexture> { ... }
-    //////////////////////////////////////////////////////////////////////////
-
-    template<class T>
-    class RefCounter : public T
-    {
-    private:
-        volatile long m_refCount = 1;
-    public:
-        virtual unsigned long AddRef() override 
-        {
-            return atomicIncrement(&m_refCount);
-        }
-
-        virtual unsigned long Release() override
-        {
-            unsigned long result = atomicDecrement(&m_refCount);
-            if (result == 0) {
-                delete this;
-            }
-            return result;
-        }
-
-        virtual unsigned long GetRefCount() override 
-        {
-            return (unsigned long)m_refCount;
-        }
-    };
 
 } // namespace nvrhi

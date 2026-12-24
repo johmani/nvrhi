@@ -65,7 +65,7 @@ namespace nvrhi::utils
     }
 
     bool CreateBindingSetAndLayout(
-        nvrhi::IDevice* device,
+        nvrhi::Device* device,
         nvrhi::ShaderType visibility,
         uint32 registerSpace,
         const nvrhi::BindingSetDesc& bindingSetDesc,
@@ -112,7 +112,7 @@ namespace nvrhi::utils
         return true;
     }
 
-    void ClearColorAttachment(ICommandList* commandList, IFramebuffer* framebuffer, uint32 attachmentIndex, Color color)
+    void ClearColorAttachment(CommandList* commandList, Framebuffer* framebuffer, uint32 attachmentIndex, Color color)
     {
         const FramebufferAttachment& att = getDesc(framebuffer).colorAttachments[attachmentIndex];
         if (att.texture)
@@ -121,7 +121,7 @@ namespace nvrhi::utils
         }
     }
 
-    void ClearDepthStencilAttachment(ICommandList* commandList, IFramebuffer* framebuffer, float depth, uint32 stencil)
+    void ClearDepthStencilAttachment(CommandList* commandList, Framebuffer* framebuffer, float depth, uint32 stencil)
     {
         const FramebufferAttachment& att = getDesc(framebuffer).depthAttachment;
         if (att.texture)
@@ -133,7 +133,7 @@ namespace nvrhi::utils
         }
     }
 
-    void BuildBottomLevelAccelStruct(ICommandList* commandList, rt::IAccelStruct* as, const rt::AccelStructDesc& desc)
+    void BuildBottomLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::AccelStructDesc& desc)
     {
         buildBottomLevelAccelStruct(commandList, as, 
             desc.bottomLevelGeometries.data(),
@@ -141,17 +141,17 @@ namespace nvrhi::utils
             desc.buildFlags);
     }
 
-    void TextureUavBarrier(ICommandList* commandList, ITexture* texture)
+    void TextureUavBarrier(CommandList* commandList, Texture* texture)
     {
         setTextureState(commandList, texture, AllSubresources, ResourceStates::UnorderedAccess);
     }
 
-    void BufferUavBarrier(ICommandList* commandList, IBuffer* buffer)
+    void BufferUavBarrier(CommandList* commandList, Buffer* buffer)
     {
         setBufferState(commandList, buffer, ResourceStates::UnorderedAccess);
     }
 
-    Format ChooseFormat(IDevice* device, nvrhi::FormatSupport requiredFeatures, const nvrhi::Format* requestedFormats, size_t requestedFormatCount)
+    Format ChooseFormat(Device* device, nvrhi::FormatSupport requiredFeatures, const nvrhi::Format* requestedFormats, size_t requestedFormatCount)
     {
         CORE_ASSERT(device);
         CORE_ASSERT(requestedFormats || requestedFormatCount == 0);

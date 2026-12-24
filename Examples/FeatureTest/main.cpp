@@ -1,8 +1,7 @@
 #define NVRHI_IMPLEMENTATION
 #include "nvrhi.h"
 #include <d3dcompiler.h>
-#include <stdint.h>
-#include <string.h>
+
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "d3d11.lib")
@@ -38,7 +37,7 @@ VSOut vsInst(uint id : SV_VertexID, uint inst : SV_InstanceID)
 float4 psInst(VSOut i) : SV_Target { return i.col; }
 )";
 
-struct Push { float color[4]; float depth; uint32_t factor; float pad[2]; };
+struct Push { float color[4]; float depth; uint32 factor; float pad[2]; };
 
 static int g_Failures = 0;
 static int g_Errors = 0;
@@ -53,17 +52,14 @@ static void Check(const char* name, bool ok)
     if (!ok) g_Failures++;
 }
 
-struct Log : nvrhi::IMessageCallback
+static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void*)
 {
-    void message(nvrhi::MessageSeverity severity, const char* text) override
-    {
-        if (severity >= nvrhi::MessageSeverity::Error) g_Errors++;
-        OutputDebugStringA(text);
-        OutputDebugStringA("\n");
-    }
-};
+    if (severity >= nvrhi::MessageSeverity::Error) g_Errors++;
+    OutputDebugStringA(text);
+    OutputDebugStringA("\n");
+}
 
-static nvrhi::ShaderHandle Compile(nvrhi::IDevice* dev, const char* entry, const char* target, nvrhi::ShaderType type)
+static nvrhi::ShaderHandle Compile(nvrhi::Device* dev, const char* entry, const char* target, nvrhi::ShaderType type)
 {
     ID3DBlob* code = nullptr;
     ID3DBlob* err = nullptr;
@@ -81,7 +77,7 @@ static nvrhi::ShaderHandle Compile(nvrhi::IDevice* dev, const char* entry, const
 }
 
 // Copies a GPU buffer to a staging buffer, waits on an event query and maps it
-static bool ReadBuffer(nvrhi::IDevice* dev, nvrhi::ICommandList* cl, nvrhi::IBuffer* src, void* out, uint32_t size)
+static bool ReadBuffer(nvrhi::Device* dev, nvrhi::CommandList* cl, nvrhi::Buffer* src, void* out, uint32 size)
 {
     nvrhi::BufferDesc desc;
     desc.byteSize = size;
@@ -107,7 +103,7 @@ static bool ReadBuffer(nvrhi::IDevice* dev, nvrhi::ICommandList* cl, nvrhi::IBuf
     return true;
 }
 
-static uint32_t ReadPixel(nvrhi::IDevice* dev, nvrhi::ICommandList* cl, nvrhi::ITexture* src, uint32_t mip, uint32_t x, uint32_t y)
+static uint32 ReadPixel(nvrhi::Device* dev, nvrhi::CommandList* cl, nvrhi::Texture* src, uint32 mip, uint32 x, uint32 y)
 {
     nvrhi::TextureDesc desc = nvrhi::getDesc(src);
     desc.isRenderTarget = false;
@@ -124,15 +120,15 @@ static uint32_t ReadPixel(nvrhi::IDevice* dev, nvrhi::ICommandList* cl, nvrhi::I
     nvrhi::waitForIdle(dev);
 
     size_t rowPitch = 0;
-    const uint8_t* data = (const uint8_t*)nvrhi::mapStagingTexture(dev, staging.Get(), slice, nvrhi::CpuAccessMode::Read, &rowPitch);
+    const uint8* data = (const uint8*)nvrhi::mapStagingTexture(dev, staging.Get(), slice, nvrhi::CpuAccessMode::Read, &rowPitch);
     if (!data) return 0xDEADBEEF;
-    const uint32_t pixel = *(const uint32_t*)(data + y * rowPitch + x * 4);
+    const uint32 pixel = *(const uint32*)(data + y * rowPitch + x * 4);
     nvrhi::unmapStagingTexture(dev, staging.Get());
     return pixel;
 }
 
 // Each channel may be off by 2, drivers round blending differently
-static bool Near(uint32_t a, uint32_t b)
+static bool Near(uint32 a, uint32 b)
 {
     for (int i = 0; i < 4; i++)
     {
@@ -142,7 +138,7 @@ static bool Near(uint32_t a, uint32_t b)
     return true;
 }
 
-static nvrhi::BufferHandle MakeBuffer(nvrhi::IDevice* dev, uint32_t size, bool uav, bool indirect, const char* name)
+static nvrhi::BufferHandle MakeBuffer(nvrhi::Device* dev, uint32 size, bool uav, bool indirect, const char* name)
 {
     nvrhi::BufferDesc desc;
     desc.byteSize = size;
@@ -155,14 +151,14 @@ static nvrhi::BufferHandle MakeBuffer(nvrhi::IDevice* dev, uint32_t size, bool u
     return nvrhi::createBuffer(dev, desc);
 }
 
-static void RunTests(nvrhi::IDevice* dev)
+static void RunTests(nvrhi::Device* dev)
 {
-    const uint32_t c_Count = 64;
+    const uint32 c_Count = 64;
     nvrhi::CommandListHandle cl = nvrhi::createCommandList(dev);
 
-    uint32_t input[c_Count];
-    uint32_t output[c_Count];
-    for (uint32_t i = 0; i < c_Count; i++) input[i] = i * 7 + 1;
+    uint32 input[c_Count];
+    uint32 output[c_Count];
+    for (uint32 i = 0; i < c_Count; i++) input[i] = i * 7 + 1;
 
     nvrhi::BufferHandle in = MakeBuffer(dev, sizeof(input), false, false, "in");
     nvrhi::BufferHandle out = MakeBuffer(dev, sizeof(input), true, false, "out");
@@ -209,7 +205,7 @@ static void RunTests(nvrhi::IDevice* dev)
     };
     nvrhi::ComputePipelineHandle computePso = nvrhi::createComputePipeline(dev, cpd);
 
-    const uint32_t groups[3] = { c_Count / 4, 1, 1 };
+    const uint32 groups[3] = { c_Count / 4, 1, 1 };
     nvrhi::BufferHandle dispatchArgs = MakeBuffer(dev, sizeof(groups), false, true, "dispatch args");
     nvrhi::open(cl);
     nvrhi::writeBuffer(cl, dispatchArgs.Get(), groups, sizeof(groups));
@@ -236,12 +232,12 @@ static void RunTests(nvrhi::IDevice* dev)
         nvrhi::executeCommandList(dev, cl.Get());
 
         bool ok = ReadBuffer(dev, cl.Get(), out.Get(), output, sizeof(output));
-        for (uint32_t i = 0; ok && i < c_Count; i++) ok = output[i] == input[i] * push.factor + i;
+        for (uint32 i = 0; ok && i < c_Count; i++) ok = output[i] == input[i] * push.factor + i;
         Check(indirect ? "dispatchIndirect" : "dispatch + push constants", ok);
     }
 
     // ---- texture mip upload ----
-    static uint32_t texels[32 * 32];
+    static uint32 texels[32 * 32];
     for (int i = 0; i < 32 * 32; i++) texels[i] = 0xFF336699;
     nvrhi::TextureDesc md;
     md.width = 64;
@@ -380,6 +376,51 @@ static void RunTests(nvrhi::IDevice* dev)
         Near(ReadPixel(dev, cl.Get(), color.Get(), 0, 48, 32), 0xFFFF0000));
 }
 
+// A binding set must keep its resources alive after the handles are gone.
+// The counts are always 0 when NDEBUG is defined.
+static void TestLifetimes(nvrhi::Device* dev)
+{
+    const uint32 before = nvrhi::getLiveResourceCount();
+    {
+        nvrhi::BindingSetHandle set;
+        uint32 alive = 0;
+        {
+            nvrhi::BufferHandle buffer = MakeBuffer(dev, 64, false, false, "lifetime buffer");
+
+            nvrhi::TextureDesc td;
+            td.width = 4;
+            td.height = 4;
+            td.format = nvrhi::Format::RGBA8_UNORM;
+            td.debugName = "lifetime texture";
+            nvrhi::TextureHandle texture = nvrhi::createTexture(dev, td);
+
+            nvrhi::SamplerHandle sampler = nvrhi::createSampler(dev, nvrhi::SamplerDesc());
+
+            nvrhi::BindingLayoutDesc ld = {
+                .visibility = nvrhi::ShaderType::Pixel,
+                .bindings = {
+                    nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0),
+                    nvrhi::BindingLayoutItem::Texture_SRV(1),
+                    nvrhi::BindingLayoutItem::Sampler(0)
+                }
+            };
+            nvrhi::BindingLayoutHandle layout = nvrhi::createBindingLayout(dev, ld);
+
+            nvrhi::BindingSetDesc sd = {
+                .bindings = {
+                    nvrhi::BindingSetItem::StructuredBuffer_SRV(0, buffer),
+                    nvrhi::BindingSetItem::Texture_SRV(1, texture),
+                    nvrhi::BindingSetItem::Sampler(0, sampler)
+                }
+            };
+            set = nvrhi::createBindingSet(dev, sd, layout);
+            alive = nvrhi::getLiveResourceCount();
+        }
+        Check("binding set keeps resources", set && nvrhi::getLiveResourceCount() == alive);
+    }
+    Check("released with the binding set", nvrhi::getLiveResourceCount() == before);
+}
+
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR cmdLine, int)
 {
     ID3D11Device* device = nullptr;
@@ -388,18 +429,22 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR cmdLine, int)
         D3D11_SDK_VERSION, &device, nullptr, &ctx)))
         return 101;
 
-    Log log;
     {
         nvrhi::d3d11::DeviceDesc dd;
-        dd.messageCallback = &log;
+        dd.messageCallback = { LogMessage };
         dd.context = ctx;
         nvrhi::DeviceHandle dev = nvrhi::d3d11::createDevice(dd);
         RunTests(dev.Get());
+        TestLifetimes(dev.Get());
     }
     Check("no NVRHI errors logged", g_Errors == 0);
+    Check("no leaked NVRHI resources", nvrhi::getLiveResourceCount() == 0);
 
+    // nothing but this function may still hold a reference to the device
+    ctx->ClearState();
+    ctx->Flush();
     ctx->Release();
-    device->Release();
+    Check("no leaked D3D11 objects", device->Release() == 0);
 
     if (!cmdLine || cmdLine[0] != '-')
         MessageBoxA(nullptr, g_Report, g_Failures ? "FeatureTest: FAILED" : "FeatureTest: passed", MB_OK);

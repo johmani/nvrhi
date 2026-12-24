@@ -21,6 +21,9 @@
 */
 
 #include "d3d11-backend.h"
+
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/utils.h>
 
 namespace nvrhi::d3d11
@@ -221,3 +224,5 @@ namespace nvrhi::d3d11
 
 
 } // namespace nvrhi::d3d11
+
+#endif // NVRHI_BACKEND_D3D11

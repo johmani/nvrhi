@@ -91,37 +91,41 @@ extern "C"
 // Threading: atomics, Mutex
 //////////////////////////////////////////////////////////////////////////
 
-inline unsigned long atomicIncrement(volatile long* ptr)
+inline uint32 atomicIncrement(volatile uint32* ptr)
 {
 #if defined(_MSC_VER)
-    return (unsigned long)_InterlockedIncrement(ptr);
+    static_assert(sizeof(uint32) == sizeof(long), "expected 32-bit long");
+    return (uint32)_InterlockedIncrement(reinterpret_cast<volatile long*>(ptr));
 #else
-    return (unsigned long)__atomic_add_fetch(ptr, 1, __ATOMIC_SEQ_CST);
+    return __atomic_add_fetch(ptr, 1u, __ATOMIC_SEQ_CST);
 #endif
 }
 
-inline unsigned long atomicDecrement(volatile long* ptr)
+inline uint32 atomicDecrement(volatile uint32* ptr)
 {
 #if defined(_MSC_VER)
-    return (unsigned long)_InterlockedDecrement(ptr);
+    static_assert(sizeof(uint32) == sizeof(long), "expected 32-bit long");
+    return (uint32)_InterlockedDecrement(reinterpret_cast<volatile long*>(ptr));
 #else
-    return (unsigned long)__atomic_sub_fetch(ptr, 1, __ATOMIC_SEQ_CST);
+    return __atomic_sub_fetch(ptr, 1u, __ATOMIC_SEQ_CST);
 #endif
 }
 
-inline bool atomicCompareExchange(volatile long* ptr, long expected, long desired)
+inline bool atomicCompareExchange(volatile int32* ptr, int32 expected, int32 desired)
 {
 #if defined(_MSC_VER)
-    return _InterlockedCompareExchange(ptr, desired, expected) == expected;
+    static_assert(sizeof(int32) == sizeof(long), "expected 32-bit long");
+    return (int32)_InterlockedCompareExchange(reinterpret_cast<volatile long*>(ptr), (long)desired, (long)expected) == expected;
 #else
     return __atomic_compare_exchange_n(ptr, &expected, desired, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
 #endif
 }
 
-inline void atomicStore(volatile long* ptr, long value)
+inline void atomicStore(volatile int32* ptr, int32 value)
 {
 #if defined(_MSC_VER)
-    _InterlockedExchange(ptr, value);
+    static_assert(sizeof(int32) == sizeof(long), "expected 32-bit long");
+    _InterlockedExchange(reinterpret_cast<volatile long*>(ptr), (long)value);
 #else
     __atomic_store_n(ptr, value, __ATOMIC_SEQ_CST);
 #endif
@@ -144,7 +148,7 @@ inline void cpuPause()
 
 struct Mutex
 {
-    volatile long state = 0;
+    volatile int32 state = 0;
 
     Mutex() {}
     Mutex(const Mutex&) = delete;

@@ -22,10 +22,12 @@
 
 #include "d3d11-backend.h"
 
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
-namespace nvrhi::d3d11
+namespace nvrhi
 {
 
     FramebufferHandle createFramebuffer(Device* device, const FramebufferDesc& desc)
@@ -62,8 +64,8 @@ namespace nvrhi::d3d11
         pso->desc = desc;
         pso->framebufferInfo = fbinfo;
 
-        pso->primitiveTopology = convertPrimType(desc.primType, desc.patchControlPoints);
-        pso->inputLayout = checked_cast<InputLayout*>(desc.inputLayout.Get());
+        pso->primitiveTopology = d3d11::convertPrimType(desc.primType, desc.patchControlPoints);
+        pso->inputLayout = desc.inputLayout.Get();
 
         pso->pRS = device->getRasterizerState(renderState.rasterState);
         pso->pBlendState = device->getBlendState(renderState.blendState);
@@ -72,17 +74,15 @@ namespace nvrhi::d3d11
         
         pso->shaderMask = ShaderType::None;
 
-        if (desc.VS) { pso->pVS = checked_cast<Shader*>(desc.VS.Get())->VS; pso->shaderMask = pso->shaderMask | ShaderType::Vertex; }
-        if (desc.HS) { pso->pHS = checked_cast<Shader*>(desc.HS.Get())->HS; pso->shaderMask = pso->shaderMask | ShaderType::Hull; }
-        if (desc.DS) { pso->pDS = checked_cast<Shader*>(desc.DS.Get())->DS; pso->shaderMask = pso->shaderMask | ShaderType::Domain; }
-        if (desc.GS) { pso->pGS = checked_cast<Shader*>(desc.GS.Get())->GS; pso->shaderMask = pso->shaderMask | ShaderType::Geometry; }
-        if (desc.PS) { pso->pPS = checked_cast<Shader*>(desc.PS.Get())->PS; pso->shaderMask = pso->shaderMask | ShaderType::Pixel; }
+        if (desc.VS) { pso->pVS = desc.VS->VS; pso->shaderMask = pso->shaderMask | ShaderType::Vertex; }
+        if (desc.HS) { pso->pHS = desc.HS->HS; pso->shaderMask = pso->shaderMask | ShaderType::Hull; }
+        if (desc.DS) { pso->pDS = desc.DS->DS; pso->shaderMask = pso->shaderMask | ShaderType::Domain; }
+        if (desc.GS) { pso->pGS = desc.GS->GS; pso->shaderMask = pso->shaderMask | ShaderType::Geometry; }
+        if (desc.PS) { pso->pPS = desc.PS->PS; pso->shaderMask = pso->shaderMask | ShaderType::Pixel; }
 
         // Set a flag if the PS has any UAV bindings in the layout
-        for (auto& _layout : desc.bindingLayouts)
+        for (auto& layout : desc.bindingLayouts)
         {
-            BindingLayout* layout = checked_cast<BindingLayout*>(_layout.Get());
-            
             if ((layout->desc.visibility & ShaderType::Pixel) == 0)
                 continue;
 
@@ -102,7 +102,7 @@ namespace nvrhi::d3d11
         return GraphicsPipelineHandle::Create(pso);
     }
 
-    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, IFramebuffer* fb)
+    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, Framebuffer* fb)
     {
         if (!fb)
             return nullptr;
@@ -125,9 +125,9 @@ namespace nvrhi::d3d11
         m_Context.immediateContext->PSSetShader(pso->pPS, nullptr, 0);
     }
 
-    static DX11_ViewportState convertViewportState(const ViewportState& vpState)
+    static d3d11::DX11_ViewportState convertViewportState(const ViewportState& vpState)
     {
-        DX11_ViewportState ret;
+        d3d11::DX11_ViewportState ret;
 
         ret.numViewports = UINT(vpState.viewports.size());
         for (size_t rt = 0; rt < vpState.viewports.size(); rt++)
@@ -154,8 +154,8 @@ namespace nvrhi::d3d11
 
     void setGraphicsState(CommandList* commandList, const GraphicsState& state)
     {
-        GraphicsPipeline* pipeline = checked_cast<GraphicsPipeline*>(state.pipeline);
-        Framebuffer* framebuffer = checked_cast<Framebuffer*>(state.framebuffer);
+        GraphicsPipeline* pipeline = state.pipeline;
+        Framebuffer* framebuffer = state.framebuffer;
 
         if (commandList->m_CurrentComputeStateValid)
         {
@@ -188,7 +188,7 @@ namespace nvrhi::d3d11
             commandList->prepareToBindGraphicsResourceSets(state.bindings, commandList->m_CurrentGraphicsStateValid ? &commandList->m_CurrentBindings : nullptr, commandList->m_CurrentGraphicsPipeline, state.pipeline, updateFramebuffer, setsToBind);
         }
 
-        if (updateFramebuffer || checked_cast<GraphicsPipeline*>(commandList->m_CurrentGraphicsPipeline.Get())->pixelShaderHasUAVs != pipeline->pixelShaderHasUAVs)
+        if (updateFramebuffer || commandList->m_CurrentGraphicsPipeline->pixelShaderHasUAVs != pipeline->pixelShaderHasUAVs)
         {
             StaticArray<ID3D11RenderTargetView*, c_MaxRenderTargets> RTVs;
 
@@ -240,10 +240,8 @@ namespace nvrhi::d3d11
                 static const UINT initialCounts[D3D11_1_UAV_SLOT_COUNT] = {};
                 uint32 minUAVSlot = D3D11_1_UAV_SLOT_COUNT;
                 uint32 maxUAVSlot = 0;
-                for (auto _bindingSet : state.bindings)
+                for (auto bindingSet : state.bindings)
                 {
-                    BindingSet* bindingSet = checked_cast<BindingSet*>(_bindingSet);
-
                     if ((bindingSet->visibility & ShaderType::Pixel) == 0)
                         continue;
 
@@ -262,7 +260,7 @@ namespace nvrhi::d3d11
 
         if (updateViewports)
         {
-            DX11_ViewportState vpState = convertViewportState(state.viewport);
+            d3d11::DX11_ViewportState vpState = convertViewportState(state.viewport);
 
             if (vpState.numViewports)
             {
@@ -311,7 +309,7 @@ namespace nvrhi::d3d11
                 
                 CORE_ASSERT(binding.offset <= c_MaxUint32);
 
-                pVertexBuffers[binding.slot] = checked_cast<Buffer*>(binding.buffer)->resource;
+                pVertexBuffers[binding.slot] = binding.buffer->resource;
                 pVertexBufferStrides[binding.slot] = inputLayout->elementStrides.at(binding.slot);
                 pVertexBufferOffsets[binding.slot] = UINT(binding.offset);
                 maxVbIndex = max(maxVbIndex, binding.slot);
@@ -336,7 +334,7 @@ namespace nvrhi::d3d11
         {
             if (state.indexBuffer.buffer)
             {
-                commandList->m_Context.immediateContext->IASetIndexBuffer(checked_cast<Buffer*>(state.indexBuffer.buffer)->resource,
+                commandList->m_Context.immediateContext->IASetIndexBuffer(state.indexBuffer.buffer->resource,
                     getDxgiFormatMapping(state.indexBuffer.format).srvFormat,
                     state.indexBuffer.offset);
             }
@@ -386,7 +384,7 @@ namespace nvrhi::d3d11
 
     void drawIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount)
     {
-        Buffer* indirectParams = checked_cast<Buffer*>(commandList->m_CurrentIndirectBuffer.Get());
+        Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
         
         if (indirectParams) // validation layer will issue an error otherwise
         {
@@ -401,7 +399,7 @@ namespace nvrhi::d3d11
 
     void drawIndexedIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount)
     {
-        Buffer* indirectParams = checked_cast<Buffer*>(commandList->m_CurrentIndirectBuffer.Get());
+        Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
 
         if (indirectParams)
         {
@@ -438,7 +436,7 @@ namespace nvrhi::d3d11
             hash_combine(hash, target.colorWriteMask);
         }
 
-        RefCountPtr<ID3D11BlendState> d3dBlendState = m_BlendStates[hash];
+        d3d11::ComPtr<ID3D11BlendState> d3dBlendState = m_BlendStates[hash];
 
         if (d3dBlendState)
             return d3dBlendState;
@@ -454,12 +452,12 @@ namespace nvrhi::d3d11
             D3D11_RENDER_TARGET_BLEND_DESC& dst = desc11New.RenderTarget[i];
 
             dst.BlendEnable = src.blendEnable ? TRUE : FALSE;
-            dst.SrcBlend = convertBlendValue(src.srcBlend);
-            dst.DestBlend = convertBlendValue(src.destBlend);
-            dst.BlendOp = convertBlendOp(src.blendOp);
-            dst.SrcBlendAlpha = convertBlendValue(src.srcBlendAlpha);
-            dst.DestBlendAlpha = convertBlendValue(src.destBlendAlpha);
-            dst.BlendOpAlpha = convertBlendOp(src.blendOpAlpha);
+            dst.SrcBlend = d3d11::convertBlendValue(src.srcBlend);
+            dst.DestBlend = d3d11::convertBlendValue(src.destBlend);
+            dst.BlendOp = d3d11::convertBlendOp(src.blendOp);
+            dst.SrcBlendAlpha = d3d11::convertBlendValue(src.srcBlendAlpha);
+            dst.DestBlendAlpha = d3d11::convertBlendValue(src.destBlendAlpha);
+            dst.BlendOpAlpha = d3d11::convertBlendOp(src.blendOpAlpha);
             dst.RenderTargetWriteMask = (UINT8)src.colorWriteMask;
         }
 
@@ -492,7 +490,7 @@ namespace nvrhi::d3d11
         hash_combine(hash, depthState.backFaceStencil.passOp);
         hash_combine(hash, depthState.backFaceStencil.stencilFunc);
         
-        RefCountPtr<ID3D11DepthStencilState> d3dDepthStencilState = m_DepthStencilStates[hash];
+        d3d11::ComPtr<ID3D11DepthStencilState> d3dDepthStencilState = m_DepthStencilStates[hash];
 
         if (d3dDepthStencilState)
             return d3dDepthStencilState;
@@ -500,18 +498,18 @@ namespace nvrhi::d3d11
         D3D11_DEPTH_STENCIL_DESC desc11New;
         desc11New.DepthEnable = depthState.depthTestEnable ? TRUE : FALSE;
         desc11New.DepthWriteMask = depthState.depthWriteEnable ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
-        desc11New.DepthFunc = convertComparisonFunc(depthState.depthFunc);
+        desc11New.DepthFunc = d3d11::convertComparisonFunc(depthState.depthFunc);
         desc11New.StencilEnable = depthState.stencilEnable ? TRUE : FALSE;
         desc11New.StencilReadMask = (UINT8)depthState.stencilReadMask;
         desc11New.StencilWriteMask = (UINT8)depthState.stencilWriteMask;
-        desc11New.FrontFace.StencilFailOp = convertStencilOp(depthState.frontFaceStencil.failOp);
-        desc11New.FrontFace.StencilDepthFailOp = convertStencilOp(depthState.frontFaceStencil.depthFailOp);
-        desc11New.FrontFace.StencilPassOp = convertStencilOp(depthState.frontFaceStencil.passOp);
-        desc11New.FrontFace.StencilFunc = convertComparisonFunc(depthState.frontFaceStencil.stencilFunc);
-        desc11New.BackFace.StencilFailOp = convertStencilOp(depthState.backFaceStencil.failOp);
-        desc11New.BackFace.StencilDepthFailOp = convertStencilOp(depthState.backFaceStencil.depthFailOp);
-        desc11New.BackFace.StencilPassOp = convertStencilOp(depthState.backFaceStencil.passOp);
-        desc11New.BackFace.StencilFunc = convertComparisonFunc(depthState.backFaceStencil.stencilFunc);
+        desc11New.FrontFace.StencilFailOp = d3d11::convertStencilOp(depthState.frontFaceStencil.failOp);
+        desc11New.FrontFace.StencilDepthFailOp = d3d11::convertStencilOp(depthState.frontFaceStencil.depthFailOp);
+        desc11New.FrontFace.StencilPassOp = d3d11::convertStencilOp(depthState.frontFaceStencil.passOp);
+        desc11New.FrontFace.StencilFunc = d3d11::convertComparisonFunc(depthState.frontFaceStencil.stencilFunc);
+        desc11New.BackFace.StencilFailOp = d3d11::convertStencilOp(depthState.backFaceStencil.failOp);
+        desc11New.BackFace.StencilDepthFailOp = d3d11::convertStencilOp(depthState.backFaceStencil.depthFailOp);
+        desc11New.BackFace.StencilPassOp = d3d11::convertStencilOp(depthState.backFaceStencil.passOp);
+        desc11New.BackFace.StencilFunc = d3d11::convertComparisonFunc(depthState.backFaceStencil.stencilFunc);
 
         const HRESULT res = m_Context.device->CreateDepthStencilState(&desc11New, &d3dDepthStencilState);
         if (FAILED(res))
@@ -551,7 +549,7 @@ namespace nvrhi::d3d11
             }
         }
 
-        RefCountPtr<ID3D11RasterizerState> d3dRasterizerState = m_RasterizerStates[hash];
+        d3d11::ComPtr<ID3D11RasterizerState> d3dRasterizerState = m_RasterizerStates[hash];
 
         if (d3dRasterizerState)
             return d3dRasterizerState;
@@ -639,4 +637,6 @@ namespace nvrhi::d3d11
     }
 
 
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11

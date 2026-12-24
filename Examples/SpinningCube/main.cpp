@@ -1,9 +1,7 @@
 #define NVRHI_IMPLEMENTATION
 #include "nvrhi.h"
 #include <d3dcompiler.h>
-#include <math.h>
-#include <stdint.h>
-#include <string.h>
+
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "d3d11.lib")
@@ -69,14 +67,11 @@ struct Constants
     float lightDir[4];
 };
 
-struct Log : nvrhi::IMessageCallback
+static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void*)
 {
-    void message(nvrhi::MessageSeverity severity, const char* text) override
-    {
-        OutputDebugStringA(text);
-        OutputDebugStringA("\n");
-    }
-};
+    OutputDebugStringA(text);
+    OutputDebugStringA("\n");
+}
 
 // ------------------------------------------------------------------------------------
 // math: row-major matrices, row vectors (v * M), left handed
@@ -151,7 +146,7 @@ static const int c_VertexCount = 24;
 static const int c_IndexCount = 36;
 static const int c_TexSize = 256;
 
-static void BuildCube(Vertex* vertices, uint32_t* indices)
+static void BuildCube(Vertex* vertices, uint32* indices)
 {
     // normal, u axis, v axis
     const float faces[6][9] = {
@@ -170,7 +165,7 @@ static void BuildCube(Vertex* vertices, uint32_t* indices)
         const float* n = &faces[f][0];
         const float* u = &faces[f][3];
         const float* v = &faces[f][6];
-        const uint32_t base = (uint32_t)(f * 4);
+        const uint32 base = (uint32)(f * 4);
 
         for (int c = 0; c < 4; c++)
         {
@@ -185,17 +180,17 @@ static void BuildCube(Vertex* vertices, uint32_t* indices)
             vertices[base + c] = vert;
         }
 
-        const uint32_t quad[6] = { 0, 1, 2, 0, 2, 3 };
+        const uint32 quad[6] = { 0, 1, 2, 0, 2, 3 };
         for (int i = 0; i < 6; i++)
             indices[f * 6 + i] = base + quad[i];
     }
 }
 
-static void FillChecker(uint32_t* pixels, int size, int cells)
+static void FillChecker(uint32* pixels, int size, int cells)
 {
-    const uint32_t colorA = 0xFF2E8CF0; // orange (ABGR)
-    const uint32_t colorB = 0xFF3A2A24; // dark blue-grey
-    const uint32_t line = 0xFFE8E8E8;
+    const uint32 colorA = 0xFF2E8CF0; // orange (ABGR)
+    const uint32 colorB = 0xFF3A2A24; // dark blue-grey
+    const uint32 line = 0xFFE8E8E8;
     const int cell = size / cells;
 
     for (int y = 0; y < size; y++)
@@ -257,9 +252,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     if (FAILED(hr))
         return 1;
 
-    Log log;
     nvrhi::d3d11::DeviceDesc dd;
-    dd.messageCallback = &log;
+    dd.messageCallback = { LogMessage };
     dd.context = ctx;
     nvrhi::DeviceHandle dev = nvrhi::d3d11::createDevice(dd);
 
@@ -301,7 +295,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
 
     // ---- mesh ----
     Vertex vertices[c_VertexCount];
-    uint32_t indices[c_IndexCount];
+    uint32 indices[c_IndexCount];
     BuildCube(vertices, indices);
 
     nvrhi::BufferDesc vbd;
@@ -331,7 +325,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
 
     // ---- procedural texture and sampler ----
     const int texSize = c_TexSize;
-    static uint32_t pixels[c_TexSize * c_TexSize];
+    static uint32 pixels[c_TexSize * c_TexSize];
     FillChecker(pixels, texSize, 8);
 
     nvrhi::TextureDesc ctd;
@@ -353,7 +347,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     nvrhi::open(cl);
     nvrhi::writeBuffer(cl, vb.Get(), vertices, vbd.byteSize);
     nvrhi::writeBuffer(cl, ib.Get(), indices, ibd.byteSize);
-    nvrhi::writeTexture(cl, checker.Get(), 0, 0, pixels, texSize * sizeof(uint32_t));
+    nvrhi::writeTexture(cl, checker.Get(), 0, 0, pixels, texSize * sizeof(uint32));
     nvrhi::close(cl);
     nvrhi::executeCommandList(dev, cl.Get());
 
@@ -389,7 +383,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     // ---- input layout: position, normal, uv ----
     const char* semantics[3] = { "POSITION", "NORMAL", "TEXCOORD" };
     const nvrhi::Format formats[3] = { nvrhi::Format::RGB32_FLOAT, nvrhi::Format::RGB32_FLOAT, nvrhi::Format::RG32_FLOAT };
-    const uint32_t offsets[3] = { 0, 12, 24 };
+    const uint32 offsets[3] = { 0, 12, 24 };
     nvrhi::VertexAttributeDesc attribs[3];
     for (int i = 0; i < 3; i++)
     {

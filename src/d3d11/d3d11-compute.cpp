@@ -22,9 +22,11 @@
 
 #include "d3d11-backend.h"
 
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/common/misc.h>
 
-namespace nvrhi::d3d11
+namespace nvrhi
 {
 
     ComputePipelineHandle createComputePipeline(Device* device, const ComputePipelineDesc& desc)
@@ -32,14 +34,14 @@ namespace nvrhi::d3d11
         ComputePipeline *pso = new ComputePipeline();
         pso->desc = desc;
 
-        if (desc.CS) pso->shader = checked_cast<Shader*>(desc.CS.Get())->CS;
+        if (desc.CS) pso->shader = desc.CS->CS;
 
         return ComputePipelineHandle::Create(pso);
     }
 
     void setComputeState(CommandList* commandList, const ComputeState& state)
     {
-        ComputePipeline* pso = checked_cast<ComputePipeline*>(state.pipeline);
+        ComputePipeline* pso = state.pipeline;
 
         if (commandList->m_CurrentGraphicsStateValid)
         {
@@ -79,7 +81,7 @@ namespace nvrhi::d3d11
 
     void dispatchIndirect(CommandList* commandList, uint32 offsetBytes)
     {
-        Buffer* indirectParams = checked_cast<Buffer*>(commandList->m_CurrentIndirectBuffer.Get());
+        Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
         
         if (indirectParams) // validation layer will issue an error otherwise
         {
@@ -87,4 +89,6 @@ namespace nvrhi::d3d11
         }
     }
 
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11

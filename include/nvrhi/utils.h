@@ -41,7 +41,7 @@ namespace nvrhi::utils
         uint32 maxVersions);
 
     NVRHI_API bool CreateBindingSetAndLayout(
-        IDevice* device, 
+        Device* device, 
         nvrhi::ShaderType visibility,
         uint32 registerSpace,
         const BindingSetDesc& bindingSetDesc, 
@@ -50,22 +50,22 @@ namespace nvrhi::utils
         bool registerSpaceIsDescriptorSet = false);
 
     NVRHI_API void ClearColorAttachment(
-        ICommandList* commandList,
-        IFramebuffer* framebuffer,
+        CommandList* commandList,
+        Framebuffer* framebuffer,
         uint32 attachmentIndex,
         Color color
     );
 
     NVRHI_API void ClearDepthStencilAttachment(
-        ICommandList* commandList,
-        IFramebuffer* framebuffer,
+        CommandList* commandList,
+        Framebuffer* framebuffer,
         float depth,
         uint32 stencil
     );
 
     NVRHI_API void BuildBottomLevelAccelStruct(
-        ICommandList* commandList,
-        rt::IAccelStruct* as,
+        CommandList* commandList,
+        rt::AccelStruct* as,
         const rt::AccelStructDesc& desc
     );
 
@@ -73,21 +73,21 @@ namespace nvrhi::utils
     // Useful when doing multiple consecutive dispatch calls with the same resources but different constants.
     // Ignored if there was a call to setEnableUavBarriersForTexrure(..., false) on this texture.
     NVRHI_API void TextureUavBarrier(
-        ICommandList* commandList,
-        ITexture* texture);
+        CommandList* commandList,
+        Texture* texture);
 
     // Places a UAV barrier on the provided buffer.
     // Useful when doing multiple consecutive dispatch calls with the same resources but different constants.
     // Ignored if there was a call to setEnableUavBarriersForBuffer(..., false) on this buffer.
     NVRHI_API void BufferUavBarrier(
-        ICommandList* commandList,
-        IBuffer* buffer);
+        CommandList* commandList,
+        Buffer* buffer);
 
     // Selects a format from the supplied list that supports all the required features on the given device.
     // The formats are tested in the same order they're provided, and the first matching one is returned.
     // If no formats are matching, Format::UNKNOWN is returned.
     NVRHI_API Format ChooseFormat(
-        IDevice* device,
+        Device* device,
         nvrhi::FormatSupport requiredFeatures,
         const nvrhi::Format* requestedFormats,
         size_t requestedFormatCount);
@@ -108,16 +108,14 @@ namespace nvrhi::utils
     void NotSupported();
     void InvalidEnum();
 
-    class BitSetAllocator
+    struct BitSetAllocator
     {
-    public:
         explicit BitSetAllocator(size_t capacity, bool multithreaded);
 
         int allocate();
         void release(int index);
         [[nodiscard]] size_t getCapacity() const { return m_Allocated.size(); }
 
-    private:
         int m_NextAvailable = 0;
         Array<bool> m_Allocated;
         bool m_MultiThreaded;
@@ -125,11 +123,10 @@ namespace nvrhi::utils
     };
 
     // Automatic begin/end marker for command list
-    class ScopedMarker
+    struct ScopedMarker
     {
-    public:
-        ICommandList* m_commandList;
-        ScopedMarker(ICommandList* commandList, const char* markerName) : m_commandList(commandList)
+        CommandList* m_commandList;
+        ScopedMarker(CommandList* commandList, const char* markerName) : m_commandList(commandList)
         {
             beginMarker(m_commandList, markerName);
         }

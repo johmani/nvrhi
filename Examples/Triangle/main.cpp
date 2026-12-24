@@ -34,14 +34,11 @@ float4 ps(VSOut i) : SV_Target
 
 
 
-struct Log : nvrhi::IMessageCallback
+static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void*)
 {
-    void message(nvrhi::MessageSeverity severity, const char* text) override
-    {
-        OutputDebugStringA(text);
-        OutputDebugStringA("\n");
-    }
-};
+    OutputDebugStringA(text);
+    OutputDebugStringA("\n");
+}
 
 static LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -90,9 +87,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
         D3D11_SDK_VERSION, &sd, &swap, &device, nullptr, &ctx)))
         return 1;
 
-    Log log;
+
     nvrhi::d3d11::DeviceDesc dd;
-    dd.messageCallback = &log;
+    dd.messageCallback = { LogMessage };
     dd.context = ctx;
     nvrhi::DeviceHandle dev = nvrhi::d3d11::createDevice(dd);
 

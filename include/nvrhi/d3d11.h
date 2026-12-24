@@ -39,7 +39,7 @@ namespace nvrhi::d3d11
 {
     struct DeviceDesc
     {
-        IMessageCallback* messageCallback = nullptr;
+        MessageCallback messageCallback;
         ID3D11DeviceContext* context = nullptr;
     };
 

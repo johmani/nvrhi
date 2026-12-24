@@ -21,11 +21,14 @@
 */
 
 #include "d3d11-backend.h"
+
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/utils.h>
 
-namespace nvrhi::d3d11
+namespace nvrhi
 {
-    CommandList::CommandList(const Context& context, IDevice* device, const CommandListParameters& params)
+    CommandList::CommandList(const d3d11::Context& context, Device* device, const CommandListParameters& params)
         : m_Context(context)
         , m_Device(device)
         , m_Desc(params)
@@ -37,12 +40,12 @@ namespace nvrhi::d3d11
     {
     }
 
-    Object CommandList::getNativeObject(ObjectType objectType)
+    Object getNativeObject(CommandList* object, ObjectType objectType)
     {
         switch (objectType)
         {
         case ObjectTypes::D3D11_DeviceContext:
-            return Object(m_Context.immediateContext);
+            return Object(object->m_Context.immediateContext);
         default:
             return nullptr;
         }
@@ -86,7 +89,7 @@ namespace nvrhi::d3d11
         commandList->m_CurrentBlendConstantColor = Color{};
     }
 
-    void setEnableUavBarriersForTexture(CommandList* commandList, ITexture* texture, bool enableBarriers)
+    void setEnableUavBarriersForTexture(CommandList* commandList, Texture* texture, bool enableBarriers)
     {
         (void)texture;
 
@@ -96,7 +99,7 @@ namespace nvrhi::d3d11
             commandList->enterUAVOverlapSection();
     }
 
-    void setEnableUavBarriersForBuffer(CommandList* commandList, IBuffer* buffer, bool enableBarriers)
+    void setEnableUavBarriersForBuffer(CommandList* commandList, Buffer* buffer, bool enableBarriers)
     {
         (void)buffer;
 
@@ -189,12 +192,12 @@ namespace nvrhi::d3d11
         utils::NotSupported();
     }
 
-    void buildOpacityMicromap(CommandList* commandList, rt::IOpacityMicromap* , const rt::OpacityMicromapDesc& )
+    void buildOpacityMicromap(CommandList* commandList, rt::OpacityMicromap* , const rt::OpacityMicromapDesc& )
     {
         utils::NotSupported();
     }
 
-    void buildBottomLevelAccelStruct(CommandList* commandList, rt::IAccelStruct*, const rt::GeometryDesc*, size_t, rt::AccelStructBuildFlags)
+    void buildBottomLevelAccelStruct(CommandList* commandList, rt::AccelStruct*, const rt::GeometryDesc*, size_t, rt::AccelStructBuildFlags)
     {
         utils::NotSupported();
     }
@@ -204,17 +207,17 @@ namespace nvrhi::d3d11
         utils::NotSupported();
     }
 
-    void copyRaytracingAccelerationStructure(CommandList* commandList, rt::IAccelStruct*, rt::IAccelStruct*)
+    void copyRaytracingAccelerationStructure(CommandList* commandList, rt::AccelStruct*, rt::AccelStruct*)
     {
         utils::NotSupported();
     }
 
-    void buildTopLevelAccelStruct(CommandList* commandList, rt::IAccelStruct*, const rt::InstanceDesc*, size_t, rt::AccelStructBuildFlags)
+    void buildTopLevelAccelStruct(CommandList* commandList, rt::AccelStruct*, const rt::InstanceDesc*, size_t, rt::AccelStructBuildFlags)
     {
         utils::NotSupported();
     }
 
-    void buildTopLevelAccelStructFromBuffer(CommandList* commandList, rt::IAccelStruct*, nvrhi::IBuffer*, uint64, size_t, rt::AccelStructBuildFlags)
+    void buildTopLevelAccelStructFromBuffer(CommandList* commandList, rt::AccelStruct*, Buffer*, uint64, size_t, rt::AccelStructBuildFlags)
     {
         utils::NotSupported();
     }
@@ -229,4 +232,6 @@ namespace nvrhi::d3d11
         utils::NotSupported();
     }
 
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11

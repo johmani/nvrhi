@@ -82,14 +82,13 @@ namespace nvrhi
         ResourceStates stateAfter = ResourceStates::Unknown;
     };
 
-    class CommandListResourceStateTracker
+    struct CommandListResourceStateTracker
     {
-    public:
-        explicit CommandListResourceStateTracker(IMessageCallback* messageCallback)
+        explicit CommandListResourceStateTracker(const MessageCallback& messageCallback)
             : m_MessageCallback(messageCallback)
         { }
 
-        // ICommandList-like interface
+        // CommandList-like interface
 
         void setEnableUavBarriersForTexture(TextureStateExtension* texture, bool enableBarriers);
         void setEnableUavBarriersForBuffer(BufferStateExtension* buffer, bool enableBarriers);
@@ -116,8 +115,7 @@ namespace nvrhi
         [[nodiscard]] const Array<BufferBarrier>& getBufferBarriers() const { return m_BufferBarriers; }
         void clearBarriers() { m_TextureBarriers.clear(); m_BufferBarriers.clear(); }
 
-    private:
-        IMessageCallback* m_MessageCallback;
+        MessageCallback m_MessageCallback;
 
         HashMap<TextureStateExtension*, TextureState> m_TextureStates;
         HashMap<BufferStateExtension*, BufferState> m_BufferStates;
@@ -134,11 +132,11 @@ namespace nvrhi
         BufferState* getBufferStateTracking(BufferStateExtension* buffer, bool allowCreate);
     };
 
-    bool verifyPermanentResourceState(ResourceStates permanentState, ResourceStates requiredState, bool isTexture, const String& debugName, IMessageCallback* messageCallback);
+    bool verifyPermanentResourceState(ResourceStates permanentState, ResourceStates requiredState, bool isTexture, const String& debugName, const MessageCallback& messageCallback);
 
     // Derives the state for SRV type resources used in binding sets.
     // We don't want to include the PixelShaderResource bit everywhere because it cannot be used in a compute queue.
     // So, use the binding layout's visibility mask to determine if a pixel shader might be necessary.
-    ResourceStates getShaderResourceStateForBindingLayout(IBindingLayout* bindingLayout);
+    ResourceStates getShaderResourceStateForBindingLayout(BindingLayout* bindingLayout);
 
 } // namespace nvrhi

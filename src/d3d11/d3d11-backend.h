@@ -29,6 +29,12 @@
 
 #include <d3d11_1.h>
 
+#if !defined(NVRHI_BACKEND_D3D11) && !defined(NVRHI_BACKEND_D3D12) && !defined(NVRHI_BACKEND_VULKAN)
+#define NVRHI_BACKEND_D3D11
+#endif
+
+#ifdef NVRHI_BACKEND_D3D11
+
 #ifndef NVRHI_D3D11_WITH_NVAPI
 #define NVRHI_D3D11_WITH_NVAPI 0
 #endif
@@ -41,6 +47,83 @@
 
 namespace nvrhi::d3d11
 {
+#ifndef NDEBUG
+    inline volatile uint32 g_LiveResources = 0;
+
+    struct LiveResource
+    {
+        LiveResource() { atomicIncrement(&g_LiveResources); }
+        ~LiveResource() { atomicDecrement(&g_LiveResources); }
+    };
+    #define NVRHI_D3D11_LIVE_RESOURCE d3d11::LiveResource liveResource;
+#else
+    #define NVRHI_D3D11_LIVE_RESOURCE
+#endif
+
+    // Reference counting helpers for backend structs
+    template <typename T>
+    uint32 addRefImpl(T* object)
+    {
+        return atomicIncrement(&object->refCount);
+    }
+
+    template <typename T>
+    uint32 releaseImpl(T* object)
+    {
+        CORE_ASSERT(object->refCount > 0);
+        const uint32 result = atomicDecrement(&object->refCount);
+        if (result == 0)
+            delete object;
+        return result;
+    }
+
+    // Owns a reference to a COM object
+    template <typename T>
+    struct ComPtr
+    {
+        T* ptr = nullptr;
+
+        ComPtr() = default;
+        ComPtr(NullPtr) { }
+        ComPtr(T* other) : ptr(other) { if (ptr) ptr->AddRef(); }
+        ComPtr(const ComPtr& other) : ComPtr(other.ptr) { }
+        ComPtr(ComPtr&& other) noexcept : ptr(other.ptr) { other.ptr = nullptr; }
+        ~ComPtr() { Reset(); }
+
+        ComPtr& operator=(T* other)
+        {
+            if (other) other->AddRef();
+            Reset();
+            ptr = other;
+            return *this;
+        }
+        ComPtr& operator=(const ComPtr& other) { return *this = other.ptr; }
+        ComPtr& operator=(ComPtr&& other) noexcept
+        {
+            T* taken = other.ptr;
+            other.ptr = nullptr;
+            Reset();
+            ptr = taken;
+            return *this;
+        }
+
+        T* Get() const { return ptr; }
+        operator T*() const { return ptr; }
+        T* operator->() const { return ptr; }
+        // releases the current object and returns the address, for out parameters
+        T** operator&() { Reset(); return &ptr; }
+
+        void Reset()
+        {
+            T* old = ptr;
+            ptr = nullptr;
+            if (old) old->Release();
+        }
+
+        // takes over a reference without adding one
+        static ComPtr Create(T* other) { ComPtr result; result.ptr = other; return result; }
+    };
+
     void SetDebugName(ID3D11DeviceChild* pObject, const char* name);
 
     D3D11_BLEND convertBlendValue(BlendFactor value);
@@ -53,144 +136,15 @@ namespace nvrhi::d3d11
 
     struct Context
     {
-        RefCountPtr<ID3D11Device> device;
-        RefCountPtr<ID3D11DeviceContext> immediateContext;
-        RefCountPtr<ID3D11DeviceContext1> immediateContext1;
-        RefCountPtr<ID3D11Buffer> pushConstantBuffer;
-        IMessageCallback* messageCallback = nullptr;
+        ComPtr<ID3D11Device> device;
+        ComPtr<ID3D11DeviceContext> immediateContext;
+        ComPtr<ID3D11DeviceContext1> immediateContext1;
+        ComPtr<ID3D11Buffer> pushConstantBuffer;
+        MessageCallback messageCallback;
         bool nvapiAvailable = false;
 
         void error(const String& message) const;
     };
-
-    class Texture : public RefCounter<ITexture>
-    {
-    public:
-        TextureDesc desc;
-        RefCountPtr<ID3D11Resource> resource;
-        HANDLE sharedHandle = nullptr;
-
-        Texture(const Context& context) : m_Context(context) { }
-        bool queryMemoryRequirements(MemoryRequirements&) override { utils::NotSupported(); return false; }
-        Object getNativeObject(ObjectType objectType) override;
-
-        ID3D11ShaderResourceView* getSRV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
-        ID3D11RenderTargetView* getRTV(Format format, TextureSubresourceSet subresources);
-        ID3D11DepthStencilView* getDSV(TextureSubresourceSet subresources, bool isReadOnly = false);
-        ID3D11UnorderedAccessView* getUAV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
-
-    private:
-        const Context& m_Context;
-        TextureBindingKey_HashMap<RefCountPtr<ID3D11ShaderResourceView>> m_ShaderResourceViews;
-        TextureBindingKey_HashMap<RefCountPtr<ID3D11RenderTargetView>> m_RenderTargetViews;
-        TextureBindingKey_HashMap<RefCountPtr<ID3D11DepthStencilView>> m_DepthStencilViews;
-        TextureBindingKey_HashMap<RefCountPtr<ID3D11UnorderedAccessView>> m_UnorderedAccessViews;
-    };
-
-    inline const TextureDesc& getDesc(Texture* object) { return object->desc; }
-    Object getNativeView(Texture* texture, ObjectType objectType, Format format, TextureSubresourceSet subresources, TextureDimension dimension, bool isReadOnlyDSV,
-        uint16 overrideComponentMapping);
-
-    class StagingTexture : public RefCounter<IStagingTexture>
-    {
-    public:
-        RefCountPtr<Texture> texture;
-        CpuAccessMode cpuAccess = CpuAccessMode::None;
-        UINT mappedSubresource = UINT(-1);
-    };
-
-    inline const TextureDesc& getDesc(StagingTexture* object) { return object->texture->desc; }
-
-    class Buffer : public RefCounter<IBuffer>
-    {
-    public:
-        BufferDesc desc;
-        RefCountPtr<ID3D11Buffer> resource;
-        HANDLE sharedHandle = nullptr;
-        
-        Buffer(const Context& context) : m_Context(context) { }
-        bool queryMemoryRequirements(MemoryRequirements&) override { utils::NotSupported(); return false; }
-        Object getNativeObject(ObjectType objectType) override;
-
-        ID3D11ShaderResourceView* getSRV(Format format, BufferRange range, ResourceType type);
-        ID3D11UnorderedAccessView* getUAV(Format format, BufferRange range, ResourceType type);
-        
-    private:
-        const Context& m_Context;
-        HashMap<BufferBindingKey, RefCountPtr<ID3D11ShaderResourceView>> m_ShaderResourceViews;
-        HashMap<BufferBindingKey, RefCountPtr<ID3D11UnorderedAccessView>> m_UnorderedAccessViews;
-    };
-
-    inline const BufferDesc& getDesc(Buffer* object) { return object->desc; }
-    inline GpuVirtualAddress getGpuVirtualAddress(Buffer*) { nvrhi::utils::NotImplemented(); return 0; }
-
-    class Shader : public RefCounter<IShader>
-    {
-    public:
-        ShaderDesc desc;
-        RefCountPtr<ID3D11VertexShader> VS;
-        RefCountPtr<ID3D11HullShader> HS;
-        RefCountPtr<ID3D11DomainShader> DS;
-        RefCountPtr<ID3D11GeometryShader> GS;
-        RefCountPtr<ID3D11PixelShader> PS;
-        RefCountPtr<ID3D11ComputeShader> CS;
-        Array<char> bytecode;
-    };
-
-    inline const ShaderDesc& getDesc(Shader* object) { return object->desc; }
-    void getBytecode(Shader* shader, const void** ppBytecode, size_t* pSize);
-
-    class Sampler : public RefCounter<ISampler>
-    {
-    public:
-        SamplerDesc desc;
-        RefCountPtr<ID3D11SamplerState> sampler;
-    };
-
-    inline const SamplerDesc& getDesc(Sampler* object) { return object->desc; }
-
-    class EventQuery : public RefCounter<IEventQuery>
-    {
-    public:
-        RefCountPtr<ID3D11Query> query;
-        bool resolved = false;
-    };
-
-    class TimerQuery : public RefCounter<ITimerQuery>
-    {
-    public:
-        RefCountPtr<ID3D11Query> start;
-        RefCountPtr<ID3D11Query> end;
-        RefCountPtr<ID3D11Query> disjoint;
-
-        bool resolved = false;
-        float time = 0.f;
-    };
-    
-    class InputLayout : public RefCounter<IInputLayout>
-    {
-    public:
-        RefCountPtr<ID3D11InputLayout> layout;
-        Array<VertexAttributeDesc> attributes;
-        // maps a binding slot number to a stride
-        HashMap<uint32, uint32> elementStrides;
-    };
-
-    inline uint32 getNumAttributes(InputLayout* inputLayout) { return uint32(inputLayout->attributes.size()); }
-    const VertexAttributeDesc* getAttributeDesc(InputLayout* inputLayout, uint32 index);
-
-
-    class Framebuffer : public RefCounter<IFramebuffer>
-    {
-    public:
-        FramebufferDesc desc;
-        FramebufferInfoEx framebufferInfo;
-        StaticArray<RefCountPtr<ID3D11RenderTargetView>, c_MaxRenderTargets> RTVs;
-        RefCountPtr<ID3D11DepthStencilView> DSV;
-    };
-
-    inline const FramebufferDesc& getDesc(Framebuffer* object) { return object->desc; }
-    inline const FramebufferInfoEx& getFramebufferInfo(Framebuffer* object) { return object->framebufferInfo; }
 
     struct DX11_ViewportState
     {
@@ -200,55 +154,206 @@ namespace nvrhi::d3d11
         D3D11_RECT scissorRects[D3D11_VIEWPORT_AND_SCISSORRECT_MAX_INDEX] = {};
     };
 
-    class GraphicsPipeline : public RefCounter<IGraphicsPipeline>
+} // namespace nvrhi::d3d11
+
+
+namespace nvrhi
+{
+    struct Texture
     {
-    public:
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        TextureDesc desc;
+        d3d11::ComPtr<ID3D11Resource> resource;
+        HANDLE sharedHandle = nullptr;
+
+        Texture(const d3d11::Context& context) : m_Context(context) { }
+
+        ID3D11ShaderResourceView* getSRV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
+        ID3D11RenderTargetView* getRTV(Format format, TextureSubresourceSet subresources);
+        ID3D11DepthStencilView* getDSV(TextureSubresourceSet subresources, bool isReadOnly = false);
+        ID3D11UnorderedAccessView* getUAV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
+
+        const d3d11::Context& m_Context;
+        TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11ShaderResourceView>> m_ShaderResourceViews;
+        TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11RenderTargetView>> m_RenderTargetViews;
+        TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11DepthStencilView>> m_DepthStencilViews;
+        TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11UnorderedAccessView>> m_UnorderedAccessViews;
+    };
+
+    inline bool queryMemoryRequirements(Texture*, MemoryRequirements&) { utils::NotSupported(); return false; }
+    inline const TextureDesc& getDesc(Texture* object) { return object->desc; }
+
+    struct StagingTexture
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        RefCountPtr<Texture> texture;
+        CpuAccessMode cpuAccess = CpuAccessMode::None;
+        UINT mappedSubresource = UINT(-1);
+    };
+
+    inline const TextureDesc& getDesc(StagingTexture* object) { return object->texture->desc; }
+
+    struct Buffer
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        BufferDesc desc;
+        d3d11::ComPtr<ID3D11Buffer> resource;
+        HANDLE sharedHandle = nullptr;
+
+        Buffer(const d3d11::Context& context) : m_Context(context) { }
+
+        ID3D11ShaderResourceView* getSRV(Format format, BufferRange range, ResourceType type);
+        ID3D11UnorderedAccessView* getUAV(Format format, BufferRange range, ResourceType type);
+
+        const d3d11::Context& m_Context;
+        HashMap<BufferBindingKey, d3d11::ComPtr<ID3D11ShaderResourceView>> m_ShaderResourceViews;
+        HashMap<BufferBindingKey, d3d11::ComPtr<ID3D11UnorderedAccessView>> m_UnorderedAccessViews;
+    };
+
+    inline bool queryMemoryRequirements(Buffer*, MemoryRequirements&) { utils::NotSupported(); return false; }
+    inline const BufferDesc& getDesc(Buffer* object) { return object->desc; }
+    inline GpuVirtualAddress getGpuVirtualAddress(Buffer*) { utils::NotImplemented(); return 0; }
+
+    struct Shader
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        ShaderDesc desc;
+        d3d11::ComPtr<ID3D11VertexShader> VS;
+        d3d11::ComPtr<ID3D11HullShader> HS;
+        d3d11::ComPtr<ID3D11DomainShader> DS;
+        d3d11::ComPtr<ID3D11GeometryShader> GS;
+        d3d11::ComPtr<ID3D11PixelShader> PS;
+        d3d11::ComPtr<ID3D11ComputeShader> CS;
+        Array<char> bytecode;
+    };
+
+    inline const ShaderDesc& getDesc(Shader* object) { return object->desc; }
+
+    struct Sampler
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        SamplerDesc desc;
+        d3d11::ComPtr<ID3D11SamplerState> sampler;
+    };
+
+    inline const SamplerDesc& getDesc(Sampler* object) { return object->desc; }
+
+    struct EventQuery
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        d3d11::ComPtr<ID3D11Query> query;
+        bool resolved = false;
+    };
+
+    struct TimerQuery
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        d3d11::ComPtr<ID3D11Query> start;
+        d3d11::ComPtr<ID3D11Query> end;
+        d3d11::ComPtr<ID3D11Query> disjoint;
+
+        bool resolved = false;
+        float time = 0.f;
+    };
+
+    struct InputLayout
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        d3d11::ComPtr<ID3D11InputLayout> layout;
+        Array<VertexAttributeDesc> attributes;
+        // maps a binding slot number to a stride
+        HashMap<uint32, uint32> elementStrides;
+    };
+
+    inline uint32 getNumAttributes(InputLayout* inputLayout) { return uint32(inputLayout->attributes.size()); }
+
+    struct Framebuffer
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
+        FramebufferDesc desc;
+        FramebufferInfoEx framebufferInfo;
+        StaticArray<d3d11::ComPtr<ID3D11RenderTargetView>, c_MaxRenderTargets> RTVs;
+        d3d11::ComPtr<ID3D11DepthStencilView> DSV;
+    };
+
+    inline const FramebufferDesc& getDesc(Framebuffer* object) { return object->desc; }
+    inline const FramebufferInfoEx& getFramebufferInfo(Framebuffer* object) { return object->framebufferInfo; }
+
+    struct GraphicsPipeline
+    {
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
         GraphicsPipelineDesc desc;
         ShaderType shaderMask = ShaderType::None;
         FramebufferInfo framebufferInfo;
 
         D3D11_PRIMITIVE_TOPOLOGY primitiveTopology = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
-        InputLayout *inputLayout = nullptr;
+        InputLayout* inputLayout = nullptr;
 
-        ID3D11RasterizerState *pRS = nullptr;
+        ID3D11RasterizerState* pRS = nullptr;
 
-        ID3D11BlendState *pBlendState = nullptr;
-        ID3D11DepthStencilState *pDepthStencilState = nullptr;
+        ID3D11BlendState* pBlendState = nullptr;
+        ID3D11DepthStencilState* pDepthStencilState = nullptr;
         bool requiresBlendFactor = false;
         bool pixelShaderHasUAVs = false;
 
-        RefCountPtr<ID3D11VertexShader> pVS;
-        RefCountPtr<ID3D11HullShader> pHS;
-        RefCountPtr<ID3D11DomainShader> pDS;
-        RefCountPtr<ID3D11GeometryShader> pGS;
-        RefCountPtr<ID3D11PixelShader> pPS;
+        d3d11::ComPtr<ID3D11VertexShader> pVS;
+        d3d11::ComPtr<ID3D11HullShader> pHS;
+        d3d11::ComPtr<ID3D11DomainShader> pDS;
+        d3d11::ComPtr<ID3D11GeometryShader> pGS;
+        d3d11::ComPtr<ID3D11PixelShader> pPS;
     };
 
     inline const GraphicsPipelineDesc& getDesc(GraphicsPipeline* object) { return object->desc; }
     inline const FramebufferInfo& getFramebufferInfo(GraphicsPipeline* object) { return object->framebufferInfo; }
 
-    class ComputePipeline : public RefCounter<IComputePipeline>
+    struct ComputePipeline
     {
-    public:
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
         ComputePipelineDesc desc;
 
-        RefCountPtr<ID3D11ComputeShader> shader;
+        d3d11::ComPtr<ID3D11ComputeShader> shader;
     };
 
     inline const ComputePipelineDesc& getDesc(ComputePipeline* object) { return object->desc; }
 
-    class BindingLayout : public RefCounter<IBindingLayout>
+    struct BindingLayout
     {
-    public:
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
         BindingLayoutDesc desc;
     };
 
     inline const BindingLayoutDesc* getDesc(BindingLayout* object) { return &object->desc; }
     inline const BindlessLayoutDesc* getBindlessDesc(BindingLayout*) { return nullptr; }
 
-    class BindingSet : public RefCounter<IBindingSet>
+    struct BindingSet
     {
-    public:
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
+
         BindingSetDesc desc;
         BindingLayoutHandle layout;
         ShaderType visibility = ShaderType::None;
@@ -271,28 +376,30 @@ namespace nvrhi::d3d11
         uint32 minUAVSlot = D3D11_1_UAV_SLOT_COUNT;
         uint32 maxUAVSlot = 0;
 
-        Array<RefCountPtr<IResource>> resources;
-        
+        Array<BindingSetItem> resources; // one reference each
+
+        BindingSet() = default;
+        ~BindingSet();
+
         bool isSupersetOf(const BindingSet& other) const;
     };
 
     inline const BindingSetDesc* getDesc(BindingSet* object) { return &object->desc; }
-    inline IBindingLayout* getLayout(BindingSet* object) { return object->layout; }
+    inline BindingLayout* getLayout(BindingSet* object) { return object->layout; }
 
-    class CommandList : public RefCounter<ICommandList>
+    struct CommandList
     {
-    public:
-    public:
-        explicit CommandList(const Context& context, IDevice* device, const CommandListParameters& params);
-        ~CommandList() override;
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
 
-        Object getNativeObject(ObjectType objectType) override;
+        explicit CommandList(const d3d11::Context& context, Device* device, const CommandListParameters& params);
+        ~CommandList();
 
-        const Context& m_Context;
-        IDevice* m_Device; // weak reference - to avoid a cyclic reference between Device and its ImmediateCommandList
+        const d3d11::Context& m_Context;
+        Device* m_Device; // weak reference - to avoid a cyclic reference between Device and its ImmediateCommandList
         CommandListParameters m_Desc;
 
-        RefCountPtr<ID3DUserDefinedAnnotation> m_UserDefinedAnnotation;
+        d3d11::ComPtr<ID3DUserDefinedAnnotation> m_UserDefinedAnnotation;
 
         int m_NumUAVOverlapCommands = 0;
         void enterUAVOverlapSection();
@@ -321,99 +428,51 @@ namespace nvrhi::d3d11
 
         void copyTextureResource(ID3D11Resource* dst, const TextureDesc& dstDesc, const TextureSlice& dstSlice,
             ID3D11Resource* src, const TextureDesc& srcDesc, const TextureSlice& srcSlice);
-        
+
         void bindGraphicsPipeline(const GraphicsPipeline* pso) const;
 
         void prepareToBindGraphicsResourceSets(
             const BindingSetVector& resourceSets,
             const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets,
-            const IGraphicsPipeline* currentPipeline,
-            const IGraphicsPipeline* newPipeline,
+            const GraphicsPipeline* currentPipeline,
+            const GraphicsPipeline* newPipeline,
             bool updateFramebuffer,
             BindingSetVector& outSetsToBind) const;
-        void bindGraphicsResourceSets(const BindingSetVector& setsToBind, const IGraphicsPipeline* newPipeline) const;
+        void bindGraphicsResourceSets(const BindingSetVector& setsToBind, const GraphicsPipeline* newPipeline) const;
         void bindComputeResourceSets(const BindingSetVector& resourceSets, const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets) const;
     };
 
-    void open(CommandList* commandList);
-    void close(CommandList* commandList);
-    void clearState(CommandList* commandList);
-    void clearTextureFloat(CommandList* commandList, ITexture* t, TextureSubresourceSet subresources, const Color& clearColor);
-    void clearDepthStencilTexture(CommandList* commandList, ITexture* t, TextureSubresourceSet subresources, bool clearDepth, float depth, bool clearStencil, uint8 stencil);
-    void clearTextureUInt(CommandList* commandList, ITexture* t, TextureSubresourceSet subresources, uint32 clearColor);
-    void clearSamplerFeedbackTexture(CommandList* commandList, ISamplerFeedbackTexture* texture);
-    void decodeSamplerFeedbackTexture(CommandList* commandList, IBuffer* buffer, ISamplerFeedbackTexture* texture, Format format);
-    void setSamplerFeedbackTextureState(CommandList* commandList, ISamplerFeedbackTexture* texture, ResourceStates stateBits);
-    void copyTexture(CommandList* commandList, ITexture* dest, const TextureSlice& destSlice, ITexture* src, const TextureSlice& srcSlice);
-    void copyTexture(CommandList* commandList, IStagingTexture* dest, const TextureSlice& destSlice, ITexture* src, const TextureSlice& srcSlice);
-    void copyTexture(CommandList* commandList, ITexture* dest, const TextureSlice& destSlice, IStagingTexture* src, const TextureSlice& srcSlice);
-    void writeTexture(CommandList* commandList, ITexture* dest, uint32 arraySlice, uint32 mipLevel, const void* data, size_t rowPitch, size_t depthPitch);
-    void resolveTexture(CommandList* commandList, ITexture* dest, const TextureSubresourceSet& dstSubresources, ITexture* src, const TextureSubresourceSet& srcSubresources);
-    void writeBuffer(CommandList* commandList, IBuffer* b, const void* data, size_t dataSize, uint64 destOffsetBytes = 0);
-    void clearBufferUInt(CommandList* commandList, IBuffer* b, uint32 clearValue);
-    void copyBuffer(CommandList* commandList, IBuffer* dest, uint64 destOffsetBytes, IBuffer* src, uint64 srcOffsetBytes, uint64 dataSizeBytes);
-    void setPushConstants(CommandList* commandList, const void* data, size_t byteSize);
-    void setGraphicsState(CommandList* commandList, const GraphicsState& state);
-    void draw(CommandList* commandList, const DrawArguments& args);
-    void drawIndexed(CommandList* commandList, const DrawArguments& args);
-    void drawIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount);
-    void drawIndexedIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount);
-    void drawIndexedIndirectCount(CommandList* commandList, uint32 paramOffsetBytes, uint32 countOffsetBytes, uint32 maxDrawCount);
-    void setComputeState(CommandList* commandList, const ComputeState& state);
-    void dispatch(CommandList* commandList, uint32 groupsX, uint32 groupsY = 1, uint32 groupsZ = 1);
-    void dispatchIndirect(CommandList* commandList, uint32 offsetBytes);
-    void setMeshletState(CommandList* commandList, const MeshletState& state);
-    void dispatchMesh(CommandList* commandList, uint32 groupsX, uint32 groupsY = 1, uint32 groupsZ = 1);
-    void dispatchMeshIndirect(CommandList* commandList, uint32 offsetBytes, uint32 maxDrawCount);
-    void dispatchMeshIndirectCount(CommandList* commandList, uint32 paramOffsetBytes, uint32 countOffsetBytes, uint32 maxDrawCount);
-    void setRayTracingState(CommandList* commandList, const rt::State& state);
-    void dispatchRays(CommandList* commandList, const rt::DispatchRaysArguments& args);
-    void buildOpacityMicromap(CommandList* commandList, rt::IOpacityMicromap* omm, const rt::OpacityMicromapDesc& desc);
-    void buildBottomLevelAccelStruct(CommandList* commandList, rt::IAccelStruct* as, const rt::GeometryDesc* pGeometries, size_t numGeometries, rt::AccelStructBuildFlags buildFlags);
-    void compactBottomLevelAccelStructs(CommandList* commandList);
-    void copyRaytracingAccelerationStructure(CommandList* commandList, rt::IAccelStruct* destination, rt::IAccelStruct* source);
-    void buildTopLevelAccelStruct(CommandList* commandList, rt::IAccelStruct* as, const rt::InstanceDesc* pInstances, size_t numInstances, rt::AccelStructBuildFlags buildFlags);
-    void buildTopLevelAccelStructFromBuffer(CommandList* commandList, rt::IAccelStruct* as, nvrhi::IBuffer* instanceBuffer, uint64 instanceBufferOffset, size_t numInstances, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags::None);
-    void executeMultiIndirectClusterOperation(CommandList* commandList, const rt::cluster::OperationDesc& desc);
-    void convertCoopVecMatrices(CommandList* commandList, coopvec::ConvertMatrixLayoutDesc const* convertDescs, size_t numDescs);
-    void beginTimerQuery(CommandList* commandList, ITimerQuery* query);
-    void endTimerQuery(CommandList* commandList, ITimerQuery* query);
-    void beginMarker(CommandList* commandList, const char* name);
-    void endMarker(CommandList* commandList);
-    void setEnableUavBarriersForTexture(CommandList* commandList, ITexture* texture, bool enableBarriers);
-    void setEnableUavBarriersForBuffer(CommandList* commandList, IBuffer* buffer, bool enableBarriers);
-    inline void setEnableAutomaticBarriers(CommandList* commandList, bool enable) { (void)enable; }
-    inline void setResourceStatesForBindingSet(CommandList* commandList, IBindingSet* bindingSet) { (void)bindingSet; }
-    inline void beginTrackingTextureState(CommandList* commandList, ITexture* texture, TextureSubresourceSet subresources, ResourceStates stateBits) { (void)texture; (void)subresources; (void)stateBits; }
-    inline void beginTrackingBufferState(CommandList* commandList, IBuffer* buffer, ResourceStates stateBits) { (void)buffer; (void)stateBits; }
-    inline void setTextureState(CommandList* commandList, ITexture* texture, TextureSubresourceSet subresources, ResourceStates stateBits) { (void)texture; (void)subresources; (void)stateBits; }
-    inline void setBufferState(CommandList* commandList, IBuffer* buffer, ResourceStates stateBits) { (void)buffer; (void)stateBits; }
-    inline void setAccelStructState(CommandList* commandList, rt::IAccelStruct* as, ResourceStates stateBits) { (void)as; (void)stateBits; }
-    inline void setPermanentTextureState(CommandList* commandList, ITexture* texture, ResourceStates stateBits) { (void)texture; (void)stateBits; }
-    inline void setPermanentBufferState(CommandList* commandList, IBuffer* buffer, ResourceStates stateBits) { (void)buffer; (void)stateBits; }
-    inline void commitBarriers(CommandList* commandList) { }
-    inline ResourceStates getTextureSubresourceState(CommandList* commandList, ITexture* texture, ArraySlice arraySlice, MipLevel mipLevel) { (void)texture; (void)arraySlice; (void)mipLevel; return ResourceStates::Common; }
-    inline ResourceStates getBufferState(CommandList* commandList, IBuffer* buffer) { (void)buffer; return ResourceStates::Common; }
-    inline IDevice* getDevice(CommandList* commandList) { return commandList->m_Device; }
+    inline void setEnableAutomaticBarriers(CommandList*, bool) { }
+    inline void setResourceStatesForBindingSet(CommandList*, BindingSet*) { }
+    inline void beginTrackingTextureState(CommandList*, Texture*, TextureSubresourceSet, ResourceStates) { }
+    inline void beginTrackingBufferState(CommandList*, Buffer*, ResourceStates) { }
+    inline void setTextureState(CommandList*, Texture*, TextureSubresourceSet, ResourceStates) { }
+    inline void setBufferState(CommandList*, Buffer*, ResourceStates) { }
+    inline void setAccelStructState(CommandList*, rt::AccelStruct*, ResourceStates) { }
+    inline void setPermanentTextureState(CommandList*, Texture*, ResourceStates) { }
+    inline void setPermanentBufferState(CommandList*, Buffer*, ResourceStates) { }
+    inline void commitBarriers(CommandList*) { }
+    inline ResourceStates getTextureSubresourceState(CommandList*, Texture*, ArraySlice, MipLevel) { return ResourceStates::Common; }
+    inline ResourceStates getBufferState(CommandList*, Buffer*) { return ResourceStates::Common; }
+    inline Device* getDevice(CommandList* commandList) { return commandList->m_Device; }
     inline const CommandListParameters& getDesc(CommandList* commandList) { return commandList->m_Desc; }
-    inline CommandListMemoryUsage getInternalMemoryUsage(CommandList* commandList) { return CommandListMemoryUsage(); }
+    inline CommandListMemoryUsage getInternalMemoryUsage(CommandList*) { return CommandListMemoryUsage(); }
 
-    class Device : public RefCounter<IDevice>
+    struct Device
     {
-    public:
-    public:
-        explicit Device(const DeviceDesc& desc);
-        ~Device() override;
+        volatile uint32 refCount = 1; // changed atomically
+        NVRHI_D3D11_LIVE_RESOURCE
 
-        Object getNativeObject(ObjectType objectType) override;
+        explicit Device(const d3d11::DeviceDesc& desc);
+        ~Device();
 
-        Context m_Context;
+        d3d11::Context m_Context;
         EventQueryHandle m_WaitForIdleQuery;
         CommandListHandle m_ImmediateCommandList;
 
-        HashMap<size_t, RefCountPtr<ID3D11BlendState>> m_BlendStates;
-        HashMap<size_t, RefCountPtr<ID3D11DepthStencilState>> m_DepthStencilStates;
-        HashMap<size_t, RefCountPtr<ID3D11RasterizerState>> m_RasterizerStates;
+        HashMap<size_t, d3d11::ComPtr<ID3D11BlendState>> m_BlendStates;
+        HashMap<size_t, d3d11::ComPtr<ID3D11DepthStencilState>> m_DepthStencilStates;
+        HashMap<size_t, d3d11::ComPtr<ID3D11RasterizerState>> m_RasterizerStates;
 
         bool m_SinglePassStereoSupported = false;
         bool m_HlslExtensionsSupported = false;
@@ -429,71 +488,13 @@ namespace nvrhi::d3d11
         ID3D11RasterizerState* getRasterizerState(const RasterState& rasterState);
     };
 
-    HeapHandle createHeap(Device* device, const HeapDesc& d);
-    TextureHandle createTexture(Device* device, const TextureDesc& d);
-    MemoryRequirements getTextureMemoryRequirements(Device* device, ITexture* texture);
-    bool bindTextureMemory(Device* device, ITexture* texture, IHeap* heap, uint64 offset);
-    TextureHandle createHandleForNativeTexture(Device* device, ObjectType objectType, Object texture, const TextureDesc& desc);
-    StagingTextureHandle createStagingTexture(Device* device, const TextureDesc& d, CpuAccessMode cpuAccess);
-    void * mapStagingTexture(Device* device, IStagingTexture* tex, const TextureSlice& slice, CpuAccessMode cpuAccess, size_t *outRowPitch);
-    void unmapStagingTexture(Device* device, IStagingTexture* tex);
-    void getTextureTiling(Device* device, ITexture* texture, uint32* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32* subresourceTilingsNum, SubresourceTiling* subresourceTilings);
-    void updateTextureTileMappings(Device* device, ITexture* texture, const TextureTilesMapping* tileMappings, uint32 numTileMappings, CommandQueue executionQueue = CommandQueue::Graphics);
-    SamplerFeedbackTextureHandle createSamplerFeedbackTexture(Device* device, ITexture* pairedTexture, const SamplerFeedbackTextureDesc& desc);
-    SamplerFeedbackTextureHandle createSamplerFeedbackForNativeTexture(Device* device, ObjectType objectType, Object texture, ITexture* pairedTexture);
-    BufferHandle createBuffer(Device* device, const BufferDesc& d);
-    void * mapBuffer(Device* device, IBuffer* b, CpuAccessMode mapFlags);
-    void unmapBuffer(Device* device, IBuffer* b);
-    MemoryRequirements getBufferMemoryRequirements(Device* device, IBuffer* buffer);
-    bool queryTopLevelAccelStructPrebuildInfo(Device* device, const rt::AccelStructDesc& desc, uint32 instanceCount, rt::AccelStructPrebuildInfo& outInfo);
-    bool bindBufferMemory(Device* device, IBuffer* buffer, IHeap* heap, uint64 offset);
-    BufferHandle createHandleForNativeBuffer(Device* device, ObjectType objectType, Object buffer, const BufferDesc& desc);
-    ShaderHandle createShader(Device* device, const ShaderDesc& d, const void* binary, const size_t binarySize);
-    ShaderHandle createShaderSpecialization(Device* device, IShader* baseShader, const ShaderSpecialization* constants, uint32 numConstants);
-    SamplerHandle createSampler(Device* device, const SamplerDesc& d);
-    InputLayoutHandle createInputLayout(Device* device, const VertexAttributeDesc* d, uint32 attributeCount, IShader* vertexShader);
-    EventQueryHandle createEventQuery(Device* device);
-    void setEventQuery(Device* device, IEventQuery* query, CommandQueue queue);
-    bool pollEventQuery(Device* device, IEventQuery* query);
-    void waitEventQuery(Device* device, IEventQuery* query);
-    void resetEventQuery(Device* device, IEventQuery* query);
-    TimerQueryHandle createTimerQuery(Device* device);
-    bool pollTimerQuery(Device* device, ITimerQuery* query);
-    float getTimerQueryTime(Device* device, ITimerQuery* query);
-    void resetTimerQuery(Device* device, ITimerQuery* query);
-    GraphicsAPI getGraphicsAPI(Device* device);
-    FramebufferHandle createFramebuffer(Device* device, const FramebufferDesc& desc);
-    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, FramebufferInfo const& fbinfo);
-    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, IFramebuffer* fb);
-    ComputePipelineHandle createComputePipeline(Device* device, const ComputePipelineDesc& desc);
-    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, FramebufferInfo const& fbinfo);
-    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, IFramebuffer* fb);
-    rt::PipelineHandle createRayTracingPipeline(Device* device, const rt::PipelineDesc& desc);
-    BindingLayoutHandle createBindingLayout(Device* device, const BindingLayoutDesc& desc);
-    BindingLayoutHandle createBindlessLayout(Device* device, const BindlessLayoutDesc& desc);
-    BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IBindingLayout* layout);
-    DescriptorTableHandle createDescriptorTable(Device* device, IBindingLayout* layout);
-    void resizeDescriptorTable(Device* device, IDescriptorTable* descriptorTable, uint32 newSize, bool keepContents = true);
-    bool writeDescriptorTable(Device* device, IDescriptorTable* descriptorTable, const BindingSetItem& item);
-    rt::OpacityMicromapHandle createOpacityMicromap(Device* device, const rt::OpacityMicromapDesc& desc);
-    rt::AccelStructHandle createAccelStruct(Device* device, const rt::AccelStructDesc& desc);
-    MemoryRequirements getAccelStructMemoryRequirements(Device* device, rt::IAccelStruct* as);
-    rt::cluster::OperationSizeInfo getClusterOperationSizeInfo(Device* device, const rt::cluster::OperationParams& params);
-    bool bindAccelStructMemory(Device* device, rt::IAccelStruct* as, IHeap* heap, uint64 offset);
-    CommandListHandle createCommandList(Device* device, const CommandListParameters& params = CommandListParameters());
-    bool waitForIdle(Device* device);
-    CommandListLifetimeTrackerHandle createCommandListLifetimeTracker(Device* device, CommandQueue executionQueue);
-    bool queryFeatureSupport(Device* device, Feature feature, void* pInfo = nullptr, size_t infoSize = 0);
-    FormatSupport queryFormatSupport(Device* device, Format format);
-    coopvec::DeviceFeatures queryCoopVecFeatures(Device* device);
-    coopvec::MatMulFormatSupport queryCoopVecMatMulFormatSupport(Device* device, const coopvec::MatMulFormatCombo& combination);
-    coopvec::TrainingFormatSupport queryCoopVecTrainingFormatSupport(Device* device, coopvec::DataType componentType);
-    size_t getCoopVecMatrixSize(Device* device, coopvec::DataType type, coopvec::MatrixLayout layout, int rows, int columns);
-    inline ShaderLibraryHandle createShaderLibrary(Device* device, const void* binary, const size_t binarySize) { (void)binary; (void)binarySize; return nullptr; }
-    inline uint64 executeCommandLists(Device* device, ICommandList* const* pCommandLists, size_t numCommandLists, CommandQueue executionQueue = CommandQueue::Graphics) { (void)pCommandLists; (void)numCommandLists; (void)executionQueue; return 0; }
-    inline void queueWaitForCommandList(Device* device, CommandQueue waitQueue, CommandQueue executionQueue, uint64 instance) { (void)waitQueue; (void)executionQueue; (void)instance; }
-    inline void runGarbageCollection(Device* device) { }
-    inline Object getNativeQueue(Device* device, ObjectType objectType, CommandQueue queue) { (void)objectType; (void)queue;  return nullptr; }
-    inline IMessageCallback* getMessageCallback(Device* device) { return device->m_Context.messageCallback; }
+    inline ShaderLibraryHandle createShaderLibrary(Device*, const void*, size_t) { return nullptr; }
+    inline uint64 executeCommandLists(Device*, CommandList* const*, size_t, CommandQueue) { return 0; }
+    inline void queueWaitForCommandList(Device*, CommandQueue, CommandQueue, uint64) { }
+    inline void runGarbageCollection(Device*) { }
+    inline Object getNativeQueue(Device*, ObjectType, CommandQueue) { return nullptr; }
+    inline MessageCallback getMessageCallback(Device* device) { return device->m_Context.messageCallback; }
 
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11

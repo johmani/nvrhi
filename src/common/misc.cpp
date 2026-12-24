@@ -182,7 +182,7 @@ namespace nvrhi
         }
     }
 
-    void setResourceStatesForFramebuffer(ICommandList* commandList, IFramebuffer* framebuffer)
+    void setResourceStatesForFramebuffer(CommandList* commandList, Framebuffer* framebuffer)
     {
         const FramebufferDesc& desc = nvrhi::getDesc(framebuffer);
 

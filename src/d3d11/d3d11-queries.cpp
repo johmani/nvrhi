@@ -22,15 +22,17 @@
 
 #include "d3d11-backend.h"
 
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
 
 
-namespace nvrhi::d3d11
+namespace nvrhi
 {
 
-static bool checkedCreateQuery(const D3D11_QUERY_DESC& queryDesc, const char* name, const Context& context, ID3D11Query** pQuery)
+static bool checkedCreateQuery(const D3D11_QUERY_DESC& queryDesc, const char* name, const d3d11::Context& context, ID3D11Query** pQuery)
 {
     const HRESULT res = context.device->CreateQuery(&queryDesc, pQuery);
 
@@ -61,19 +63,15 @@ EventQueryHandle createEventQuery(Device* device)
     return EventQueryHandle::Create(ret);
 }
 
-void setEventQuery(Device* device, IEventQuery* _query, CommandQueue queue)
+void setEventQuery(Device* device, EventQuery* query, CommandQueue queue)
 {
     (void)queue;
-
-    EventQuery* query = checked_cast<EventQuery*>(_query);
 
     device->m_Context.immediateContext->End(query->query.Get());
 }
 
-bool pollEventQuery(Device* device, IEventQuery* _query)
+bool pollEventQuery(Device* device, EventQuery* query)
 {
-    EventQuery* query = checked_cast<EventQuery*>(_query);
-
     if (query->resolved)
     {
         return true;
@@ -90,10 +88,8 @@ bool pollEventQuery(Device* device, IEventQuery* _query)
     }
 }
 
-void waitEventQuery(Device* device, IEventQuery* _query)
+void waitEventQuery(Device* device, EventQuery* query)
 {
-    EventQuery* query = checked_cast<EventQuery*>(_query);
-
     if (query->resolved)
     {
         return;
@@ -108,10 +104,8 @@ void waitEventQuery(Device* device, IEventQuery* _query)
     CORE_ASSERT(SUCCEEDED(hr));
 }
 
-void resetEventQuery(Device* device, IEventQuery* _query)
+void resetEventQuery(Device* device, EventQuery* query)
 {
-    EventQuery* query = checked_cast<EventQuery*>(_query);
-
     query->resolved = false;
 }
 
@@ -148,28 +142,22 @@ TimerQueryHandle createTimerQuery(Device* device)
     return TimerQueryHandle::Create(ret);
 }
 
-void beginTimerQuery(CommandList* commandList, ITimerQuery* _query)
+void beginTimerQuery(CommandList* commandList, TimerQuery* query)
 {
-    TimerQuery* query = checked_cast<TimerQuery*>(_query);
-
     CORE_ASSERT(!query->resolved);
     commandList->m_Context.immediateContext->Begin(query->disjoint.Get());
     commandList->m_Context.immediateContext->End(query->start.Get());
 }
 
-void endTimerQuery(CommandList* commandList, ITimerQuery* _query)
+void endTimerQuery(CommandList* commandList, TimerQuery* query)
 {
-    TimerQuery* query = checked_cast<TimerQuery*>(_query);
-
     CORE_ASSERT(!query->resolved);
     commandList->m_Context.immediateContext->End(query->end.Get());
     commandList->m_Context.immediateContext->End(query->disjoint.Get());
 }
 
-bool pollTimerQuery(Device* device, ITimerQuery* _query)
+bool pollTimerQuery(Device* device, TimerQuery* query)
 {
-    TimerQuery* query = checked_cast<TimerQuery*>(_query);
-
     if (query->resolved)
     {
         return true;
@@ -187,10 +175,8 @@ bool pollTimerQuery(Device* device, ITimerQuery* _query)
     }
 }
 
-float getTimerQueryTime(Device* device, ITimerQuery* _query)
+float getTimerQueryTime(Device* device, TimerQuery* query)
 {
-    TimerQuery* query = checked_cast<TimerQuery*>(_query);
-
     if (!query->resolved)
     {
         HRESULT hr;
@@ -229,12 +215,12 @@ float getTimerQueryTime(Device* device, ITimerQuery* _query)
     return query->time;
 }
 
-void resetTimerQuery(Device* device, ITimerQuery* _query)
+void resetTimerQuery(Device* device, TimerQuery* query)
 {
-    TimerQuery* query = checked_cast<TimerQuery*>(_query);
-
     query->resolved = false;
     query->time = 0.f;
 }
 
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11

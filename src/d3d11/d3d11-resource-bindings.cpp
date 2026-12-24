@@ -21,13 +21,76 @@
 */
 
 #include "d3d11-backend.h"
+
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
 
 
-namespace nvrhi::d3d11
+namespace nvrhi
 {
+static void addRefResource(const BindingSetItem& item)
+{
+    switch (item.type)
+    {
+    case ResourceType::Texture_SRV:
+    case ResourceType::Texture_UAV:
+        AddRef(static_cast<Texture*>(item.resourceHandle));
+        break;
+    case ResourceType::TypedBuffer_SRV:
+    case ResourceType::TypedBuffer_UAV:
+    case ResourceType::StructuredBuffer_SRV:
+    case ResourceType::StructuredBuffer_UAV:
+    case ResourceType::RawBuffer_SRV:
+    case ResourceType::RawBuffer_UAV:
+    case ResourceType::ConstantBuffer:
+    case ResourceType::VolatileConstantBuffer:
+        AddRef(static_cast<Buffer*>(item.resourceHandle));
+        break;
+    case ResourceType::Sampler:
+        AddRef(static_cast<Sampler*>(item.resourceHandle));
+        break;
+    default:
+        CORE_ASSERT(!"binding type without a D3D11 resource");
+        break;
+    }
+}
+
+static void releaseResource(const BindingSetItem& item)
+{
+    switch (item.type)
+    {
+    case ResourceType::Texture_SRV:
+    case ResourceType::Texture_UAV:
+        Release(static_cast<Texture*>(item.resourceHandle));
+        break;
+    case ResourceType::TypedBuffer_SRV:
+    case ResourceType::TypedBuffer_UAV:
+    case ResourceType::StructuredBuffer_SRV:
+    case ResourceType::StructuredBuffer_UAV:
+    case ResourceType::RawBuffer_SRV:
+    case ResourceType::RawBuffer_UAV:
+    case ResourceType::ConstantBuffer:
+    case ResourceType::VolatileConstantBuffer:
+        Release(static_cast<Buffer*>(item.resourceHandle));
+        break;
+    case ResourceType::Sampler:
+        Release(static_cast<Sampler*>(item.resourceHandle));
+        break;
+    default:
+        CORE_ASSERT(!"binding type without a D3D11 resource");
+        break;
+    }
+}
+
+BindingSet::~BindingSet()
+{
+    for (const BindingSetItem& item : resources)
+        releaseResource(item);
+}
+
 
 BindingLayoutHandle createBindingLayout(Device* device, const BindingLayoutDesc& desc)
 {
@@ -41,7 +104,7 @@ BindingLayoutHandle createBindlessLayout(Device* device, const BindlessLayoutDes
     return nullptr;
 }
 
-BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IBindingLayout* layout)
+BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, BindingLayout* layout)
 {
     BindingSet *ret = new BindingSet();
     ret->desc = desc;
@@ -59,7 +122,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IB
         {
         case ResourceType::Texture_SRV:
         {
-            const auto texture = checked_cast<Texture*>(binding.resourceHandle);
+            const auto texture = static_cast<Texture*>(binding.resourceHandle);
 
             // D3D11_SHADER_RESOURCE_VIEW_DESC has no component-mapping field.
             if (!resolveComponentMapping(binding.overrideComponentMapping, texture->desc.defaultComponentMapping).isIdentity())
@@ -76,7 +139,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IB
 
         case ResourceType::Texture_UAV:
         {
-            const auto texture = checked_cast<Texture*>(binding.resourceHandle);
+            const auto texture = static_cast<Texture*>(binding.resourceHandle);
 
             ret->UAVs[slot] = texture->getUAV(binding.format, binding.subresources, binding.dimension);
 
@@ -90,7 +153,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IB
         case ResourceType::StructuredBuffer_SRV:
         case ResourceType::RawBuffer_SRV:
         {
-            const auto buffer = checked_cast<Buffer*>(binding.resourceHandle);
+            const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
 
             CORE_ASSERT(ret->SRVs[slot] == nullptr);
             ret->SRVs[slot] = buffer->getSRV(binding.format, binding.range, binding.type);
@@ -105,7 +168,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IB
         case ResourceType::StructuredBuffer_UAV:
         case ResourceType::RawBuffer_UAV:
         {
-            const auto buffer = checked_cast<Buffer*>(binding.resourceHandle);
+            const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
             ret->UAVs[slot] = buffer->getUAV(binding.format, binding.range, binding.type);
 
             ret->minUAVSlot = min(ret->minUAVSlot, slot);
@@ -120,7 +183,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IB
         {
             CORE_ASSERT(ret->constantBuffers[slot] == nullptr);
 
-            const auto buffer = checked_cast<Buffer*>(binding.resourceHandle);
+            const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
             const BufferRange range = binding.range.resolve(buffer->desc);
 
             ret->constantBuffers[slot] = buffer->resource.Get();
@@ -139,7 +202,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IB
         {
             CORE_ASSERT(ret->samplers[slot] == nullptr);
 
-            const auto sampler = checked_cast<Sampler*>(binding.resourceHandle);
+            const auto sampler = static_cast<Sampler*>(binding.resourceHandle);
             ret->samplers[slot] = sampler->sampler.Get();
 
             ret->minSamplerSlot = min(ret->minSamplerSlot, slot);
@@ -170,24 +233,25 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, IB
 
         if (binding.resourceHandle)
         {
-            ret->resources.push_back(binding.resourceHandle);
+            addRefResource(binding);
+            ret->resources.push_back(binding);
         }
     }
 
     return BindingSetHandle::Create(ret);
 }
 
-DescriptorTableHandle createDescriptorTable(Device* device, IBindingLayout*)
+DescriptorTableHandle createDescriptorTable(Device* device, BindingLayout*)
 {
     return nullptr;
 }
 
-void resizeDescriptorTable(Device* device, IDescriptorTable*, uint32, bool)
+void resizeDescriptorTable(Device* device, DescriptorTable*, uint32, bool)
 {
     utils::NotSupported();
 }
 
-bool writeDescriptorTable(Device* device, IDescriptorTable*, const BindingSetItem&)
+bool writeDescriptorTable(Device* device, DescriptorTable*, const BindingSetItem&)
 {
     utils::NotSupported();
     return false;
@@ -217,8 +281,8 @@ bool BindingSet::isSupersetOf(const BindingSet& other) const
 void CommandList::prepareToBindGraphicsResourceSets(
     const BindingSetVector& resourceSets, 
     const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets,
-    const IGraphicsPipeline* _currentPipeline,
-    const IGraphicsPipeline* _newPipeline, 
+    const GraphicsPipeline* currentPipeline,
+    const GraphicsPipeline* newPipeline, 
     bool updateFramebuffer, 
     BindingSetVector& outSetsToBind) const
 {
@@ -226,10 +290,7 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
     if (currentResourceSets)
     {
-        CORE_ASSERT(_currentPipeline);
-
-        const GraphicsPipeline* currentPipeline = checked_cast<const GraphicsPipeline*>(_currentPipeline);
-        const GraphicsPipeline* newPipeline = checked_cast<const GraphicsPipeline*>(_newPipeline);
+        CORE_ASSERT(currentPipeline);
 
         BindingSetVector setsToUnbind;
         
@@ -261,7 +322,7 @@ void CommandList::prepareToBindGraphicsResourceSets(
                     if (outSetsToBind[i])
                         for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
                         {
-                            if (setsToUnbind[j] && checked_cast<BindingSet*>(outSetsToBind[i])->isSupersetOf(*checked_cast<BindingSet*>(setsToUnbind[j])))
+                            if (setsToUnbind[j] && outSetsToBind[i]->isSupersetOf(*setsToUnbind[j]))
                             {
                                 setsToUnbind[j] = nullptr;
                             }
@@ -270,12 +331,10 @@ void CommandList::prepareToBindGraphicsResourceSets(
             }
         }
 
-        for (IBindingSet* _set : setsToUnbind)
+        for (BindingSet* set : setsToUnbind)
         {
-            if (!_set)
+            if (!set)
                 continue;
-
-            BindingSet* set = checked_cast<BindingSet*>(_set);
 
             ShaderType stagesToUnbind = set->visibility & currentPipeline->shaderMask;
 
@@ -320,15 +379,12 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
 void CommandList::bindGraphicsResourceSets(
     const BindingSetVector& setsToBind,
-    const IGraphicsPipeline* newPipeline) const
+    const GraphicsPipeline* pipeline) const
 {
-    for(IBindingSet* _set : setsToBind)
+    for (BindingSet* set : setsToBind)
     {
-        if (!_set)
+        if (!set)
             continue;
-
-        BindingSet* set = checked_cast<BindingSet*>(_set);
-        const GraphicsPipeline* pipeline = checked_cast<const GraphicsPipeline*>(newPipeline);
 
         ShaderType stagesToBind = set->visibility & pipeline->shaderMask;
 
@@ -438,8 +494,8 @@ void CommandList::bindComputeResourceSets(
             if (setsToBind[i])
                 for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
                 {
-                    BindingSet* setToBind = checked_cast<BindingSet*>(setsToBind[i]);
-                    BindingSet* setToUnbind = checked_cast<BindingSet*>(setsToUnbind[j]);
+                    BindingSet* setToBind = setsToBind[i];
+                    BindingSet* setToUnbind = setsToUnbind[j];
 
                     if (setToUnbind && setToBind->isSupersetOf(*setToUnbind) && setToUnbind->maxUAVSlot < setToUnbind->minUAVSlot)
                     {
@@ -448,12 +504,10 @@ void CommandList::bindComputeResourceSets(
                 }
         }
 
-        for (IBindingSet* _set : setsToUnbind)
+        for (BindingSet* set : setsToUnbind)
         {
-            if (!_set)
+            if (!set)
                 continue;
-
-            BindingSet* set = checked_cast<BindingSet*>(_set);
 
             if ((set->visibility & ShaderType::Compute) == 0)
                 continue;
@@ -472,10 +526,8 @@ void CommandList::bindComputeResourceSets(
         }
     }
 
-    for(IBindingSet* _set : resourceSets)
+    for (BindingSet* set : resourceSets)
     {
-        BindingSet* set = checked_cast<BindingSet*>(_set);
-
         if ((set->visibility & ShaderType::Compute) == 0)
             continue;
 
@@ -501,5 +553,8 @@ void CommandList::bindComputeResourceSets(
 }
 
 #undef D3D11_SET_ARRAY
+#undef D3D11_SET_ARRAY1
 
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11

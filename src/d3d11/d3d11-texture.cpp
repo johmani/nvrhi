@@ -22,20 +22,22 @@
 
 #include "d3d11-backend.h"
 
+#ifdef NVRHI_BACKEND_D3D11
+
 #include <nvrhi/utils.h>
 #include <nvrhi/common/misc.h>
 
-namespace nvrhi::d3d11
+namespace nvrhi
 {
 
-    Object Texture::getNativeObject(ObjectType objectType)
+    Object getNativeObject(Texture* object, ObjectType objectType)
     {
         switch (objectType)
         {
         case ObjectTypes::D3D11_Resource:
-            return Object(resource);
+            return Object(object->resource);
         case ObjectTypes::SharedHandle:
-            return Object(resource);
+            return Object(object->resource);
         default:
             return nullptr;
         }
@@ -105,7 +107,7 @@ namespace nvrhi::d3d11
             isShared = true;
         }
 
-        RefCountPtr<ID3D11Resource> pResource;
+        d3d11::ComPtr<ID3D11Resource> pResource;
 
         switch (d.dimension)
         {
@@ -122,7 +124,7 @@ namespace nvrhi::d3d11
             desc11.CPUAccessFlags = cpuAccessFlags;
             desc11.MiscFlags = miscFlags;
 
-            RefCountPtr<ID3D11Texture1D> newTexture;
+            d3d11::ComPtr<ID3D11Texture1D> newTexture;
             const HRESULT res = m_Context.device->CreateTexture1D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
@@ -157,7 +159,7 @@ namespace nvrhi::d3d11
             else
                 desc11.MiscFlags = miscFlags;
 
-            RefCountPtr<ID3D11Texture2D> newTexture;
+            d3d11::ComPtr<ID3D11Texture2D> newTexture;
             const HRESULT res = m_Context.device->CreateTexture2D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
@@ -182,7 +184,7 @@ namespace nvrhi::d3d11
             desc11.CPUAccessFlags = cpuAccessFlags;
             desc11.MiscFlags = miscFlags;
 
-            RefCountPtr<ID3D11Texture3D> newTexture;
+            d3d11::ComPtr<ID3D11Texture3D> newTexture;
             HRESULT res = m_Context.device->CreateTexture3D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
@@ -201,12 +203,12 @@ namespace nvrhi::d3d11
         }
 
         if (!d.debugName.empty())
-            SetDebugName(pResource, d.debugName.c_str());
+            d3d11::SetDebugName(pResource, d.debugName.c_str());
         
         HANDLE sharedHandle = nullptr;
         if(isShared)
         {
-            RefCountPtr<IDXGIResource1 > pDxgiResource1;
+            d3d11::ComPtr<IDXGIResource1> pDxgiResource1;
             if (SUCCEEDED(pResource->QueryInterface(IID_PPV_ARGS(&pDxgiResource1))))
                 pDxgiResource1->GetSharedHandle(&sharedHandle);    
         }
@@ -223,19 +225,19 @@ namespace nvrhi::d3d11
         return device->createStagingBackingTexture(d, CpuAccessMode::None);
     }
 
-    MemoryRequirements getTextureMemoryRequirements(Device* device, ITexture*)
+    MemoryRequirements getTextureMemoryRequirements(Device* device, Texture*)
     {
         utils::NotSupported();
         return MemoryRequirements();
     }
 
-    bool bindTextureMemory(Device* device, ITexture*, IHeap*, uint64)
+    bool bindTextureMemory(Device* device, Texture*, Heap*, uint64)
     {
         utils::NotSupported();
         return false;
     }
     
-    nvrhi::TextureHandle createHandleForNativeTexture(Device* device, ObjectType objectType, Object _texture, const TextureDesc& desc)
+    TextureHandle createHandleForNativeTexture(Device* device, ObjectType objectType, Object _texture, const TextureDesc& desc)
     {
         if (!_texture.pointer)
             return nullptr;
@@ -254,15 +256,13 @@ namespace nvrhi::d3d11
     {
         CORE_ASSERT(cpuAccess != CpuAccessMode::None);
         StagingTexture *ret = new StagingTexture();
-        TextureHandle t = device->createStagingBackingTexture(d, cpuAccess);
-        ret->texture = checked_cast<Texture*>(t.Get());
+        ret->texture = device->createStagingBackingTexture(d, cpuAccess);
         ret->cpuAccess = cpuAccess;
         return StagingTextureHandle::Create(ret);
     }
 
-    void clearTextureFloat(CommandList* commandList, ITexture* _texture, TextureSubresourceSet subresources, const Color& clearColor)
+    void clearTextureFloat(CommandList* commandList, Texture* texture, TextureSubresourceSet subresources, const Color& clearColor)
     {
-        Texture* texture = checked_cast<Texture*>(_texture);
 
 #ifdef _DEBUG
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
@@ -295,14 +295,12 @@ namespace nvrhi::d3d11
         }
     }
 
-    void clearDepthStencilTexture(CommandList* commandList, ITexture* t, TextureSubresourceSet subresources, bool clearDepth, float depth, bool clearStencil, uint8 stencil)
+    void clearDepthStencilTexture(CommandList* commandList, Texture* texture, TextureSubresourceSet subresources, bool clearDepth, float depth, bool clearStencil, uint8 stencil)
     {
         if (!clearDepth && !clearStencil)
         {
             return;
         }
-
-        Texture* texture = checked_cast<Texture*>(t);
 
 #ifdef _DEBUG
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
@@ -310,7 +308,7 @@ namespace nvrhi::d3d11
         CORE_ASSERT(formatInfo.hasDepth || formatInfo.hasStencil);
 #endif
 
-        subresources = subresources.resolve(nvrhi::getDesc(texture), false);
+        subresources = subresources.resolve(texture->desc, false);
 
         for (MipLevel mipLevel = subresources.baseMipLevel; mipLevel < subresources.baseMipLevel + subresources.numMipLevels; mipLevel++)
         {
@@ -328,10 +326,8 @@ namespace nvrhi::d3d11
         }
     }
 
-    void clearTextureUInt(CommandList* commandList, ITexture* _texture, TextureSubresourceSet subresources, uint32 clearColor)
+    void clearTextureUInt(CommandList* commandList, Texture* texture, TextureSubresourceSet subresources, uint32 clearColor)
     {
-        Texture* texture = checked_cast<Texture*>(_texture);
-
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
 #ifdef _DEBUG
         CORE_ASSERT(!formatInfo.hasDepth && !formatInfo.hasStencil);
@@ -395,14 +391,14 @@ namespace nvrhi::d3d11
         }
     }
 
-    void clearSamplerFeedbackTexture(CommandList* commandList, ISamplerFeedbackTexture* texture)
+    void clearSamplerFeedbackTexture(CommandList* commandList, SamplerFeedbackTexture* texture)
     {
         (void)texture;
 
         utils::NotSupported();
     }
 
-    void decodeSamplerFeedbackTexture(CommandList* commandList, IBuffer* buffer, ISamplerFeedbackTexture* texture, nvrhi::Format format)
+    void decodeSamplerFeedbackTexture(CommandList* commandList, Buffer* buffer, SamplerFeedbackTexture* texture, Format format)
     {
         (void)buffer;
         (void)texture;
@@ -411,7 +407,7 @@ namespace nvrhi::d3d11
         utils::NotSupported();
     }
 
-    void setSamplerFeedbackTextureState(CommandList* commandList, ISamplerFeedbackTexture* texture, ResourceStates stateBits)
+    void setSamplerFeedbackTextureState(CommandList* commandList, SamplerFeedbackTexture* texture, ResourceStates stateBits)
     {
         (void)texture;
         (void)stateBits;
@@ -447,47 +443,33 @@ namespace nvrhi::d3d11
                                        &srcBox);
     }
 
-    void copyTexture(CommandList* commandList, ITexture* _dst, const TextureSlice& dstSlice, ITexture* _src, const TextureSlice& srcSlice)
+    void copyTexture(CommandList* commandList, Texture* dst, const TextureSlice& dstSlice, Texture* src, const TextureSlice& srcSlice)
     {
-        Texture* src = checked_cast<Texture*>(_src);
-        Texture* dst = checked_cast<Texture*>(_dst);
-
         commandList->copyTextureResource(dst->resource, dst->desc, dstSlice,
                     src->resource, src->desc, srcSlice);
     }
 
-    void copyTexture(CommandList* commandList, IStagingTexture* _dst, const TextureSlice& dstSlice, ITexture* _src, const TextureSlice& srcSlice)
+    void copyTexture(CommandList* commandList, StagingTexture* dst, const TextureSlice& dstSlice, Texture* src, const TextureSlice& srcSlice)
     {
-        Texture* src = checked_cast<Texture*>(_src);
-        StagingTexture* dst = checked_cast<StagingTexture*>(_dst);
-
         commandList->copyTextureResource(dst->texture->resource, dst->texture->desc, dstSlice,
                     src->resource, src->desc, srcSlice);
     }
 
-    void copyTexture(CommandList* commandList, ITexture* _dst, const TextureSlice& dstSlice, IStagingTexture* _src, const TextureSlice& srcSlice)
+    void copyTexture(CommandList* commandList, Texture* dst, const TextureSlice& dstSlice, StagingTexture* src, const TextureSlice& srcSlice)
     {
-        StagingTexture* src = checked_cast<StagingTexture*>(_src);
-        Texture* dst = checked_cast<Texture*>(_dst);
-
         commandList->copyTextureResource(dst->resource, dst->desc, dstSlice,
                     src->texture->resource, src->texture->desc, srcSlice);
     }
 
-    void writeTexture(CommandList* commandList, ITexture* _dest, uint32 arraySlice, uint32 mipLevel, const void* data, size_t rowPitch, size_t depthPitch)
+    void writeTexture(CommandList* commandList, Texture* dest, uint32 arraySlice, uint32 mipLevel, const void* data, size_t rowPitch, size_t depthPitch)
     {
-        Texture* dest = checked_cast<Texture*>(_dest);
-
         UINT subresource = D3D11CalcSubresource(mipLevel, arraySlice, dest->desc.mipLevels);
 
         commandList->m_Context.immediateContext->UpdateSubresource(dest->resource, subresource, nullptr, data, UINT(rowPitch), UINT(depthPitch));
     }
 
-    void resolveTexture(CommandList* commandList, ITexture* _dest, const TextureSubresourceSet& dstSubresources, ITexture* _src, const TextureSubresourceSet& srcSubresources)
+    void resolveTexture(CommandList* commandList, Texture* dest, const TextureSubresourceSet& dstSubresources, Texture* src, const TextureSubresourceSet& srcSubresources)
     {
-        Texture* dest = checked_cast<Texture*>(_dest);
-        Texture* src = checked_cast<Texture*>(_src);
-
         TextureSubresourceSet dstSR = dstSubresources.resolve(dest->desc, false);
         TextureSubresourceSet srcSR = srcSubresources.resolve(src->desc, false);
 
@@ -508,10 +490,8 @@ namespace nvrhi::d3d11
         }
     }
 
-    void * mapStagingTexture(Device* device, IStagingTexture* _stagingTexture, const TextureSlice& slice, CpuAccessMode cpuAccess, size_t *outRowPitch)
+    void * mapStagingTexture(Device* device, StagingTexture* stagingTexture, const TextureSlice& slice, CpuAccessMode cpuAccess, size_t *outRowPitch)
     {
-        StagingTexture* stagingTexture = checked_cast<StagingTexture*>(_stagingTexture);
-
         CORE_ASSERT(slice.x == 0);
         CORE_ASSERT(slice.y == 0);
         CORE_ASSERT(cpuAccess != CpuAccessMode::None);
@@ -550,10 +530,8 @@ namespace nvrhi::d3d11
         }
     }
 
-    void unmapStagingTexture(Device* device, IStagingTexture* _t)
+    void unmapStagingTexture(Device* device, StagingTexture* t)
     {
-        StagingTexture* t = checked_cast<StagingTexture*>(_t);
-
         CORE_ASSERT(t->mappedSubresource != UINT(-1));
         device->m_Context.immediateContext->Unmap(t->texture->resource, t->mappedSubresource);
         t->mappedSubresource = UINT(-1);
@@ -573,7 +551,7 @@ namespace nvrhi::d3d11
 
         subresources = subresources.resolve(desc, false);
 
-        RefCountPtr<ID3D11ShaderResourceView>& srvPtr = m_ShaderResourceViews[TextureBindingKey(subresources, format)];
+        d3d11::ComPtr<ID3D11ShaderResourceView>& srvPtr = m_ShaderResourceViews[TextureBindingKey(subresources, format)];
         if (srvPtr == nullptr)
         {
             //we haven't seen this one before
@@ -648,7 +626,7 @@ namespace nvrhi::d3d11
 
     ID3D11RenderTargetView* Device::getRTVForAttachment(const FramebufferAttachment& attachment)
     {
-        Texture* texture = checked_cast<Texture*>(attachment.texture);
+        Texture* texture = attachment.texture;
 
         if (texture)
             return texture->getRTV(attachment.format, attachment.subresources);
@@ -665,7 +643,7 @@ namespace nvrhi::d3d11
 
         subresources = subresources.resolve(desc, true);
 
-        RefCountPtr<ID3D11RenderTargetView>& rtvPtr = m_RenderTargetViews[TextureBindingKey(subresources, format)];
+        d3d11::ComPtr<ID3D11RenderTargetView>& rtvPtr = m_RenderTargetViews[TextureBindingKey(subresources, format)];
         if (rtvPtr == nullptr)
         {
             //we haven't seen this one before
@@ -727,7 +705,7 @@ namespace nvrhi::d3d11
 
     ID3D11DepthStencilView* Device::getDSVForAttachment(const FramebufferAttachment& attachment)
     {
-        Texture* texture = checked_cast<Texture*>(attachment.texture);
+        Texture* texture = attachment.texture;
 
         if (texture)
             return texture->getDSV(attachment.subresources, attachment.isReadOnly);
@@ -740,7 +718,7 @@ namespace nvrhi::d3d11
         subresources = subresources.resolve(desc, true);
 
 
-        RefCountPtr<ID3D11DepthStencilView>& dsvPtr = m_DepthStencilViews[TextureBindingKey(subresources, desc.format, isReadOnly)];
+        d3d11::ComPtr<ID3D11DepthStencilView>& dsvPtr = m_DepthStencilViews[TextureBindingKey(subresources, desc.format, isReadOnly)];
         if (dsvPtr == nullptr)
         {
             //we haven't seen this one before
@@ -816,7 +794,7 @@ namespace nvrhi::d3d11
 
         subresources = subresources.resolve(desc, true);
 
-        RefCountPtr<ID3D11UnorderedAccessView>& uavPtr = m_UnorderedAccessViews[TextureBindingKey(subresources, format)];
+        d3d11::ComPtr<ID3D11UnorderedAccessView>& uavPtr = m_UnorderedAccessViews[TextureBindingKey(subresources, format)];
         if (uavPtr == nullptr)
         {
             D3D11_UNORDERED_ACCESS_VIEW_DESC viewDesc;
@@ -868,4 +846,6 @@ namespace nvrhi::d3d11
     }
 
 
-} // namespace nvrhi::d3d11
+} // namespace nvrhi
+
+#endif // NVRHI_BACKEND_D3D11
