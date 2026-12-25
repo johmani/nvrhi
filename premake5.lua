@@ -5,16 +5,14 @@ RootDir = _MAIN_SCRIPT_DIR
 NvrhiDir = RootDir
 HeaderPath = RootDir .. "/nvrhi.h"
 ExamplesDir = RootDir .. "/Examples"
+Build = dofile(RootDir .. "/build.lua")
 
 -- true: no C runtime in Debug and Release, false: use the static C runtime
 NoCRT = true
 
-outputdir = "%{CapitalizeFirstLetter(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}"
+outputdir = "%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}"
 binOutputDir = "%{RootDir}/Build/%{outputdir}/Bin"
 IntermediatesOutputDir = "%{RootDir}/Build/Intermediates/%{outputdir}/%{prj.name}"
-
-IncludeDir = {}
-IncludeDir["nvrhi"] = "%{RootDir}"
 
 ApiFiles = {
     "include/nvrhi/common/core.h",
@@ -50,12 +48,16 @@ ImplFiles = {
     "src/d3d11/d3d11-texture.cpp",
 }
 
+
+
+
 Examples = {}
 for _, dir in ipairs(os.matchdirs(ExamplesDir .. "/*")) do
-    if os.isfile(dir .. "/main.cpp") then
+    if os.isfile(dir .. "/premake5.lua") then
         table.insert(Examples, path.getname(dir))
     end
 end
+table.sort(Examples)
 
 -------------------------------------------------------------------------------------
 -- Actions
@@ -76,6 +78,29 @@ newoption {
     value = "PROJECT",
     description = "Optional single example project to build (e.g. Triangle)",
 }
+
+function ReadSource(file)
+    local text = io.readfile(NvrhiDir .. "/" .. file)
+    if not text then
+        error("Could not read " .. NvrhiDir .. "/" .. file)
+    end
+    return (text:gsub("\r\n", "\n"))
+end
+
+function MergeFiles(files, known, out)
+    for _, file in ipairs(files) do
+        local body = ReadSource(file):gsub("^/%*.-%*/\n", "", 1)
+        out[#out + 1] = "/* ===== " .. file .. " ===== */"
+        for line in (body .. "\n"):gmatch("(.-)\n") do
+            local open, inc = line:match('^%s*#%s*include%s*([<"])([^>"]+)[>"]')
+            local internal = inc and (open == '"' or inc:find("^nvrhi/")) and known[path.getname(inc)]
+            if not internal and not line:match("^%s*#%s*pragma%s+once") then
+                out[#out + 1] = line
+            end
+        end
+        out[#out + 1] = ""
+    end
+end
 
 function Amalgamate()
     local known = {}
@@ -141,18 +166,6 @@ function Amalgamate()
     end
 end
 
-function FindMSBuild()
-    local vswhere = os.getenv("ProgramFiles(x86)") .. "\\Microsoft Visual Studio\\Installer\\vswhere.exe"
-    if os.isfile(vswhere) then
-        local out, code = os.outputof('"' .. vswhere .. '" -latest -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe')
-        if code == 0 and out and #out > 0 then
-            local line = out:match("([^\r\n]+)")
-            if line and os.isfile(line) then return line end
-        end
-    end
-    return "msbuild"
-end
-
 newaction {
     trigger = "amalgamate",
     description = "Generate the nvrhi.h single header library from the NVRHI folder, only rewritten when the content changed",
@@ -163,17 +176,15 @@ newaction {
 
 newaction {
     trigger = "build",
-    description = "Amalgamate nvrhi.h, generate projects if missing, and build with MSBuild (--config=Debug|Release, --target=Name)",
+    description = "Amalgamate nvrhi.h, generate projects, and build with MSBuild (--config=Debug|Release, --target=Name)",
     execute = function()
         Amalgamate()
 
-        local sln = RootDir .. "/Build/Examples.sln"
-        if not os.isfile(sln) then
-            local premakeExe = _PREMAKE_COMMAND or "premake5"
-            local ok = os.execute('"' .. premakeExe .. '" vs2022')
-            if not ok then os.exit(1) end
-        end
+        local premakeExe = _PREMAKE_COMMAND or "premake5"
+        local ok = os.execute('"' .. premakeExe .. '" vs2022')
+        if not ok then os.exit(1) end
 
+        local sln = RootDir .. "/Build/Examples.sln"
         local cfg = _OPTIONS["config"] or "Release"
         local target = _OPTIONS["target"]
         local buildFile = target and (RootDir .. "/Build/" .. target .. ".vcxproj") or sln
@@ -182,13 +193,10 @@ newaction {
             os.exit(1)
         end
 
-        local msbuild = FindMSBuild()
+        local msbuild = Build.findMSBuild()
         local cmd = '""' .. msbuild .. '" "' .. buildFile .. '" /p:Configuration=' .. cfg .. ' /p:Platform=x64 /m /nologo /v:minimal"'
         print("building   : " .. buildFile .. " (" .. cfg .. "|x64)")
-        local ok = os.execute(cmd)
-        if not ok then
-            os.exit(1)
-        end
+        if not os.execute(cmd) then os.exit(1) end
 
         local binDir = RootDir .. "/Build/Windows-x86_64/" .. cfg .. "/Bin"
         print("sizes      :")
@@ -204,101 +212,14 @@ newaction {
 }
 
 -------------------------------------------------------------------------------------
--- helper functions
+-- Workspace & Projects
 -------------------------------------------------------------------------------------
-function CapitalizeFirstLetter(str)
-    return str:sub(1,1):upper() .. str:sub(2)
-end
+Build.workspace("Examples", {
+    startproject = Examples[1],
+    location = "Build",
+    noCRT = NoCRT,
+})
 
-function ReadSource(file)
-    local text = io.readfile(NvrhiDir .. "/" .. file)
-    if not text then
-        error("Could not read " .. NvrhiDir .. "/" .. file)
-    end
-    return (text:gsub("\r\n", "\n"))
-end
-
-function MergeFiles(files, known, out)
-    for _, file in ipairs(files) do
-        local body = ReadSource(file):gsub("^/%*.-%*/\n", "", 1)
-        out[#out + 1] = "/* ===== " .. file .. " ===== */"
-        for line in (body .. "\n"):gmatch("(.-)\n") do
-            local open, inc = line:match('^%s*#%s*include%s*([<"])([^>"]+)[>"]')
-            local internal = inc and (open == '"' or inc:find("^nvrhi/")) and known[path.getname(inc)]
-            if not internal and not line:match("^%s*#%s*pragma%s+once") then
-                out[#out + 1] = line
-            end
-        end
-        out[#out + 1] = ""
-    end
-end
-
--------------------------------------------------------------------------------------
--- workspace
--------------------------------------------------------------------------------------
-workspace "Examples"
-    if Examples[1] then startproject (Examples[1]) end
-    staticruntime "on"
-    flags { "MultiProcessorCompile" }
-    configurations { "Debug", "Release" }
-    location "Build"
-
-    filter "system:windows"
-        architecture "x86_64"
-        buildoptions { "/utf-8" }
-
-    filter "configurations:Debug"
-        optimize "Off"
-        symbols "On"
-        runtime "Debug"
-        defines "BUILD_DEBUG"
-
-    filter "configurations:Release"
-        optimize "Size"
-        symbols "Off"
-        runtime "Release"
-        defines { "BUILD_RELEASE", "NDEBUG" }
-        buildoptions { "/Gw" }
-    filter {}
-
-    if NoCRT then
-        defines "CORE_NO_CRT"
-        -- these all need helper functions from the C runtime
-        flags { "NoBufferSecurityCheck", "NoRuntimeChecks" }
-        justmycode "Off"
-        buildoptions { "/Zc:threadSafeInit-", "/Gs1048576" }
-        linkoptions {
-            "/STACK:1048576,1048576",
-            "/NODEFAULTLIB:libcmt.lib", "/NODEFAULTLIB:libcmtd.lib",
-            "/NODEFAULTLIB:msvcrt.lib", "/NODEFAULTLIB:msvcrtd.lib",
-        }
-    end
-
--------------------------------------------------------------------------------------
--- projects
--------------------------------------------------------------------------------------
 for _, name in ipairs(Examples) do
-    project (name)
-        kind "WindowedApp"
-        language "C++"
-        cppdialect "C++20"
-        rtti "Off"
-        exceptionhandling "Off"
-        debugdir (ExamplesDir .. "/" .. name)
-        targetdir (binOutputDir)
-        objdir (IntermediatesOutputDir)
-
-        includedirs {
-            "%{IncludeDir.nvrhi}",
-        }
-
-        files {
-            HeaderPath,
-            ExamplesDir .. "/" .. name .. "/**.h",
-            ExamplesDir .. "/" .. name .. "/**.cpp",
-        }
-
-        filter "system:windows"
-            systemversion "latest"
-        filter {}
+    include (ExamplesDir .. "/" .. name)
 end

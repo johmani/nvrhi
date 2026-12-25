@@ -1,38 +1,13 @@
 #define NVRHI_IMPLEMENTATION
 #include "nvrhi.h"
-#include <d3dcompiler.h>
+
+#include "Embeded/dxbc/triangle_vs.bin.h"
+#include "Embeded/dxbc/triangle_ps.bin.h"
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "dxguid.lib")
-#pragma comment(lib, "d3dcompiler.lib")
-
-static const char* c_Shader = R"(
-static const float2 c_Pos[3] = { float2(0.0, 0.6), float2(0.6, -0.6), float2(-0.6, -0.6) };
-static const float3 c_Col[3] = { float3(1, 0, 0), float3(0, 1, 0), float3(0, 0, 1) };
-
-struct VSOut
-{
-    float4 pos : SV_Position;
-    float3 col : COLOR;
-};
-
-VSOut vs(uint id : SV_VertexID)
-{
-    VSOut o;
-    o.pos = float4(c_Pos[id], 0, 1);
-    o.col = c_Col[id];
-    return o;
-}
-
-float4 ps(VSOut i) : SV_Target
-{
-    return float4(i.col, 1);
-}
-)";
-
-
 
 static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void*)
 {
@@ -111,25 +86,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
 
     nvrhi::FramebufferHandle fb = nvrhi::createFramebuffer(dev, fd);
 
-    const char* entries[2] = { "vs", "ps" };
-    const char* targets[2] = { "vs_5_0", "ps_5_0" };
-    const nvrhi::ShaderType types[2] = { nvrhi::ShaderType::Vertex, nvrhi::ShaderType::Pixel };
     nvrhi::ShaderHandle shaders[2];
-    for (int i = 0; i < 2; i++)
     {
-        ID3DBlob* code = nullptr;
-        ID3DBlob* err = nullptr;
-        if (FAILED(D3DCompile(c_Shader, strlen(c_Shader), nullptr, nullptr, nullptr, entries[i], targets[i], 0, 0, &code, &err)))
-        {
-            MessageBoxA(hwnd, err ? (const char*)err->GetBufferPointer() : "shader compile failed", "shader", MB_OK);
-            return 1;
-        }
+        nvrhi::ShaderDesc vsd;
+        vsd.shaderType = nvrhi::ShaderType::Vertex;
+        vsd.debugName = "vs";
+        shaders[0] = nvrhi::createShader(dev, vsd, g_triangle_vs_dxbc, sizeof(g_triangle_vs_dxbc));
 
-        nvrhi::ShaderDesc shd;
-        shd.shaderType = types[i];
-        shd.debugName = entries[i];
-        shaders[i] = nvrhi::createShader(dev, shd, code->GetBufferPointer(), code->GetBufferSize());
-        code->Release();
+        nvrhi::ShaderDesc psd;
+        psd.shaderType = nvrhi::ShaderType::Pixel;
+        psd.debugName = "ps";
+        shaders[1] = nvrhi::createShader(dev, psd, g_triangle_ps_dxbc, sizeof(g_triangle_ps_dxbc));
     }
 
     nvrhi::GraphicsPipelineDesc pd = {

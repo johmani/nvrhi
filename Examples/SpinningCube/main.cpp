@@ -1,57 +1,13 @@
 #define NVRHI_IMPLEMENTATION
 #include "nvrhi.h"
-#include <d3dcompiler.h>
 
+#include "Embeded/dxbc/spinning_cube_vs.bin.h"
+#include "Embeded/dxbc/spinning_cube_ps.bin.h"
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "dxguid.lib")
-#pragma comment(lib, "d3dcompiler.lib")
-
-static const char* c_Shader = R"(
-cbuffer Constants : register(b0)
-{
-    row_major float4x4 mvp;
-    row_major float4x4 world;
-    float4 lightDir;
-};
-
-Texture2D g_Texture : register(t0);
-SamplerState g_Sampler : register(s0);
-
-struct VSIn
-{
-    float3 pos : POSITION;
-    float3 nrm : NORMAL;
-    float2 uv  : TEXCOORD;
-};
-
-struct VSOut
-{
-    float4 pos : SV_Position;
-    float3 nrm : NORMAL;
-    float2 uv  : TEXCOORD;
-};
-
-VSOut vs(VSIn i)
-{
-    VSOut o;
-    o.pos = mul(float4(i.pos, 1), mvp);
-    o.nrm = mul(i.nrm, (float3x3)world);
-    o.uv = i.uv;
-    return o;
-}
-
-float4 ps(VSOut i) : SV_Target
-{
-    float3 n = normalize(i.nrm);
-    float3 l = normalize(-lightDir.xyz);
-    float light = 0.25 + 0.75 * saturate(dot(n, l));
-    float3 color = g_Texture.Sample(g_Sampler, i.uv).rgb;
-    return float4(color * light, 1);
-}
-)";
 
 struct Vertex
 {
@@ -352,32 +308,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     nvrhi::executeCommandList(dev, cl.Get());
 
     // ---- shaders ----
-    const char* entries[2] = { "vs", "ps" };
-    const char* targets[2] = { "vs_5_0", "ps_5_0" };
-    const nvrhi::ShaderType types[2] = { nvrhi::ShaderType::Vertex, nvrhi::ShaderType::Pixel };
-    const size_t shaderLength = strlen(c_Shader);
     nvrhi::ShaderHandle shaders[2];
-    for (int i = 0; i < 2; i++)
     {
-        ID3DBlob* code = nullptr;
-        ID3DBlob* err = nullptr;
-        const HRESULT shr = D3DCompile(c_Shader, shaderLength, nullptr, nullptr, nullptr, entries[i], targets[i], 0, 0, &code, &err);
-        if (FAILED(shr))
-        {
-            const char* message = "shader compile failed";
-            if (err)
-                message = (const char*)err->GetBufferPointer();
-            MessageBoxA(hwnd, message, "shader", MB_OK);
-            return 1;
-        }
+        nvrhi::ShaderDesc vsd;
+        vsd.shaderType = nvrhi::ShaderType::Vertex;
+        vsd.debugName = "vs";
+        shaders[0] = nvrhi::createShader(dev, vsd, g_spinning_cube_vs_dxbc, sizeof(g_spinning_cube_vs_dxbc));
 
-        const void* bytecode = code->GetBufferPointer();
-        const size_t bytecodeSize = code->GetBufferSize();
-        nvrhi::ShaderDesc shd;
-        shd.shaderType = types[i];
-        shd.debugName = entries[i];
-        shaders[i] = nvrhi::createShader(dev, shd, bytecode, bytecodeSize);
-        code->Release();
+        nvrhi::ShaderDesc psd;
+        psd.shaderType = nvrhi::ShaderType::Pixel;
+        psd.debugName = "ps";
+        shaders[1] = nvrhi::createShader(dev, psd, g_spinning_cube_ps_dxbc, sizeof(g_spinning_cube_ps_dxbc));
     }
 
     // ---- input layout: position, normal, uv ----

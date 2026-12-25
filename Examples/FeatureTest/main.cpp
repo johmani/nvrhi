@@ -1,41 +1,18 @@
 #define NVRHI_IMPLEMENTATION
 #include "nvrhi.h"
-#include <d3dcompiler.h>
 
+#include "Embeded/dxbc/feature_test_cs.bin.h"
+#include "Embeded/dxbc/feature_test_vsFull.bin.h"
+#include "Embeded/dxbc/feature_test_psPush.bin.h"
+#include "Embeded/dxbc/feature_test_vsInst.bin.h"
+#include "Embeded/dxbc/feature_test_psInst.bin.h"
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "dxguid.lib")
-#pragma comment(lib, "d3dcompiler.lib")
 
 // Headless self test. Exit code = number of failures. Pass -quiet to skip the message box.
-
-static const char* c_Shader = R"(
-cbuffer Push : register(b0) { float4 color; float depth; uint factor; float2 pad; };
-StructuredBuffer<uint> g_In : register(t0);
-RWStructuredBuffer<uint> g_Out : register(u0);
-
-[numthreads(4, 1, 1)]
-void cs(uint3 id : SV_DispatchThreadID) { g_Out[id.x] = g_In[id.x] * factor + id.x; }
-
-float4 vsFull(uint id : SV_VertexID) : SV_Position
-{
-    return float4((id == 1) ? 3.0 : -1.0, (id == 2) ? 3.0 : -1.0, depth, 1);
-}
-float4 psPush() : SV_Target { return color; }
-
-struct VSOut { float4 pos : SV_Position; float4 col : COLOR; };
-VSOut vsInst(uint id : SV_VertexID, uint inst : SV_InstanceID)
-{
-    static const float2 c[6] = { float2(0,0), float2(0,1), float2(1,0), float2(1,0), float2(0,1), float2(1,1) };
-    VSOut o;
-    o.pos = float4(c[id].x - 1.0 + inst, c[id].y * 2.0 - 1.0, 0, 1);
-    o.col = inst == 0 ? float4(0, 1, 0, 1) : float4(0, 0, 1, 1);
-    return o;
-}
-float4 psInst(VSOut i) : SV_Target { return i.col; }
-)";
 
 struct Push { float color[4]; float depth; uint32 factor; float pad[2]; };
 
@@ -59,21 +36,12 @@ static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void*)
     OutputDebugStringA("\n");
 }
 
-static nvrhi::ShaderHandle Compile(nvrhi::Device* dev, const char* entry, const char* target, nvrhi::ShaderType type)
+static nvrhi::ShaderHandle CreateShaderFromBytecode(nvrhi::Device* dev, const char* name, nvrhi::ShaderType type, const void* bytecode, size_t size)
 {
-    ID3DBlob* code = nullptr;
-    ID3DBlob* err = nullptr;
-    if (FAILED(D3DCompile(c_Shader, strlen(c_Shader), nullptr, nullptr, nullptr, entry, target, 0, 0, &code, &err)))
-    {
-        OutputDebugStringA(err ? (const char*)err->GetBufferPointer() : "shader compile failed");
-        ExitProcess(100);
-    }
     nvrhi::ShaderDesc desc;
     desc.shaderType = type;
-    desc.debugName = entry;
-    nvrhi::ShaderHandle shader = nvrhi::createShader(dev, desc, code->GetBufferPointer(), code->GetBufferSize());
-    code->Release();
-    return shader;
+    desc.debugName = name;
+    return nvrhi::createShader(dev, desc, bytecode, size);
 }
 
 // Copies a GPU buffer to a staging buffer, waits on an event query and maps it
@@ -200,7 +168,7 @@ static void RunTests(nvrhi::Device* dev)
     nvrhi::BindingSetHandle computeSet = nvrhi::createBindingSet(dev, csd, computeLayout.Get());
 
     nvrhi::ComputePipelineDesc cpd = {
-        .CS = Compile(dev, "cs", "cs_5_0", nvrhi::ShaderType::Compute),
+        .CS = CreateShaderFromBytecode(dev, "cs", nvrhi::ShaderType::Compute, g_feature_test_cs_dxbc, sizeof(g_feature_test_cs_dxbc)),
         .bindingLayouts = { computeLayout }
     };
     nvrhi::ComputePipelineHandle computePso = nvrhi::createComputePipeline(dev, cpd);
@@ -295,8 +263,8 @@ static void RunTests(nvrhi::Device* dev)
     nvrhi::BindingSetHandle drawSet = nvrhi::createBindingSet(dev, gsd, drawLayout.Get());
 
     nvrhi::GraphicsPipelineDesc pd;
-    pd.VS = Compile(dev, "vsFull", "vs_5_0", nvrhi::ShaderType::Vertex);
-    pd.PS = Compile(dev, "psPush", "ps_5_0", nvrhi::ShaderType::Pixel);
+    pd.VS = CreateShaderFromBytecode(dev, "vsFull", nvrhi::ShaderType::Vertex, g_feature_test_vsFull_dxbc, sizeof(g_feature_test_vsFull_dxbc));
+    pd.PS = CreateShaderFromBytecode(dev, "psPush", nvrhi::ShaderType::Pixel, g_feature_test_psPush_dxbc, sizeof(g_feature_test_psPush_dxbc));
     pd.bindingLayouts = { drawLayout };
     pd.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
     pd.renderState.depthStencilState.depthTestEnable = true;
@@ -347,8 +315,8 @@ static void RunTests(nvrhi::Device* dev)
 
     // ---- instancing through drawIndirect ----
     nvrhi::GraphicsPipelineDesc ipd;
-    ipd.VS = Compile(dev, "vsInst", "vs_5_0", nvrhi::ShaderType::Vertex);
-    ipd.PS = Compile(dev, "psInst", "ps_5_0", nvrhi::ShaderType::Pixel);
+    ipd.VS = CreateShaderFromBytecode(dev, "vsInst", nvrhi::ShaderType::Vertex, g_feature_test_vsInst_dxbc, sizeof(g_feature_test_vsInst_dxbc));
+    ipd.PS = CreateShaderFromBytecode(dev, "psInst", nvrhi::ShaderType::Pixel, g_feature_test_psInst_dxbc, sizeof(g_feature_test_psInst_dxbc));
     ipd.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
     ipd.renderState.depthStencilState.depthTestEnable = false;
     ipd.renderState.depthStencilState.depthWriteEnable = false;
