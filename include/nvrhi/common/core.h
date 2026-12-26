@@ -567,6 +567,71 @@ private:
 // String and formatting
 //////////////////////////////////////////////////////////////////////////
 
+// Non-owning, not null-terminated. Print with "%.*s", (int)v.size(), v.data()
+struct StringView
+{
+    static constexpr size_t npos = (size_t)-1;
+
+    const char* m_data = nullptr;
+    size_t m_size = 0;
+
+    StringView() {}
+    StringView(const char* s) : m_data(s), m_size(s ? strlen(s) : 0) {}
+    StringView(const char* s, size_t n) : m_data(s), m_size(n) { CORE_ASSERT(s || n == 0); }
+
+    const char* data() const { return m_data; }
+    size_t size() const { return m_size; }
+    bool empty() const { return m_size == 0; }
+    const char* begin() const { return m_data; }
+    const char* end() const { return m_data + m_size; }
+    char front() const { CORE_ASSERT(m_size > 0); return m_data[0]; }
+    char back() const { CORE_ASSERT(m_size > 0); return m_data[m_size - 1]; }
+    char operator[](size_t i) const { CORE_ASSERT(i < m_size); return m_data[i]; }
+
+    // pos and n are clamped to the view
+    StringView substr(size_t pos, size_t n = npos) const
+    {
+        if (pos > m_size)
+            pos = m_size;
+        size_t rest = m_size - pos;
+        return StringView(m_data ? m_data + pos : nullptr, n < rest ? n : rest);
+    }
+
+    size_t find(char c, size_t pos = 0) const
+    {
+        for (size_t i = pos; i < m_size; i++)
+            if (m_data[i] == c)
+                return i;
+        return npos;
+    }
+
+    size_t find(StringView v, size_t pos = 0) const
+    {
+        if (pos > m_size || v.m_size > m_size - pos)
+            return npos;
+        if (!v.m_size)
+            return pos;
+        for (size_t i = pos; i <= m_size - v.m_size; i++)
+            if (memcmp(m_data + i, v.m_data, v.m_size) == 0)
+                return i;
+        return npos;
+    }
+
+    size_t rfind(char c) const
+    {
+        for (size_t i = m_size; i > 0; i--)
+            if (m_data[i - 1] == c)
+                return i - 1;
+        return npos;
+    }
+
+    bool starts_with(StringView v) const { return substr(0, v.m_size) == v; }
+    bool ends_with(StringView v) const { return v.m_size <= m_size && substr(m_size - v.m_size) == v; }
+
+    friend bool operator==(StringView a, StringView b) { return a.m_size == b.m_size && (a.m_size == 0 || memcmp(a.m_data, b.m_data, a.m_size) == 0); }
+    friend bool operator!=(StringView a, StringView b) { return !(a == b); }
+};
+
 struct String
 {
     char* m_data = nullptr;
@@ -585,6 +650,8 @@ struct String
         CORE_ASSERT(s || n == 0);
         assign(s, n);
     }
+
+    explicit String(StringView v) { assign(v.data(), v.size()); }
 
     String(const String& o)
     {
@@ -629,6 +696,7 @@ struct String
     const char* c_str() const { return m_data ? m_data : ""; }
     size_t size() const { return m_size; }
     bool empty() const { return m_size == 0; }
+    operator StringView() const { return StringView(c_str(), m_size); }
 
     String& operator+=(const String& o)
     {
@@ -640,6 +708,12 @@ struct String
     {
         if (s)
             append(s, strlen(s));
+        return *this;
+    }
+
+    String& operator+=(StringView v)
+    {
+        append(v.data(), v.size());
         return *this;
     }
 
@@ -953,6 +1027,20 @@ template <class T> inline size_t hashValue(const T& v)
     memcpy(&x, &v, sizeof(T));
     return hashMix(x);
 }
+
+// FNV-1a. String and StringView hash the same
+inline size_t hashValue(StringView v)
+{
+    uint64 h = 0xCBF29CE484222325ull;
+    for (char c : v)
+    {
+        h ^= (uint8)c;
+        h *= 0x100000001B3ull;
+    }
+    return hashMix(h);
+}
+
+inline size_t hashValue(const String& s) { return hashValue(StringView(s)); }
 
 template <class T> inline void hash_combine(size_t& seed, const T& v)
 {
