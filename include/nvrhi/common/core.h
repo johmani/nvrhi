@@ -205,7 +205,7 @@ template <class A> struct IsSame<A, A> { static constexpr bool value = true; };
 
 template <class T> constexpr typename RemoveRef<T>::type&& move(T&& t) noexcept { return static_cast<typename RemoveRef<T>::type&&>(t); }
 template <class T> constexpr T&& forward(typename RemoveRef<T>::type& t) noexcept { return static_cast<T&&>(t); }
-template <class T> constexpr void swap(T& a, T& b) { T t = move(a); a = move(b); b = move(t); }
+template <class T> constexpr void swap(T& a, T& b) { T t = ::move(a); a = ::move(b); b = ::move(t); }
 inline int floorToInt(float v) { int i = (int)v; return i - (v < (float)i ? 1 : 0); }
 inline int ceilToInt(float v) { int i = (int)v; return i + (v > (float)i ? 1 : 0); }
 
@@ -333,7 +333,7 @@ struct Array
         T* p = (T*)memAlloc(n * sizeof(T));
         for (size_t i = 0; i < m_size; i++)
         {
-            new (PlacementTag{}, p + i) T(move(m_data[i]));
+            new (PlacementTag{}, p + i) T(::move(m_data[i]));
             m_data[i].~T();
         }
         memFree(m_data);
@@ -347,7 +347,7 @@ struct Array
         {
             T copy(v);
             reserve(m_capacity ? m_capacity * 2 : 4);
-            new (PlacementTag{}, m_data + m_size++) T(move(copy));
+            new (PlacementTag{}, m_data + m_size++) T(::move(copy));
             return;
         }
         new (PlacementTag{}, m_data + m_size++) T(v);
@@ -357,12 +357,12 @@ struct Array
     {
         if (m_size == m_capacity)
         {
-            T moved(move(v));
+            T moved(::move(v));
             reserve(m_capacity ? m_capacity * 2 : 4);
-            new (PlacementTag{}, m_data + m_size++) T(move(moved));
+            new (PlacementTag{}, m_data + m_size++) T(::move(moved));
             return;
         }
-        new (PlacementTag{}, m_data + m_size++) T(move(v));
+        new (PlacementTag{}, m_data + m_size++) T(::move(v));
     }
 
     T& emplace_back()
@@ -383,16 +383,16 @@ struct Array
     void insert(size_t index, T value)
     {
         CORE_ASSERT(index <= m_size);
-        push_back(move(value));
+        push_back(::move(value));
         for (size_t i = m_size - 1; i > index; i--)
-            swap(m_data[i], m_data[i - 1]);
+            ::swap(m_data[i], m_data[i - 1]);
     }
 
     void erase(size_t index)
     {
         CORE_ASSERT(index < m_size);
         for (size_t i = index + 1; i < m_size; i++)
-            m_data[i - 1] = move(m_data[i]);
+            m_data[i - 1] = ::move(m_data[i]);
         pop_back();
     }
 
@@ -522,7 +522,7 @@ struct StaticArray
     void push_back(T&& value) noexcept
     {
         CORE_ASSERT(current_size < max_elements);
-        *(data() + current_size) = move(value);
+        *(data() + current_size) = ::move(value);
         current_size++;
     }
 
@@ -851,7 +851,7 @@ inline size_t formatFloatDigits(char* text, double value, int prec)
         text[length++] = (char)('0' + rest);
     }
     for (size_t i = 0; i < length / 2; i++)
-        swap(text[i], text[length - 1 - i]);
+        ::swap(text[i], text[length - 1 - i]);
 
     if (prec > 0)
         text[length++] = '.';
@@ -1364,6 +1364,17 @@ struct HashMap
             i = (i + 1) & mask;
         m_table[i] = (uint32)m_entries.size();
         return m_entries.back().second;
+    }
+
+    // keeps the insertion order of the remaining entries, O(n)
+    bool erase(const K& key)
+    {
+        Entry* e = find(key);
+        if (e == end())
+            return false;
+        m_entries.erase((size_t)(e - begin()));
+        rehash(m_tableSize);
+        return true;
     }
 
     bool insert(const K& key, const V& value)

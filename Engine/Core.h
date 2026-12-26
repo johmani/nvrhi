@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <bitset>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -26,15 +25,12 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <queue>
 #include <random>
 #include <span>
-#include <stack>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <type_traits>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 #ifdef ENABLE_JOPES
@@ -1050,28 +1046,30 @@ namespace Core {
     {
         InputState()
         {
-            keyDownPrevFrame.set();
-            keyUpPrevFrame.set();
-            mouseButtonDownPrevFrame.set();
-            mouseButtonUpPrevFrame.set();
+            for (bool& state : keyDownPrevFrame) state = true;
+            for (bool& state : keyUpPrevFrame) state = true;
+            for (bool& state : mouseButtonDownPrevFrame) state = true;
+            for (bool& state : mouseButtonUpPrevFrame) state = true;
 
-            for (auto& gamepad : gamepadButtonDownPrevFrame) gamepad.set();
-            for (auto& gamepad : gamepadButtonUpPrevFrame) gamepad.set();
+            for (auto& gamepad : gamepadButtonDownPrevFrame)
+                for (bool& state : gamepad) state = true;
+            for (auto& gamepad : gamepadButtonUpPrevFrame)
+                for (bool& state : gamepad) state = true;
         }
 
         Cursor cursor;
 
-        std::bitset<Key::Count> keyDownPrevFrame;
-        std::bitset<Key::Count> keyUpPrevFrame;
+        bool keyDownPrevFrame[Key::Count] = {};
+        bool keyUpPrevFrame[Key::Count] = {};
 
-        std::bitset<MouseKey::Count> mouseButtonDownPrevFrame;
-        std::bitset<MouseKey::Count> mouseButtonUpPrevFrame;
+        bool mouseButtonDownPrevFrame[MouseKey::Count] = {};
+        bool mouseButtonUpPrevFrame[MouseKey::Count] = {};
 
-        std::bitset<GamepadButton::Count> gamepadButtonDownPrevFrame[Joystick::Count];
-        std::bitset<GamepadButton::Count> gamepadButtonUpPrevFrame[Joystick::Count];
+        bool gamepadButtonDownPrevFrame[Joystick::Count][GamepadButton::Count] = {};
+        bool gamepadButtonUpPrevFrame[Joystick::Count][GamepadButton::Count] = {};
 
-        std::bitset<GamepadButton::Count> gamepadEventButtonDownPrevFrame[Joystick::Count];
-        std::bitset<GamepadButton::Count> gamepadEventButtonUpPrevFrame[Joystick::Count];
+        bool gamepadEventButtonDownPrevFrame[Joystick::Count][GamepadButton::Count] = {};
+        bool gamepadEventButtonUpPrevFrame[Joystick::Count][GamepadButton::Count] = {};
 
         float deadZoon = 0.1f;
     };
@@ -1420,6 +1418,20 @@ namespace Core {
             float timeSum = 0.0;
         };
 
+        // an open scope, kept by CPUBegin / GPUBegin until the matching end
+        struct CPUMarker
+        {
+            int index = 0;
+            float start = 0.0f;
+        };
+
+        struct GPUMarker
+        {
+            nvrhi::Device* device = nullptr;
+            nvrhi::CommandList* commandList = nullptr;
+            int index = 0;
+        };
+
         struct CPUScope
         {
             StringView name;
@@ -1534,7 +1546,7 @@ namespace Core {
         Window mainWindow;
        
         LayerStack layerStack;
-        std::unordered_map<Modules::ModuleHandle, Ref<Modules::ModuleData>> modules;
+        HashMap<Modules::ModuleHandle, Ref<Modules::ModuleData>> modules;
 
         bool blockingEventsUntilNextFrame = false;
 
@@ -1543,18 +1555,18 @@ namespace Core {
         tf::Executor executor;
 #endif // ENABLE_JOPES
         uint32_t mainThreadMaxJobsPerFrame = 1;
-        std::queue<std::function<void()>> mainThreadQueue;
+        Array<std::function<void()>> mainThreadQueue;
         std::mutex mainThreadQueueMutex;
 
         // profiler
         std::vector<Profiler::CPURecord> cpuProfilerRecords;
-        std::stack<Profiler::CPUScope> cpuProfilerStack;
+        Array<Profiler::CPUMarker> cpuProfilerStack;
         int cpuProfilerRecordCount = 0;
         int cpuProfilerDepth = 0;
         int cpuProfilerIndex = 0;
 
         std::vector<Profiler::GPURecord> gpuProfilerRecords;
-        std::stack<Profiler::GPUScope> gpuProfilerStack;
+        Array<Profiler::GPUMarker> gpuProfilerStack;
         int gpuProfilerRecordCount = 0;
         int gpuProfilerDepth = 0;
         int gpuProfilerIndex = 0;

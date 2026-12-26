@@ -323,13 +323,21 @@ namespace Core {
                 {
                     CORE_PROFILE_SCOPE_NC("ExecuteMainThreadQueue", 0xAA0000);
 
-                    std::scoped_lock<std::mutex> lock(mainThreadQueueMutex);
-                    size_t count = std::min(mainThreadMaxJobsPerFrame, (uint32_t)mainThreadQueue.size());
-                    for (size_t i = 0; i < count; i++)
+                    // jobs run without the lock, so they can submit more
+                    Array<std::function<void()>> jobs;
                     {
-                        mainThreadQueue.front()();
-                        mainThreadQueue.pop();
+                        std::scoped_lock<std::mutex> lock(mainThreadQueueMutex);
+                        Array<std::function<void()>> remaining;
+                        for (size_t i = 0; i < mainThreadQueue.size(); i++)
+                        {
+                            auto& target = i < mainThreadMaxJobsPerFrame ? jobs : remaining;
+                            target.push_back(::move(mainThreadQueue[i]));
+                        }
+                        mainThreadQueue = ::move(remaining);
                     }
+
+                    for (auto& job : jobs)
+                        job();
                 }
 
                 if (!shouldPause)
@@ -480,7 +488,7 @@ namespace Core {
 #ifdef ENABLE_JOPES
             executor.wait_for_all();
 #endif // ENABLE_JOPES
-            mainThreadQueue = {};
+            mainThreadQueue.clear();
         };
         dropJobs();
 
@@ -551,7 +559,7 @@ namespace Core {
         {
             auto& c = GetAppContext();
             std::scoped_lock<std::mutex> lock(c.mainThreadQueueMutex);
-            c.mainThreadQueue.push(function);
+            c.mainThreadQueue.push_back(function);
         }
     }
 
@@ -864,7 +872,7 @@ namespace Core {
 
             Ref<ModuleData> newModule = CreateRef<ModuleData>(filePath);
             ModuleHandle handle = hashValue(filePath);
-            if (c.modules.contains(handle))
+            if (c.modules.find(handle) != c.modules.end())
             {
                 LOG_WARN("Module %s has already been loaded.", newModule->name.c_str());
                 return false;
@@ -891,7 +899,7 @@ namespace Core {
 
             auto& c = GetAppContext();
 
-            if (c.modules.contains(handle))
+            if (c.modules.find(handle) != c.modules.end())
                 return true;
 
             return false;
@@ -975,16 +983,16 @@ namespace Core {
                 {
                     bool down = state.buttons[button];
 
-                    bool pressed = down && !inputData.gamepadEventButtonDownPrevFrame[id].test(button);
-                    inputData.gamepadEventButtonDownPrevFrame[id].set(button, down);
+                    bool pressed = down && !inputData.gamepadEventButtonDownPrevFrame[id][button];
+                    inputData.gamepadEventButtonDownPrevFrame[id][button] = down;
                     if (pressed)
                     {
                         GamepadButtonPressedEvent event(id, button);
                         eventCallback(event);
                     }
 
-                    bool released = !down && !inputData.gamepadEventButtonUpPrevFrame[id].test(button);
-                    inputData.gamepadEventButtonUpPrevFrame[id].set(button, !down);
+                    bool released = !down && !inputData.gamepadEventButtonUpPrevFrame[id][button];
+                    inputData.gamepadEventButtonUpPrevFrame[id][button] = !down;
                     if (released)
                     {
                         GamepadButtonReleasedEvent event(id, button);
@@ -1026,8 +1034,8 @@ namespace Core {
     {
         auto& w = GetAppContext().mainWindow;
         bool down = IsKeyDown(key);
-        bool pressed = down && !w.inputData.keyDownPrevFrame.test(key);
-        w.inputData.keyDownPrevFrame.set(key, down);
+        bool pressed = down && !w.inputData.keyDownPrevFrame[key];
+        w.inputData.keyDownPrevFrame[key] = down;
 
         return pressed;
     }
@@ -1036,8 +1044,8 @@ namespace Core {
     {
         auto& w = GetAppContext().mainWindow;
         bool up = !IsKeyDown(key);
-        bool released = up && !w.inputData.keyUpPrevFrame.test(key);
-        w.inputData.keyUpPrevFrame.set(key, up);
+        bool released = up && !w.inputData.keyUpPrevFrame[key];
+        w.inputData.keyUpPrevFrame[key] = up;
 
         return released;
     }
@@ -1048,8 +1056,8 @@ namespace Core {
     {
         auto& w = GetAppContext().mainWindow;
         bool down = IsMouseButtonDown(button);
-        bool pressed = down && !w.inputData.mouseButtonDownPrevFrame.test(button);
-        w.inputData.mouseButtonDownPrevFrame.set(button, down);
+        bool pressed = down && !w.inputData.mouseButtonDownPrevFrame[button];
+        w.inputData.mouseButtonDownPrevFrame[button] = down;
 
         return pressed;
     }
@@ -1058,8 +1066,8 @@ namespace Core {
     {
         auto& w = GetAppContext().mainWindow;
         bool up = !IsMouseButtonDown(button);
-        bool released = up && !w.inputData.mouseButtonUpPrevFrame.test(button);
-        w.inputData.mouseButtonUpPrevFrame.set(button, up);
+        bool released = up && !w.inputData.mouseButtonUpPrevFrame[button];
+        w.inputData.mouseButtonUpPrevFrame[button] = up;
 
         return released;
     }
@@ -1087,8 +1095,8 @@ namespace Core {
 
         auto& w = GetAppContext().mainWindow;
         bool down = state.buttons[code];
-        bool pressed = down && !w.inputData.gamepadButtonDownPrevFrame[id].test(code);
-        w.inputData.gamepadButtonDownPrevFrame[id].set(code, down);
+        bool pressed = down && !w.inputData.gamepadButtonDownPrevFrame[id][code];
+        w.inputData.gamepadButtonDownPrevFrame[id][code] = down;
 
         return pressed;
     }
@@ -1101,8 +1109,8 @@ namespace Core {
 
         auto& w = GetAppContext().mainWindow;
         bool up = !state.buttons[code];
-        bool released = up && !w.inputData.gamepadButtonUpPrevFrame[id].test(code);
-        w.inputData.gamepadButtonUpPrevFrame[id].set(code, up);
+        bool released = up && !w.inputData.gamepadButtonUpPrevFrame[id][code];
+        w.inputData.gamepadButtonUpPrevFrame[id][code] = up;
 
         return released;
     }
@@ -1282,13 +1290,11 @@ namespace Core {
 
     namespace Profiler {
    
-        CPUScope::CPUScope(StringView pName)
-            : name(pName)
-            , start((float)Application::GetTime())
+        static int BeginCPURecord(StringView name)
         {
             auto& ctx = GetAppContext();
 
-            index = ctx.cpuProfilerIndex;
+            const int index = ctx.cpuProfilerIndex;
 
             if (index >= (int)ctx.cpuProfilerRecords.size())
                 ctx.cpuProfilerRecords.resize(ctx.cpuProfilerRecords.size() * 2);
@@ -1299,9 +1305,10 @@ namespace Core {
             record.depth = ctx.cpuProfilerDepth;
 
             ctx.cpuProfilerDepth++;
+            return index;
         }
 
-        CPUScope::~CPUScope()
+        static void EndCPURecord(int index, float start)
         {
             auto& ctx = GetAppContext();
             auto& record = ctx.cpuProfilerRecords[index];
@@ -1311,14 +1318,11 @@ namespace Core {
             ctx.cpuProfilerDepth--;
         }
 
-        GPUScope::GPUScope(nvrhi::Device * pDevice, nvrhi::CommandList * pCommandList, StringView pName)
-            : device(pDevice)
-            , commandList(pCommandList)
-            , name(pName)
+        static int BeginGPURecord(nvrhi::Device* device, nvrhi::CommandList* commandList, StringView name)
         {
             auto& ctx = GetAppContext();
 
-            index = (int)ctx.gpuProfilerIndex;
+            const int index = (int)ctx.gpuProfilerIndex;
 
             if (index >= (int)ctx.gpuProfilerRecords.size())
                 ctx.gpuProfilerRecords.resize(ctx.gpuProfilerRecords.size() * 2);
@@ -1337,9 +1341,10 @@ namespace Core {
 
             record.depth = ctx.gpuProfilerDepth;
             ctx.gpuProfilerDepth++;
+            return index;
         }
 
-        GPUScope::~GPUScope()
+        static void EndGPURecord(nvrhi::Device* device, nvrhi::CommandList* commandList, int index)
         {
             auto& ctx = GetAppContext();
 
@@ -1357,6 +1362,25 @@ namespace Core {
 
             ctx.gpuProfilerDepth--;
         }
+
+        CPUScope::CPUScope(StringView pName)
+            : name(pName)
+            , start((float)Application::GetTime())
+        {
+            index = BeginCPURecord(name);
+        }
+
+        CPUScope::~CPUScope() { EndCPURecord(index, start); }
+
+        GPUScope::GPUScope(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName)
+            : device(pDevice)
+            , commandList(pCommandList)
+            , name(pName)
+        {
+            index = BeginGPURecord(device, commandList, name);
+        }
+
+        GPUScope::~GPUScope() { EndGPURecord(device, commandList, index); }
 
         void BeginFrame()
         {
@@ -1419,22 +1443,35 @@ namespace Core {
 
         void CPUBegin(StringView pName)
         {
-            GetAppContext().cpuProfilerStack.emplace(pName);
+            CPUMarker marker;
+            marker.start = (float)Application::GetTime();
+            marker.index = BeginCPURecord(pName);
+            GetAppContext().cpuProfilerStack.push_back(marker);
         }
 
         void CPUEnd()
         {
-            GetAppContext().cpuProfilerStack.pop();
+            auto& stack = GetAppContext().cpuProfilerStack;
+            const CPUMarker marker = stack.back();
+            stack.pop_back();
+            EndCPURecord(marker.index, marker.start);
         }
 
         void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName)
         {
-            GetAppContext().gpuProfilerStack.emplace(pDevice, pCommandList, pName);
+            GPUMarker marker;
+            marker.device = pDevice;
+            marker.commandList = pCommandList;
+            marker.index = BeginGPURecord(pDevice, pCommandList, pName);
+            GetAppContext().gpuProfilerStack.push_back(marker);
         }
 
         void GPUEnd()
         {
-            GetAppContext().gpuProfilerStack.pop();
+            auto& stack = GetAppContext().gpuProfilerStack;
+            const GPUMarker marker = stack.back();
+            stack.pop_back();
+            EndGPURecord(marker.device, marker.commandList, marker.index);
         }
     }
 
