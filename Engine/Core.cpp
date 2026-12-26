@@ -836,20 +836,20 @@ namespace Core {
 
     namespace Modules {
 
-        bool LoadModule(const std::filesystem::path& filePath)
+        bool LoadModule(StringView filePath)
         {
             CORE_PROFILE_FUNCTION();
 
-            if (!std::filesystem::exists(filePath))
+            if (!FileSystem::Exists(filePath))
             {
-                LOG_ERROR("LoadModule failed: File %s does not exist.", filePath.string().c_str());
+                LOG_ERROR("LoadModule failed: File %.*s does not exist.", (int)filePath.size(), filePath.data());
                 return false;
             }
 
             auto& c = GetAppContext();
 
             Ref<ModuleData> newModule = CreateRef<ModuleData>(filePath);
-            ModuleHandle handle = Hash(filePath);
+            ModuleHandle handle = hashValue(filePath);
             if (c.modules.contains(handle))
             {
                 LOG_WARN("Module %s has already been loaded.", newModule->name.c_str());

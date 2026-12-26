@@ -1314,43 +1314,48 @@ namespace Core {
             SharedLib(SharedLib&& other) noexcept : handle(other.handle) { other.handle = nullptr; }
             SharedLib& operator=(SharedLib&& other) noexcept { if (this != &other) std::swap(handle, other.handle); return *this; }
 
-            explicit SharedLib(const std::filesystem::path& filePath, bool decorations = false)
+            explicit SharedLib(StringView filePath, bool decorations = false)
             {
-                std::string finalPath = decorations ? filePath.string() + c_SharedLibExtension : filePath.string();
+                String finalPath(filePath);
+                if (decorations)
+                    finalPath += c_SharedLibExtension;
+
                 handle = Open(finalPath.c_str());
                 if (!handle)
                 {
-                    LOG_ERROR("SharedLib : Could not load library %s : %s", finalPath.c_str(), GetError().c_str());
+                    String error = GetError();
+                    LOG_ERROR("SharedLib : Could not load library %s : %s", finalPath.c_str(), error.c_str());
                 }
             }
 
             ~SharedLib() { if (handle) Close(handle); }
 
             bool IsLoaded() { return handle != nullptr; }
-            bool HasSymbol(const std::string_view& symbol) const noexcept { return handle && !symbol.empty() && GetSymbolAddress(handle, symbol.data()) != nullptr; }
-            template<typename T> T& GetVariable(const std::string_view& symbolName) const { return *reinterpret_cast<T*>(GetSymbol(symbolName)); }
-            void* GetSymbol(const std::string_view& symbolName) const
+            bool HasSymbol(const char* symbol) const noexcept { return handle && symbol && *symbol && GetSymbolAddress(handle, symbol) != nullptr; }
+            template<typename T> T& GetVariable(const char* symbolName) const { return *reinterpret_cast<T*>(GetSymbol(symbolName)); }
+            void* GetSymbol(const char* symbolName) const
             {
                 CORE_ASSERT(handle, "Modules::SharedLib::GetSymbol failed : The dynamic library handle is null");
 
-                auto symbol = GetSymbolAddress(handle, symbolName.data());
+                auto symbol = GetSymbolAddress(handle, symbolName);
 
                 if (!symbol)
                 {
-                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol %.*s : %s", (int)symbolName.size(), symbolName.data(), GetError().c_str());
+                    String error = GetError();
+                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol %s : %s", symbolName, error.c_str());
                 }
 
                 return symbol;
             }
 
             template<typename T>
-            T* GetFunction(const std::string_view& symbolName) const
+            T* GetFunction(const char* symbolName) const
             {
 #           if (defined(__GNUC__) && __GNUC__ >= 8)
 #               pragma GCC diagnostic push
 #               pragma GCC diagnostic ignored "-Wcast-function-type"
 #           endif
-                return reinterpret_cast<T*>(GetSymbol(symbolName.data()));
+                return reinterpret_cast<T*>(GetSymbol(symbolName));
 #           if (defined(__GNUC__) && __GNUC__ >= 8)
 #               pragma GCC diagnostic pop
 #           endif
@@ -1359,24 +1364,24 @@ namespace Core {
             static void* Open(const char* path) noexcept;
             static void* GetSymbolAddress(void* handle, const char* name) noexcept;
             static void Close(void* handle) noexcept;
-            static std::string GetError() noexcept;
+            static String GetError() noexcept;
         };
 
         using ModuleHandle = uint64_t;
 
         struct ModuleData
         {
-            std::string name;
+            String name;
             SharedLib lib;
 
             uint32_t loadOrder;
             inline static uint32_t currentLoadOrder = 0;
 
             ModuleData() = delete;
-            ModuleData(const std::filesystem::path& filePath) : name(filePath.stem().string()), lib(filePath), loadOrder(currentLoadOrder++) {}
+            ModuleData(StringView filePath) : name(pathStem(filePath)), lib(filePath), loadOrder(currentLoadOrder++) {}
         };
 
-        CORE_API bool LoadModule(const std::filesystem::path& filePath);
+        CORE_API bool LoadModule(StringView filePath);
         CORE_API bool IsModuleLoaded(ModuleHandle handle);
         CORE_API bool UnloadModule(ModuleHandle handle);
         CORE_API Ref<ModuleData> GetModuleData(ModuleHandle handle);
@@ -1792,6 +1797,8 @@ namespace Core {
         CORE_API FontInfo QueryFont(const std::string& family, int weight, bool italic);
         CORE_API float FontSizeForXHeight(const FontInfo& fontInfo, float targetXHeightPx);
 
+        CORE_API void GetCommandLineUtf8(Array<String>& arguments); // Windows, argv of main is not UTF-8
+        CORE_API bool StartDetached(StringView executable); // runs it in its own directory
         CORE_API void SetEnvVar(const char* var, const char* value);
         CORE_API void RemoveEnvVar(const char* var);
 

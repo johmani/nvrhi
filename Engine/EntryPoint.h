@@ -21,6 +21,23 @@ int Core::Main(int argc, char** argv)
     }
 #endif
 
+#if defined(_WIN32)
+    // the engine expects UTF-8
+    Array<String> arguments;
+    Core::OS::GetCommandLineUtf8(arguments);
+
+    Array<char*> argumentPointers;
+    for (String& argument : arguments)
+        argumentPointers.push_back(const_cast<char*>(argument.c_str()));
+
+    if (!argumentPointers.empty())
+    {
+        argc = (int)argumentPointers.size();
+        argumentPointers.push_back(nullptr);
+        argv = argumentPointers.data();
+    }
+#endif
+
     while (Application::IsApplicationRunning())
     {
         Timer t;
@@ -50,20 +67,8 @@ int Core::Main(int argc, char** argv)
 #if defined(_WIN32)
     if (Core::Application::IsProcessRunning())
     {
-        const std::filesystem::path exe = Core::FileSystem::ExecutablePath();
-        const std::filesystem::path dir = exe.parent_path();
-        std::wstring command = std::format(L"\"{}\"", exe.native());
-
-        STARTUPINFOW startup = { sizeof(startup) };
-        PROCESS_INFORMATION process = {};
-        if (CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr, dir.c_str(), &startup, &process))
-        {
-            // Without this Windows treats the new process as a background one and only flashes its taskbar button instead of showing the window
-            AllowSetForegroundWindow(process.dwProcessId);
-
-            CloseHandle(process.hThread);
-            CloseHandle(process.hProcess);
-        }
+        String exe = Core::FileSystem::ExecutablePath();
+        Core::OS::StartDetached(exe);
     }
 #endif
 

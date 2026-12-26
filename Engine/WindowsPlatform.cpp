@@ -1281,13 +1281,6 @@ Core::Http::HttpResult Core::Http::HttpGet(std::string_view host, std::string_vi
 using NativeHandleType = HINSTANCE;
 using NativeSymbolType = FARPROC;
 
-void* Core::Modules::SharedLib::Open(const char* path) noexcept
-{
-    CORE_PROFILE_FUNCTION();
-
-    return LoadLibraryA(path);
-}
-
 static void ToWide(StringView text, Array<wchar_t>& out)
 {
     int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
@@ -1319,6 +1312,15 @@ static bool ReadEnvironment(const wchar_t* name, String& value)
     return true;
 }
 
+void* Core::Modules::SharedLib::Open(const char* path) noexcept
+{
+    CORE_PROFILE_FUNCTION();
+
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+    return LoadLibraryW(wide.data());
+}
+
 void* Core::Modules::SharedLib::GetSymbolAddress(void* handle, const char* name) noexcept
 {
     CORE_PROFILE_FUNCTION();
@@ -1333,7 +1335,7 @@ void Core::Modules::SharedLib::Close(void* handle) noexcept
     FreeLibrary((NativeHandleType)handle);
 }
 
-std::string Core::Modules::SharedLib::GetError() noexcept
+String Core::Modules::SharedLib::GetError() noexcept
 {
     CORE_PROFILE_FUNCTION();
 
@@ -1785,6 +1787,51 @@ void Core::FileSystem::FileWatcher::Stop()
     dirHandle = INVALID_HANDLE_VALUE;
 }
 
+
+void Core::OS::GetCommandLineUtf8(Array<String>& arguments)
+{
+    arguments.clear();
+
+    int count = 0;
+    wchar_t* commandLine = GetCommandLineW();
+    wchar_t** values = CommandLineToArgvW(commandLine, &count);
+    if (!values)
+        return;
+
+    for (int i = 0; i < count; i++)
+    {
+        String value = ToUtf8(values[i], wcslen(values[i]));
+        arguments.push_back(move(value));
+    }
+
+    LocalFree(values);
+}
+
+bool Core::OS::StartDetached(StringView executable)
+{
+    Array<wchar_t> path;
+    ToWide(executable, path);
+
+    Array<wchar_t> directory;
+    ToWide(pathParent(executable), directory);
+
+    // CreateProcessW may modify the command line, so it gets its own buffer
+    String quoted = formatString("\"%.*s\"", (int)executable.size(), executable.data());
+    Array<wchar_t> command;
+    ToWide(quoted, command);
+
+    STARTUPINFOW startup = { sizeof(startup) };
+    PROCESS_INFORMATION process = {};
+    if (!CreateProcessW(path.data(), command.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr, directory.data(), &startup, &process))
+        return false;
+
+    // Without this Windows treats the new process as a background one and only flashes its taskbar button instead of showing the window
+    AllowSetForegroundWindow(process.dwProcessId);
+
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return true;
+}
 
 void Core::OS::SetEnvVar(const char* var, const char* value)
 {

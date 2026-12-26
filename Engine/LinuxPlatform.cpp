@@ -38,7 +38,7 @@ void Core::Modules::SharedLib::Close(void* handle) noexcept
     dlclose((NativeHandleType)handle);
 }
 
-std::string Core::Modules::SharedLib::GetError() noexcept
+String Core::Modules::SharedLib::GetError() noexcept
 {
     CORE_PROFILE_FUNCTION();
 
