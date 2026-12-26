@@ -1116,7 +1116,7 @@ namespace Core {
 
 
 #ifdef ENABLE_WINDOW_EVENTS
-    using WindowEventCallback = std::function<void(Event&)>;
+    using WindowEventCallback = void (*)(Event& event, void* userData);
 #endif // ENABLE_WINDOW_EVENTS
 
     struct Window
@@ -1124,7 +1124,8 @@ namespace Core {
         void* handle = nullptr;
         WindowDesc desc;
 #ifdef ENABLE_WINDOW_EVENTS
-        WindowEventCallback eventCallback = 0;
+        WindowEventCallback eventCallback = nullptr;
+        void* eventUserData = nullptr;
 #endif // ENABLE_WINDOW_EVENTS
         InputState inputData;
         bool isTitleBarHit = false;
@@ -1539,6 +1540,17 @@ namespace Core {
         float startupTime = 0;
     };
 
+    namespace Jops {
+
+        using JobFunction = void (*)(void* userData);
+
+        struct MainThreadJob
+        {
+            JobFunction function = nullptr;
+            void* userData = nullptr;
+        };
+    }
+
     struct ApplicationContext
     {
         ApplicationDesc applicationDesc;
@@ -1555,7 +1567,7 @@ namespace Core {
         tf::Executor executor;
 #endif // ENABLE_JOPES
         uint32_t mainThreadMaxJobsPerFrame = 1;
-        Queue<std::function<void()>> mainThreadQueue;
+        Queue<Jops::MainThreadJob> mainThreadQueue;
         std::mutex mainThreadQueueMutex;
 
         // profiler
@@ -1636,7 +1648,8 @@ namespace Core {
         CORE_API void WaitForAll();
 #endif // ENABLE_JOPES
         CORE_API void SetMainThreadMaxJobsPerFrame(uint32_t max);
-        CORE_API void SubmitToMainThread(const std::function<void()>& function);
+        // userData must stay valid until the job runs. Jobs still queued at shutdown are dropped without running
+        CORE_API void SubmitToMainThread(JobFunction function, void* userData);
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -1645,7 +1658,8 @@ namespace Core {
 
     namespace Audio {
 
-        bool RegisterDeviceCallback(std::function<void()> onDefaultDeviceCallback);
+        using DeviceCallback = void (*)(void* userData);
+        bool RegisterDeviceCallback(DeviceCallback onDefaultDeviceChanged, void* userData);
         void UnregisterDeviceCallback();
     }
 
@@ -1698,19 +1712,20 @@ namespace Core {
 
         struct FileWatcher
         {
-            using Callback = std::function<void(StringView file, FileWatcherEvent event)>;
+            using Callback = void (*)(StringView file, FileWatcherEvent event, void* userData);
 
             // internals
             String target;
             std::thread thread;
             bool running = false;
-            Callback callback;
+            Callback callback = nullptr;
+            void* userData = nullptr;
             void* dirHandle = nullptr;
             bool watchSubtree = false;
 
             CORE_API ~FileWatcher();
 
-            CORE_API void Start(StringView target, bool watchSubtree, Callback callback);
+            CORE_API void Start(StringView target, bool watchSubtree, Callback callback, void* userData);
             CORE_API void Stop();
         };
 

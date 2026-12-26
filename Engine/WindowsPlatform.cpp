@@ -1095,7 +1095,8 @@ namespace Core::Audio
     struct NotificationClient final : IMMNotificationClient
     {
         IMMDeviceEnumerator* enumerator = nullptr;
-        std::function<void()> onDefaultDeviceChanged;
+        DeviceCallback onDefaultDeviceChanged = nullptr;
+        void* userData = nullptr;
 
         ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
         ULONG STDMETHODCALLTYPE Release() override { return 1; }
@@ -1119,7 +1120,7 @@ namespace Core::Audio
             CORE_PROFILE_FUNCTION();
 
             if (flow == eRender && role == eConsole && onDefaultDeviceChanged)
-                onDefaultDeviceChanged();
+                onDefaultDeviceChanged(userData);
 
             return S_OK;
         }
@@ -1131,7 +1132,7 @@ namespace Core::Audio
 
     } g_Client;
 
-    bool RegisterDeviceCallback(std::function<void()> onDefaultDeviceChanged)
+    bool RegisterDeviceCallback(DeviceCallback onDefaultDeviceChanged, void* userData)
     {
         CORE_PROFILE_FUNCTION();
 
@@ -1156,7 +1157,8 @@ namespace Core::Audio
             return false;
         }
 
-        g_Client.onDefaultDeviceChanged = std::move(onDefaultDeviceChanged);
+        g_Client.onDefaultDeviceChanged = onDefaultDeviceChanged;
+        g_Client.userData = userData;
 
         result = g_Client.enumerator->RegisterEndpointNotificationCallback(&g_Client);
         if (FAILED(result))
@@ -1673,7 +1675,7 @@ Core::FileSystem::FileWatcher::~FileWatcher()
     Stop();
 }
 
-void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree, Callback pCallback)
+void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree, Callback pCallback, void* pUserData)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -1685,7 +1687,8 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 
     target = String(pTarget);
     watchSubtree = pWatchSubtree;
-    callback = std::move(pCallback);
+    callback = pCallback;
+    userData = pUserData;
 
     if (running)
     {
@@ -1764,7 +1767,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
                 auto event = static_cast<FileWatcherEvent>(fni->Action);
 
                 if ((isDir || pathFileName(changedPath) == pathFileName(target)))
-                    callback(changedPath, event);
+                    callback(changedPath, event, userData);
 
                 if (fni->NextEntryOffset == 0) 
                     break;
@@ -1797,7 +1800,8 @@ void Core::FileSystem::FileWatcher::Stop()
     if (thread.joinable())
         thread.join();
 
-    callback = {};
+    callback = nullptr;
+    userData = nullptr;
     watchSubtree = false;
     dirHandle = INVALID_HANDLE_VALUE;
 }
@@ -2101,7 +2105,7 @@ namespace Core {
             if (((WindowState*)(window).platform)->dispatch && (window).eventCallback)  \
             {                                                                           \
                 Type event{ __VA_ARGS__ };                                              \
-                (window).eventCallback(event);                                          \
+                (window).eventCallback(event, (window).eventUserData);                                          \
             }                                                                           \
         } while (0)
 #else

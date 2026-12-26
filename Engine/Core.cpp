@@ -264,7 +264,7 @@ namespace Core {
     }
 
 #ifdef ENABLE_WINDOW_EVENTS
-    void OnEvent(Event& e)
+    void OnEvent(Event& e, void* userData)
     {
         CORE_PROFILE_FUNCTION();
 
@@ -333,14 +333,14 @@ namespace Core {
 
                     for (size_t i = 0; i < count; i++)
                     {
-                        std::function<void()> job;
+                        Jops::MainThreadJob job;
                         {
                             std::scoped_lock<std::mutex> lock(mainThreadQueueMutex);
-                            job = ::move(mainThreadQueue.front());
+                            job = mainThreadQueue.front();
                             mainThreadQueue.pop();
                         }
                         // without the lock, so the job can submit more
-                        job();
+                        job.function(job.userData);
                     }
                 }
 
@@ -559,11 +559,12 @@ namespace Core {
        
         void SetMainThreadMaxJobsPerFrame(uint32_t max) { GetAppContext().mainThreadMaxJobsPerFrame = max; }
 
-        void SubmitToMainThread(const std::function<void()>& function)
+        void SubmitToMainThread(JobFunction function, void* userData)
         {
             auto& c = GetAppContext();
             std::scoped_lock<std::mutex> lock(c.mainThreadQueueMutex);
-            c.mainThreadQueue.push(function);
+            CORE_ASSERT(function);
+            c.mainThreadQueue.push({ function, userData });
         }
     }
 
@@ -992,7 +993,7 @@ namespace Core {
                     if (pressed)
                     {
                         GamepadButtonPressedEvent event(id, button);
-                        eventCallback(event);
+                        eventCallback(event, eventUserData);
                     }
 
                     bool released = !down && !inputData.gamepadEventButtonUpPrevFrame[id][button];
@@ -1000,7 +1001,7 @@ namespace Core {
                     if (released)
                     {
                         GamepadButtonReleasedEvent event(id, button);
-                        eventCallback(event);
+                        eventCallback(event, eventUserData);
                     }
                 }
 
@@ -1010,7 +1011,7 @@ namespace Core {
                     if (Math::length(value) > 0)
                     {
                         GamepadAxisMovedEvent event(id, axis, value.x, value.y);
-                        eventCallback(event);
+                        eventCallback(event, eventUserData);
                     }
                     };
 
