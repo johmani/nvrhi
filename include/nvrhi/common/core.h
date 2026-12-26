@@ -1169,6 +1169,83 @@ inline String formatString(const char* fmt, ...)
 }
 
 //////////////////////////////////////////////////////////////////////////
+// Paths: UTF-8 strings. '/' separates, on Windows '\\' too
+//////////////////////////////////////////////////////////////////////////
+
+inline bool isPathSeparator(char c)
+{
+#ifdef _WIN32
+    return c == '/' || c == '\\';
+#else
+    return c == '/';
+#endif
+}
+
+// Length of "/" or "C:/" or "C:" at the start of the path
+inline size_t pathRootLength(StringView path)
+{
+#ifdef _WIN32
+    if (path.size() >= 2 && path[1] == ':')
+        return path.size() > 2 && isPathSeparator(path[2]) ? 3 : 2;
+#endif
+    return !path.empty() && isPathSeparator(path[0]) ? 1 : 0;
+}
+
+// "a/b.txt" -> "b.txt", "a/" -> ""
+inline StringView pathFileName(StringView path)
+{
+    size_t start = path.size();
+    size_t root = pathRootLength(path);
+    while (start > root && !isPathSeparator(path[start - 1]))
+        start--;
+    return path.substr(start);
+}
+
+// "a/b.txt" -> ".txt", ".hidden" -> ""
+inline StringView pathExtension(StringView path)
+{
+    StringView name = pathFileName(path);
+    size_t dot = name.rfind('.');
+    if (dot == StringView::npos || dot == 0 || name == "..")
+        return name.substr(name.size());
+    return name.substr(dot);
+}
+
+// "a/b.txt" -> "b"
+inline StringView pathStem(StringView path)
+{
+    StringView name = pathFileName(path);
+    StringView extension = pathExtension(path);
+    return name.substr(0, name.size() - extension.size());
+}
+
+// "a/b.txt" -> "a", "a/" -> "a", "/a" -> "/", "a" -> ""
+inline StringView pathParent(StringView path)
+{
+    size_t root = pathRootLength(path);
+    size_t end = path.size();
+    while (end > root && !isPathSeparator(path[end - 1]))
+        end--;
+    while (end > root && isPathSeparator(path[end - 1]))
+        end--;
+    return path.substr(0, end);
+}
+
+// An absolute or rooted child replaces the parent
+inline String pathJoin(StringView parent, StringView child)
+{
+    if (parent.empty() || pathRootLength(child))
+        return String(child);
+
+    String result(parent);
+    bool drive = pathRootLength(parent) == 2 && parent.size() == 2;
+    if (!drive && !isPathSeparator(parent.back()))
+        result += "/";
+    result += child;
+    return result;
+}
+
+//////////////////////////////////////////////////////////////////////////
 // Hashing
 //////////////////////////////////////////////////////////////////////////
 
