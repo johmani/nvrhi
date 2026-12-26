@@ -784,6 +784,139 @@ struct FormatOut
     }
 };
 
+// Writes |value| in "%.*f" form from its exact binary value, rounding half to even.
+// text needs c_MaxFloatText chars, prec is at most c_MaxFloatPrec. Returns the length
+constexpr int c_MaxFloatPrec = 64;
+constexpr size_t c_MaxFloatText = 310 + 1 + c_MaxFloatPrec;
+
+inline size_t formatFloatDigits(char* text, double value, int prec)
+{
+    uint64 bits;
+    memcpy(&bits, &value, sizeof(bits));
+    uint64 mantissa = bits & 0x000FFFFFFFFFFFFFull;
+    int exponent = (int)((bits >> 52) & 0x7FF);
+
+    if (exponent == 0x7FF)
+    {
+        memcpy(text, mantissa ? "nan" : "inf", 3);
+        return 3;
+    }
+
+    if (exponent)
+        mantissa |= 1ull << 52;
+    else
+        exponent = 1;
+    exponent -= 1075; // value = mantissa * 2^exponent
+
+    // fixed point number: the low fractionBits bits are the fraction
+    uint32 big[36] = {};
+    int fractionBits = exponent < 0 ? -exponent : 0;
+    int shift = exponent > 0 ? exponent : 0;
+    for (int i = 0; i < 53; i++)
+    {
+        if (mantissa & (1ull << i))
+            big[(i + shift) / 32] |= 1u << ((i + shift) % 32);
+    }
+
+    // split off the integer part, big keeps the fraction
+    uint32 integer[36] = {};
+    int wordShift = fractionBits / 32;
+    int bitShift = fractionBits % 32;
+    for (int i = 0; i + wordShift < 36; i++)
+    {
+        uint64 pair = big[i + wordShift];
+        if (i + wordShift + 1 < 36)
+            pair |= (uint64)big[i + wordShift + 1] << 32;
+        integer[i] = (uint32)(pair >> bitShift);
+    }
+    if (wordShift < 36)
+        big[wordShift] &= (1u << bitShift) - 1;
+    for (int i = wordShift + 1; i < 36; i++)
+        big[i] = 0;
+
+    // integer digits, written backwards then reversed
+    size_t length = 0;
+    bool more = true;
+    while (more)
+    {
+        uint64 rest = 0;
+        more = false;
+        for (int i = 35; i >= 0; i--)
+        {
+            uint64 current = (rest << 32) | integer[i];
+            integer[i] = (uint32)(current / 10);
+            rest = current % 10;
+            more |= integer[i] != 0;
+        }
+        text[length++] = (char)('0' + rest);
+    }
+    for (size_t i = 0; i < length / 2; i++)
+        swap(text[i], text[length - 1 - i]);
+
+    if (prec > 0)
+        text[length++] = '.';
+
+    // fraction digits: every multiplication by 10 moves the next digit above the binary point
+    auto NextDigit = [&]() -> uint32
+    {
+        uint64 carry = 0;
+        for (int i = 0; i < 36; i++)
+        {
+            uint64 current = (uint64)big[i] * 10 + carry;
+            big[i] = (uint32)current;
+            carry = current >> 32;
+        }
+        uint32 digit = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            int bit = fractionBits + i;
+            if (bit < 36 * 32 && (big[bit / 32] & (1u << (bit % 32))))
+            {
+                digit |= 1u << i;
+                big[bit / 32] &= ~(1u << (bit % 32));
+            }
+        }
+        return digit;
+    };
+
+    for (int i = 0; i < prec; i++)
+    {
+        uint32 digit = NextDigit();
+        text[length++] = (char)('0' + digit);
+    }
+
+    // round using the next digit and whatever is left after it
+    uint32 next = NextDigit();
+    bool rest = false;
+    for (int i = 0; i < 36; i++)
+        rest |= big[i] != 0;
+
+    bool odd = (text[length - 1] - '0') & 1;
+    if (next > 5 || (next == 5 && (rest || odd)))
+    {
+        size_t i = length;
+        for (; i > 0; i--)
+        {
+            if (text[i - 1] == '.')
+                continue;
+            if (text[i - 1] != '9')
+            {
+                text[i - 1]++;
+                break;
+            }
+            text[i - 1] = '0';
+        }
+        if (i == 0)
+        {
+            memmove(text + 1, text, length);
+            text[0] = '1';
+            length++;
+        }
+    }
+
+    return length;
+}
+
 inline size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
 {
     FormatOut out = { buf, cap, 0 };
@@ -965,6 +1098,33 @@ inline size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
             out.write(str, n);
             if (left)
                 out.fill(' ', spaces);
+        }
+        else if (spec == 'f')
+        {
+            double value = va_arg(args, double);
+            int digits = prec < 0 ? 6 : (prec < c_MaxFloatPrec ? prec : c_MaxFloatPrec);
+
+            uint64 bits;
+            memcpy(&bits, &value, sizeof(bits));
+            bool neg = (bits >> 63) != 0;
+            bool finite = ((bits >> 52) & 0x7FF) != 0x7FF;
+
+            char text[c_MaxFloatText];
+            size_t n = formatFloatDigits(text, value, digits);
+
+            size_t total = n + (neg ? 1 : 0);
+            size_t pad = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0;
+            bool zeros = zero && !left && finite;
+
+            if (!left && !zeros)
+                out.fill(' ', pad);
+            if (neg)
+                out.put('-');
+            if (zeros)
+                out.fill('0', pad);
+            out.write(text, n);
+            if (left)
+                out.fill(' ', pad);
         }
         else if (spec == '%')
         {
