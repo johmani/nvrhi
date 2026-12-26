@@ -2,10 +2,21 @@
 
 #define NOMINMAX
 #include "Core/Base.h"
-#include <taskflow/taskflow.hpp>
 #include <nvrhi/utils.h>
 
 #include <bitset>
+#include <format>
+#include <iostream>
+#include <random>
+#include <stack>
+#include <functional>
+#include <future>
+#include <mutex>
+#include <queue>
+#include <thread>
+#ifdef ENABLE_JOPES
+#include <taskflow/taskflow.hpp>
+#endif
 #include <filesystem>
 #include <string>
 #include <span>
@@ -430,11 +441,6 @@ namespace Core {
     // Event
     //////////////////////////////////////////////////////////////////////////
 
-    struct CodeStrPair
-    {
-        uint16_t code;
-        std::string_view codeStr;
-    };
 
     using MouseCode = uint16_t;
     namespace MouseKey
@@ -451,9 +457,6 @@ namespace Core {
             Middle = Button2
         };
 
-        CORE_API constexpr std::string_view ToString(MouseCode code);
-        CORE_API constexpr MouseCode FromString(std::string_view code);
-        CORE_API constexpr std::span<const CodeStrPair> Map();
     }
 
     using JoystickCode = uint16_t;
@@ -469,9 +472,6 @@ namespace Core {
             Count
         };
 
-        CORE_API constexpr std::string_view ToString(JoystickCode code);
-        CORE_API constexpr JoystickCode FromString(std::string_view codeStr);
-        CORE_API constexpr std::span<const CodeStrPair> Map();
     }
 
     using GamepadCode = uint16_t;
@@ -490,9 +490,6 @@ namespace Core {
             Cross = A, Circle = B, Square = X, Triangle = Y
         };
 
-        CORE_API constexpr std::string_view ToString(GamepadCode code);
-        CORE_API constexpr GamepadCode FromString(std::string_view codeStr);
-        CORE_API constexpr std::span<const CodeStrPair> Map();
     }
 
     using GamepadAxisCode = uint16_t;
@@ -506,9 +503,6 @@ namespace Core {
             Count
         };
 
-        CORE_API constexpr std::string_view ToString(GamepadAxisCode code);
-        CORE_API constexpr GamepadAxisCode FromString(std::string_view codeStr);
-        CORE_API constexpr std::span<const CodeStrPair> Map();
     }
 
     using KeyCode = uint16_t;
@@ -532,9 +526,6 @@ namespace Core {
             Count
         };
 
-        CORE_API constexpr std::string_view ToString(KeyCode code);
-        CORE_API constexpr KeyCode FromString(std::string_view code);
-        CORE_API constexpr std::span<const CodeStrPair> Map();
     }
 
     using ModifierCode = uint8_t;
@@ -549,9 +540,6 @@ namespace Core {
             Super   = 1 << 3,
         };
 
-        CORE_API constexpr std::string_view ToString(ModifierCode code);
-        CORE_API constexpr ModifierCode FromString(std::string_view code);
-        CORE_API constexpr std::span<const CodeStrPair> Map();
     }
 
     struct Cursor
@@ -585,12 +573,8 @@ namespace Core {
         Window,
     };
 
-    CORE_API constexpr std::string_view ToString(EventType code);
-    CORE_API constexpr EventType FromStringToEventType(std::string_view code);
-    CORE_API constexpr std::span<const CodeStrPair> EventTypeMap();
-    CORE_API constexpr std::string_view ToString(EventCategory code);
-    CORE_API constexpr EventCategory FromStringToEventCategory(std::string_view code);
-    CORE_API constexpr std::span<const CodeStrPair> EventCategoryMap();
+
+#ifdef ENABLE_WINDOW_EVENTS
 
 #define EVENT_CLASS_TYPE(type)  inline static EventType GetStaticType() { return EventType::type; }\
                                 inline virtual EventType GetEventType() const override { return GetStaticType(); }\
@@ -777,7 +761,7 @@ namespace Core {
         std::string ToString() const override
         {
             std::stringstream ss;
-            ss << "KeyPressedEvent: " << Key::ToString(keyCode) << " (repeat = " << (isRepeat ? "true" : "false") << ")";
+            ss << "KeyPressedEvent: " << keyCode << " (repeat = " << (isRepeat ? "true" : "false") << ")";
             return ss.str();
         }
 
@@ -794,7 +778,7 @@ namespace Core {
         std::string ToString() const override
         {
             std::stringstream ss;
-            ss << "KeyReleasedEvent: " << Key::ToString(keyCode);
+            ss << "KeyReleasedEvent: " << keyCode;
             return ss.str();
         }
 
@@ -883,7 +867,7 @@ namespace Core {
         std::string ToString() const override
         {
             std::stringstream ss;
-            ss << "MouseButtonPressedEvent: " << MouseKey::ToString(button);
+            ss << "MouseButtonPressedEvent: " << button;
             return ss.str();
         }
 
@@ -900,7 +884,7 @@ namespace Core {
         std::string ToString() const override
         {
             std::stringstream ss;
-            ss << "MouseButtonReleasedEvent: " << MouseKey::ToString(button);
+            ss << "MouseButtonReleasedEvent: " << button;
             return ss.str();
         }
 
@@ -959,7 +943,7 @@ namespace Core {
         virtual std::string ToString() const override
         {
             std::stringstream ss;
-            ss << "GamepadButtonReleasedEvent: Joystick : " << joystickCode << ", button : " << GamepadButton::ToString(button);
+            ss << "GamepadButtonReleasedEvent: Joystick : " << joystickCode << ", button : " << button;
             return ss.str();
         }
 
@@ -995,15 +979,8 @@ namespace Core {
         inline operator std::string_view() const { return { data, sizeof(data) }; }
     };
 
-    struct KeyBindingDesc
-    {
-        std::string name;
-        ModifierCode modifiers;
-        uint16_t code;
-        EventType eventType;
-        EventCategory eventCategory;
-        std::string shortCut;
-    };
+#endif // ENABLE_WINDOW_EVENTS
+
 
     namespace Input {
 
@@ -1031,16 +1008,8 @@ namespace Core {
         CORE_API void SetCursorMode(Cursor::Mode mode);
         CORE_API Cursor::Mode GetCursorMode();
 
-        CORE_API ModifierCode GetModifiers();
-        CORE_API bool Triggered(const std::string_view& name);
         CORE_API void BlockEventsUntilNextFrame();
         CORE_API bool IsEventsBlocked();
-        CORE_API bool RegisterKeyBinding(const KeyBindingDesc& name);
-        CORE_API std::unordered_map<uint64_t, KeyBindingDesc>& GetKeyBindings();
-        CORE_API std::string MakeShortCut(ModifierCode modifiers, uint16_t code, EventCategory category);
-        CORE_API std::string_view GetShortCut(std::string_view name);
-        CORE_API void SerializeKeyBindings(const std::filesystem::path& filePath);
-        CORE_API bool DeserializeKeyBindings(const std::filesystem::path& filePath);
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -1145,13 +1114,18 @@ namespace Core {
         virtual bool BeginFrame() = 0;
     };
 
+
+#ifdef ENABLE_WINDOW_EVENTS
     using WindowEventCallback = std::function<void(Event&)>;
+#endif // ENABLE_WINDOW_EVENTS
 
     struct Window
     {
         void* handle = nullptr;
         WindowDesc desc;
+#ifdef ENABLE_WINDOW_EVENTS
         WindowEventCallback eventCallback = 0;
+#endif // ENABLE_WINDOW_EVENTS
         InputState inputData;
         bool isTitleBarHit = false;
         int prevPosX = 0, prevPosY = 0, prevWidth = 0, prevHeight = 0;
@@ -1430,54 +1404,6 @@ namespace Core {
     }
 
     //////////////////////////////////////////////////////////////////////////
-    // Plugin
-    //////////////////////////////////////////////////////////////////////////
-
-    namespace Plugins {
-
-        inline constexpr const char* c_PluginDescriptorExtension = ".hplugin";
-
-        using PluginHandle = uint64_t;
-
-        struct PluginDesc
-        {
-            std::string name;
-            std::string description;
-            std::string URL;
-            bool reloadable = false;
-            bool enabledByDefault = false;
-            std::vector<std::string> modules;	// the base name of module without extension
-            std::vector<std::string> plugins;	// Plugins used by this plugin 
-        };
-
-        struct Plugin
-        {
-            PluginDesc desc;
-            std::filesystem::path descFilePath;
-            bool enabled = false;
-
-            Plugin(PluginDesc pDesc) : desc(pDesc) {}
-
-            std::filesystem::path BaseDirectory() const { return descFilePath.parent_path(); }
-            std::filesystem::path BinariesDirectory() const { return BaseDirectory() / "Binaries"; }
-            std::filesystem::path AssetsDirectory() const { return BaseDirectory() / "Assets"; }
-            std::filesystem::path SourceDirectory() const { return BaseDirectory() / "Source"; }
-        };
-
-        struct PluginContext
-        {
-            std::unordered_map<PluginHandle, Ref<Plugin>> plugins;
-        };
-
-        CORE_API void LoadPluginsInDirectory(const std::filesystem::path& directory);
-        CORE_API void LoadPlugin(const std::filesystem::path& descriptor);
-        CORE_API void LoadPlugin(PluginHandle handle);
-        CORE_API bool UnloadPlugin(PluginHandle handle);
-        CORE_API void ReloadPlugin(PluginHandle handle);
-        CORE_API const Ref<Plugin> GetPlugin(PluginHandle handle);
-    }
-
-    //////////////////////////////////////////////////////////////////////////
     // Profiler
     //////////////////////////////////////////////////////////////////////////
    
@@ -1552,7 +1478,9 @@ namespace Core {
 
         inline virtual void OnAttach() {}
         inline virtual void OnDetach() {}
+#ifdef ENABLE_WINDOW_EVENTS
         inline virtual void OnEvent(Event& event) {}
+#endif // ENABLE_WINDOW_EVENTS
         inline virtual void OnBegin(const FrameInfo& info) {}
         inline virtual void OnUpdate(const FrameInfo& info) {}
         inline virtual void OnEnd(const FrameInfo& info) {}
@@ -1626,13 +1554,13 @@ namespace Core {
        
         LayerStack layerStack;
         Modules::ModulesContext modulesContext;
-        Plugins::PluginContext pluginContext;
 
-        std::unordered_map<uint64_t, KeyBindingDesc> keyBindings;
         bool blockingEventsUntilNextFrame = false;
 
         // threads
+#ifdef ENABLE_JOPES
         tf::Executor executor;
+#endif // ENABLE_JOPES
         uint32_t mainThreadMaxJobsPerFrame = 1;
         std::queue<std::function<void()>> mainThreadQueue;
         std::mutex mainThreadQueueMutex;
@@ -1701,14 +1629,18 @@ namespace Core {
 
     namespace Jops {
 
+#ifdef ENABLE_JOPES
         using Taskflow = tf::Taskflow;
         using Task = tf::Task;
         using Executor = tf::Executor;
         using Future = tf::Future<void>;
 
+#endif // ENABLE_JOPES
+#ifdef ENABLE_JOPES
         CORE_API std::future<void> SubmitTask(const std::function<void()>& function);
         CORE_API Future RunTaskflow(Taskflow& taskflow);
         CORE_API void WaitForAll();
+#endif // ENABLE_JOPES
         CORE_API void SetMainThreadMaxJobsPerFrame(uint32_t max);
         CORE_API void SubmitToMainThread(const std::function<void()>& function);
     }

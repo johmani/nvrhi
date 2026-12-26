@@ -3,8 +3,10 @@
 
 #include "Core/Core.h"
 
-#include <simdjson.h>
 #include <ShaderMake/ShaderBlob.h>
+
+#include <fstream>
+#include <sstream>
 
 #ifdef CORE_ENABLE_FILE_DIALOG_API
 #include <nfd.hpp>
@@ -41,7 +43,6 @@
 #endif
 #include "GLFW/glfw3.h"
 #include "GLFW/glfw3native.h"
-
 
 #if defined(CORE_PLATFORM_WINDOWS) && CORE_FORCE_DISCRETE_GPU
 extern "C"
@@ -238,6 +239,7 @@ namespace Core {
         Window& GetWindow() { return  GetAppContext().mainWindow; }
     }
 
+#ifdef ENABLE_WINDOW_EVENTS
     void OnEvent(Event& e)
     {
         CORE_PROFILE_FUNCTION();
@@ -257,6 +259,7 @@ namespace Core {
             (*it)->OnEvent(e);
         }
     }
+#endif // ENABLE_WINDOW_EVENTS
 
     void ApplicationContext::Run()
     {
@@ -304,7 +307,6 @@ namespace Core {
                         mainThreadQueue.pop();
                     }
                 }
-
 
                 if (!shouldPause)
                 {
@@ -393,7 +395,9 @@ namespace Core {
 
     ApplicationContext::ApplicationContext(const ApplicationDesc& desc)
         : applicationDesc(desc)
+#ifdef ENABLE_JOPES
         , executor(desc.workersNumber)
+#endif // ENABLE_JOPES
     {
         CORE_PROFILE_FUNCTION();
 
@@ -424,7 +428,9 @@ namespace Core {
         if (!applicationDesc.deviceDesc.headlessDevice)
         {
             mainWindow.Init(applicationDesc.windowDesc);
+#ifdef ENABLE_WINDOW_EVENTS
             mainWindow.eventCallback = OnEvent;
+#endif // ENABLE_WINDOW_EVENTS
         }
 
         if (applicationDesc.createDefaultDevice)
@@ -442,11 +448,13 @@ namespace Core {
 
     namespace Jops {
 
+#ifdef ENABLE_JOPES
         std::future<void> SubmitTask(const std::function<void()>& function) { return GetAppContext().executor.async(function); }
         
         Future RunTaskflow(Taskflow& taskflow) { return GetAppContext().executor.run(taskflow); }
         
         void WaitForAll() { GetAppContext().executor.wait_for_all(); }
+#endif // ENABLE_JOPES
        
         void SetMainThreadMaxJobsPerFrame(uint32_t max) { GetAppContext().mainThreadMaxJobsPerFrame = max; }
 
@@ -885,254 +893,6 @@ namespace Core {
         }
     }
 
-    //////////////////////////////////////////////////////////////////////////
-    // Plugins
-    //////////////////////////////////////////////////////////////////////////
-
-    namespace Plugins {
-
-        bool DeserializePluginDesc(const std::filesystem::path& filePath, PluginDesc& desc)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            static simdjson::dom::parser parser;
-
-            simdjson::dom::element pluginDescriptor;
-            auto error = parser.load(filePath.string()).get(pluginDescriptor);
-            if (error)
-            {
-                LOG_ERROR("Failed to load .hplugin file {}\n    {}", filePath.string(), simdjson::error_message(error));
-                return false;
-            }
-
-            std::string_view name;
-            desc.name = (pluginDescriptor["name"].get(name) != simdjson::SUCCESS) ? "" : name;
-
-            std::string_view description;
-            desc.description = (pluginDescriptor["description"].get(description) != simdjson::SUCCESS) ? "" : description;
-
-            std::string_view URL;
-            desc.URL = (pluginDescriptor["URL"].get(URL) != simdjson::SUCCESS) ? "" : URL;
-
-            pluginDescriptor["reloadable"].get(desc.reloadable);
-            pluginDescriptor["enabledByDefault"].get(desc.enabledByDefault);
-
-            simdjson::dom::array modulesArray;
-            pluginDescriptor["modules"].get(modulesArray);
-            desc.modules.reserve(modulesArray.size());
-            for (simdjson::dom::element module : modulesArray)
-            {
-                std::string_view moduleName;
-                module.get(moduleName);
-                desc.modules.emplace_back(moduleName);
-            }
-
-            simdjson::dom::array pluginsArray;
-            pluginDescriptor["plugins"].get(pluginsArray);
-            desc.plugins.reserve(pluginsArray.size());
-            for (simdjson::dom::element plugin : pluginsArray)
-            {
-                std::string_view pluginName;
-                plugin.get(pluginName);
-                desc.plugins.emplace_back(pluginName);
-            }
-
-            return true;
-        }
-
-        Ref<Plugin> GetOrCreatePluginObject(const std::filesystem::path& descFilePath)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            auto& ctx = GetAppContext().pluginContext;
-
-            PluginDesc desc;
-            DeserializePluginDesc(descFilePath, desc);
-            PluginHandle handle = Hash(desc.name);
-
-            if (ctx.plugins.contains(handle))
-                return ctx.plugins.at(handle);
-
-            Ref<Plugin> plugin = CreateRef<Plugin>(desc);
-            plugin->descFilePath = descFilePath;
-            ctx.plugins[handle] = plugin;
-
-            return plugin;
-        }
-
-        void LoadPlugin(const std::filesystem::path& descriptor)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            auto lexicallyNormal = descriptor.lexically_normal();
-            if (!std::filesystem::exists(lexicallyNormal))
-            {
-                LOG_ERROR("LoadPlugin failed: file {} does not exist.", lexicallyNormal.string());
-                return;
-            }
-
-            Ref<Plugin> plugin = GetOrCreatePluginObject(lexicallyNormal);
-            auto handle = Hash(plugin->desc.name);
-            LoadPlugin(handle);
-        }
-
-        void LoadPlugin(PluginHandle handle)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            auto& ctx = GetAppContext().pluginContext;
-
-            auto it = ctx.plugins.find(handle);
-            if (it == ctx.plugins.end()) return;
-
-            Ref<Plugin> plugin = it->second;
-            const auto& dependences = plugin->desc.plugins;
-
-            if (dependences.size() > 0)
-            {
-                auto pluginsDir = plugin->descFilePath.parent_path().parent_path();
-
-                for (const auto& dependencyPluginName : dependences)
-                {
-                    auto pluginsDescFilePath = pluginsDir / dependencyPluginName / (dependencyPluginName + c_PluginDescriptorExtension);
-                    if (std::filesystem::exists(pluginsDescFilePath))
-                        GetOrCreatePluginObject(pluginsDescFilePath);
-                }
-            }
-
-            for (const auto& dependencyPluginName : dependences)
-            {
-                PluginHandle dependencyPluginHandle = Hash(dependencyPluginName);
-
-                if (ctx.plugins.contains(dependencyPluginHandle))
-                {
-                    auto dependencyPlugin = ctx.plugins.at(dependencyPluginHandle);
-                    if (!dependencyPlugin->enabled)
-                    {
-                        LoadPlugin(dependencyPluginHandle);
-                    }
-                }
-            }
-
-            plugin->enabled = true;
-
-            LOG_INFO("Plugins::LoadPlugin {}", plugin->desc.name);
-
-            // Load Modules
-            for (const auto& moduleName : plugin->desc.modules)
-            {
-                auto modulePath = plugin->BinariesDirectory() / std::format("{}-{}", c_System, c_Architecture) / c_BuildConfig / (moduleName + c_SharedLibExtension);
-                Modules::LoadModule(modulePath);
-            }
-        }
-
-        bool UnloadPlugin(PluginHandle handle)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            auto& ctx = GetAppContext().pluginContext;
-
-            if (ctx.plugins.contains(handle))
-            {
-                const Ref<Plugin>& plugin = ctx.plugins.at(handle);
-                if (plugin->enabled)
-                {
-                    const auto& modulesNames = plugin->desc.modules;
-
-                    // Load Modules
-                    bool res = true;
-                    for (const auto& name : modulesNames)
-                    {
-                        auto modulePath = plugin->BinariesDirectory() / std::format("{}-{}", c_System, c_Architecture) / c_BuildConfig / (name + c_SharedLibExtension);
-                        auto moduleHandle = Hash(modulePath);
-                        res = Modules::UnloadModule(moduleHandle);
-                        if (!res) break;
-                    }
-                    if (res)
-                    {
-                        plugin->enabled = false;
-                    }
-                    return true;
-                }
-                else
-                {
-                    return true;
-                }
-            }
-
-            LOG_ERROR("UnloadPlugin : failed to Unload Plugin {}", handle);
-
-            return false;
-        }
-
-        void ReloadPlugin(PluginHandle handle)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            auto& ctx = GetAppContext().pluginContext;
-
-            std::filesystem::path pluginDescFilePath;
-
-            if (ctx.plugins.contains(handle))
-                pluginDescFilePath = ctx.plugins.at(handle)->descFilePath;
-
-            UnloadPlugin(handle);
-            ctx.plugins.erase(handle);
-            LoadPlugin(pluginDescFilePath);
-        }
-
-        const Ref<Plugin> GetPlugin(PluginHandle handle)
-        {
-            auto& ctx = GetAppContext().pluginContext;
-            if (ctx.plugins.contains(handle))
-                return ctx.plugins.at(handle);
-
-            return nullptr;
-        }
-
-        void LoadPluginsInDirectory(const std::filesystem::path& directory)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            auto& ctx = GetAppContext().pluginContext;
-
-            if (!std::filesystem::exists(directory))
-            {
-                LOG_ERROR("LoadPluginsInDirectory failed: directory {} does not exist.", directory.string());
-                return;
-            }
-
-            PluginHandle discoveredPLugins[4096];
-            uint32_t count = 0;
-
-            {
-                CORE_PROFILE_SCOPE("Find Plugins");
-
-                for (const auto& entry : std::filesystem::directory_iterator(directory))
-                {
-                    auto pluginsDescFilePath = entry.path() / (entry.path().stem().string() + c_PluginDescriptorExtension);
-
-                    if (std::filesystem::exists(pluginsDescFilePath))
-                    {
-                        Ref<Plugin> plugin = GetOrCreatePluginObject(pluginsDescFilePath);
-                        discoveredPLugins[count] = Hash(plugin->desc.name);
-                        count++;
-                    }
-                }
-            }
-
-            {
-                CORE_PROFILE_SCOPE("Load Plugins");
-
-                for (uint32_t i = 0; i < count; i++)
-                {
-                    auto handle = discoveredPLugins[i];
-                    if (ctx.plugins.at(handle)->desc.enabledByDefault)
-                        LoadPlugin(handle);
-                }
-            }
-        }
-    }
        
     //////////////////////////////////////////////////////////////////////////
     // Window
@@ -1596,19 +1356,26 @@ namespace Core {
             w.desc.width = width;
             w.desc.height = height;
 
+#ifdef ENABLE_WINDOW_EVENTS
             WindowResizeEvent event((uint32_t)width, (uint32_t)height);
             w.eventCallback(event);
+#endif // ENABLE_WINDOW_EVENTS
             });
 
         glfwSetWindowCloseCallback(glfwWindow, [](GLFWwindow* window) {
 
             CORE_PROFILE_SCOPE("glfwSetWindowCloseCallback");
 
+#ifdef ENABLE_WINDOW_EVENTS
             Window& w = *(Window*)glfwGetWindowUserPointer(window);
             WindowCloseEvent event;
             w.eventCallback(event);
+#else
+            Application::Shutdown();
+#endif // ENABLE_WINDOW_EVENTS
             });
 
+#ifdef ENABLE_WINDOW_EVENTS
         glfwSetWindowContentScaleCallback(glfwWindow, [](GLFWwindow* window, float xscale, float yscale) {
 
             CORE_PROFILE_SCOPE("glfwSetWindowContentScaleCallback");
@@ -1618,6 +1385,7 @@ namespace Core {
             WindowContentScaleEvent event(xscale, yscale);
             w.eventCallback(event);
             });
+#endif // ENABLE_WINDOW_EVENTS
 
         glfwSetWindowMaximizeCallback(glfwWindow, [](GLFWwindow* window, int maximized) {
 
@@ -1655,10 +1423,13 @@ namespace Core {
 
             isfirstTime = false;
 
+#ifdef ENABLE_WINDOW_EVENTS
             WindowMaximizeEvent event(maximized);
             w.eventCallback(event);
+#endif // ENABLE_WINDOW_EVENTS
             });
 
+#ifdef ENABLE_WINDOW_EVENTS
         glfwSetKeyCallback(glfwWindow, [](GLFWwindow* window, int key, int scancode, int action, int mods) {
 
             CORE_PROFILE_SCOPE("glfwSetKeyCallback");
@@ -1760,7 +1531,9 @@ namespace Core {
             WindowDropEvent event(paths, pathCount);
             w.eventCallback(event);
             });
+#endif // ENABLE_WINDOW_EVENTS
 
+#ifdef ENABLE_WINDOW_EVENTS
         if (desc.setJoystickCallback)
         {
             CORE_PROFILE_SCOPE("glfwSetJoystickCallback");
@@ -1783,6 +1556,7 @@ namespace Core {
                 }
                 });
         }
+#endif // ENABLE_WINDOW_EVENTS
 
         //glfwSetCharModsCallback(glfwWindow, [](GLFWwindow* window, unsigned int codepoint, int mods) {
         //
@@ -1791,6 +1565,7 @@ namespace Core {
         //
         //    });
 
+#ifdef ENABLE_WINDOW_EVENTS
         glfwSetWindowIconifyCallback(glfwWindow, [](GLFWwindow* window, int iconified) {
 
             CORE_PROFILE_SCOPE("glfwSetWindowIconifyCallback");
@@ -1799,6 +1574,7 @@ namespace Core {
             WindowMinimizeEvent event(iconified);
             w.eventCallback(event);
             });
+#endif // ENABLE_WINDOW_EVENTS
 
         //glfwSetWindowPosCallback(glfwWindow, [](GLFWwindow* window, int xpos, int ypos) {
         //
@@ -1812,6 +1588,7 @@ namespace Core {
         //
         //    });
 
+#ifdef ENABLE_WINDOW_EVENTS
         glfwSetWindowFocusCallback(glfwWindow, [](GLFWwindow* window, int focused) {
 
             CORE_PROFILE_SCOPE("glfwSetWindowFocusCallback");
@@ -1822,7 +1599,9 @@ namespace Core {
             w.eventCallback(event);
 
             });
+#endif // ENABLE_WINDOW_EVENTS
 
+#ifdef ENABLE_WINDOW_EVENTS
         glfwSetThemeChangeCallback(glfwWindow, [](GLFWwindow* window, int light, unsigned int accent) {
 
             CORE_PROFILE_SCOPE("SetThemeChangeCallback");
@@ -1833,6 +1612,7 @@ namespace Core {
             w.eventCallback(event);
 
             });
+#endif // ENABLE_WINDOW_EVENTS
     }
 
     Window::~Window()
@@ -1972,6 +1752,7 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
+#ifdef ENABLE_WINDOW_EVENTS
         if (desc.setJoystickCallback)
         {
             for (int jid = 0; jid < Joystick::Count; jid++)
@@ -2030,6 +1811,7 @@ namespace Core {
                 }
             }
         }
+#endif // ENABLE_WINDOW_EVENTS
 
         {
             CORE_PROFILE_SCOPE("glfwPollEvents");
@@ -2266,86 +2048,6 @@ namespace Core {
         return w.inputData.cursor.CursorMode;
     }
 
-    ModifierCode Input::GetModifiers()
-    {
-        ModifierCode mods = 0;
-
-        if (IsKeyDown(Key::LeftShift)   || IsKeyDown(Key::RightShift))   mods |= Modifier::Shift;
-        if (IsKeyDown(Key::LeftControl) || IsKeyDown(Key::RightControl)) mods |= Modifier::Control;
-        if (IsKeyDown(Key::LeftAlt)     || IsKeyDown(Key::RightAlt))     mods |= Modifier::Alt;
-        if (IsKeyDown(Key::LeftSuper)   || IsKeyDown(Key::RightSuper))   mods |= Modifier::Super;
-        
-        return mods;
-    }
-
-    bool Input::Triggered(const std::string_view& name)
-    {
-        auto& c = GetAppContext();
-
-        const auto it = c.keyBindings.find(Hash(name));
-
-        if (it == c.keyBindings.end())
-            return false;
-
-        const auto& keysData = it->second;
-        const auto type = keysData.eventType;
-
-        if (type == EventType::KeyHeld)
-            return GetModifiers() == keysData.modifiers && (keysData.code == 0 || IsKeyDown(keysData.code));
-
-        if (c.blockingEventsUntilNextFrame)
-            return false;
-
-        const bool isRelease = type == EventType::KeyReleased || type == EventType::MouseButtonReleased;
-
-        if (!isRelease && GetModifiers() != keysData.modifiers)
-            return false;
-
-        bool hit = false;
-
-        if (keysData.code == 0)
-        {
-            if (keysData.modifiers != 0 && keysData.eventCategory == EventCategory::Keyboard && (type == EventType::KeyPressed || type == EventType::KeyReleased))
-            {
-                struct ModKeys { ModifierCode mod; uint16_t left; uint16_t right; };
-
-                static constexpr ModKeys table[] =
-                {
-                    { Modifier::Shift,   Key::LeftShift,   Key::RightShift },
-                    { Modifier::Control, Key::LeftControl, Key::RightControl },
-                    { Modifier::Alt,     Key::LeftAlt,     Key::RightAlt },
-                    { Modifier::Super,   Key::LeftSuper,   Key::RightSuper },
-                };
-
-                for (const auto& entry : table)
-                {
-                    if (!(keysData.modifiers & entry.mod))
-                        continue;
-
-                    hit = type == EventType::KeyReleased
-                        ? (IsKeyReleased(entry.left) || IsKeyReleased(entry.right))
-                        : (IsKeyPressed(entry.left) || IsKeyPressed(entry.right));
-
-                    if (hit)
-                        break;
-                }
-            }
-        }
-        else if (keysData.eventCategory == EventCategory::Keyboard)
-        {
-            hit = type == EventType::KeyPressed ? IsKeyPressed(keysData.code) : type == EventType::KeyReleased && IsKeyReleased(keysData.code);
-        }
-        else if (keysData.eventCategory == EventCategory::Mouse)
-        {
-            hit = type == EventType::MouseButtonPressed ? IsMouseButtonPressed(keysData.code) : type == EventType::MouseButtonReleased && IsMouseButtonReleased(keysData.code);
-        }
-
-        if (hit)
-            BlockEventsUntilNextFrame();
-
-        return hit;
-    }
-
     void Input::BlockEventsUntilNextFrame()
     {
         GetAppContext().blockingEventsUntilNextFrame = true;
@@ -2354,57 +2056,6 @@ namespace Core {
     bool Input::IsEventsBlocked()
     {
         return GetAppContext().blockingEventsUntilNextFrame;
-    }
-
-    bool Input::RegisterKeyBinding(const KeyBindingDesc& action)
-    {
-        auto& c = GetAppContext();
-        
-        auto hash = Hash(action.name);
-        c.keyBindings[hash] = action;
-
-        std::string shortCut = Input::MakeShortCut(action.modifiers, action.code, action.eventCategory);
-        c.keyBindings[hash].shortCut = std::move(shortCut);
-
-        return true;
-    }
-
-    std::unordered_map<uint64_t, KeyBindingDesc>& Input::GetKeyBindings()
-    {
-        return GetAppContext().keyBindings;
-    }
-
-    std::string Input::MakeShortCut(ModifierCode modifiers, uint16_t code, EventCategory category)
-    {
-        std::string result;
-
-        auto add = [&](std::string_view part){
-                
-            if (!result.empty())
-                result.append(" + ");
-            result.append(part);
-        };
-
-        if (modifiers & Modifier::Control) add(Modifier::ToString(Modifier::Control));
-        if (modifiers & Modifier::Shift)   add(Modifier::ToString(Modifier::Shift));
-        if (modifiers & Modifier::Alt)     add(Modifier::ToString(Modifier::Alt));
-        if (modifiers & Modifier::Super)   add(Modifier::ToString(Modifier::Super));
-
-        if (category == EventCategory::Mouse) add(MouseKey::ToString(code));
-        else if (code != 0)                   add(Key::ToString(code));
-
-        return result;
-    }
-
-    std::string_view Input::GetShortCut(std::string_view name)
-    {
-        auto& keyBindings = GetAppContext().keyBindings;
-        auto hash = Hash(name);
-
-        if (keyBindings.contains(hash))
-            return keyBindings.at(hash).shortCut;
-
-        return "None";
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -2694,507 +2345,6 @@ namespace Core {
         {
             GetAppContext().gpuProfilerStack.pop();
         }
-    }
-
-    //////////////////////////////////////////////////////////////////////////
-    // Utils
-    //////////////////////////////////////////////////////////////////////////
-
-    namespace MouseKey
-    {
-        constexpr CodeStrPair c_CodeToStringMap[] = {
-            { None,    "None"    }, { Left,    "Left"    }, { Right,   "Right"   }, 
-            { Middle,  "Middle"  }, { Button3, "Button3" }, { Button4, "Button4" }, 
-            { Button5, "Button5" }, { Button6, "Button6" }, { Button7, "Button7" },
-        };
-
-        constexpr std::string_view ToString(MouseCode code) { return c_CodeToStringMap[code].codeStr; }
-
-        constexpr MouseCode FromString(std::string_view code)
-        {
-            for (auto& pair : c_CodeToStringMap)
-                if (pair.codeStr == code)
-                    return pair.code;
-
-            CORE_VERIFY(false);
-            return MouseKey::None;
-        }
-
-        constexpr std::span<const CodeStrPair> Map()
-        {
-            return std::span<const CodeStrPair>(c_CodeToStringMap, std::size(c_CodeToStringMap));
-        }
-    }
-
-    namespace Joystick
-    {
-        constexpr CodeStrPair c_CodeToStringMap[] = {
-            { None,       "None"       }, { Joystick0,  "Joystick1"  }, { Joystick1,  "Joystick2"  },
-            { Joystick2,  "Joystick3"  }, { Joystick3,  "Joystick4"  }, { Joystick4,  "Joystick5"  },
-            { Joystick5,  "Joystick6"  }, { Joystick6,  "Joystick7"  }, { Joystick7,  "Joystick8"  }, 
-            { Joystick8,  "Joystick9"  }, { Joystick9,  "Joystick10" }, { Joystick10, "Joystick11" }, 
-            { Joystick11, "Joystick12" }, { Joystick12, "Joystick13" }, { Joystick13, "Joystick14" },
-            { Joystick14, "Joystick15" }, { Joystick15, "Joystick16" }
-        };
-
-        constexpr std::string_view ToString(JoystickCode code) { return c_CodeToStringMap[code].codeStr; }
-
-        constexpr JoystickCode FromString(std::string_view codeStr)
-        {
-            for (auto& pair : c_CodeToStringMap)
-                if (pair.codeStr == codeStr)
-                    return pair.code;
-
-            CORE_VERIFY(false);
-            return Joystick::None;
-        }
-
-        constexpr std::span<const CodeStrPair> Map()
-        {
-            return std::span<const CodeStrPair>(c_CodeToStringMap, std::size(c_CodeToStringMap));
-        }
-    }
-
-    namespace GamepadButton
-    {
-        constexpr CodeStrPair c_CodeToStringMap[] = {
-            { None,       "None"        },
-            { A,          "A"           }, { B,           "B"            }, { X,           "X"           }, { Y,     "Y"     },
-            { LeftBumper, "Left Bumper" }, { RightBumper, "Right Bumper" }, { Back,        "Back"        }, { Start, "Start" },
-            { Guide,      "Guide"       }, { LeftThumb,   "Left Thumb"   }, { RightThumb,  "Right Thumb" }, { Up,    "Up"    },
-            { Right,      "Right"       }, { Down,        "Down"         }, { Left,        "Left"        }
-        };
-
-        constexpr std::string_view ToString(GamepadCode code) { return c_CodeToStringMap[code].codeStr; }
-
-        constexpr GamepadCode FromString(std::string_view codeStr)
-        {
-            for (auto& pair : c_CodeToStringMap)
-                if (pair.codeStr == codeStr)
-                    return pair.code;
-
-            CORE_VERIFY(false);
-            return GamepadButton::None;
-        }
-
-        constexpr std::span<const CodeStrPair> Map()
-        {
-            return std::span<const CodeStrPair>(c_CodeToStringMap, std::size(c_CodeToStringMap));
-        }
-    }
-
-    namespace GamepadAxis
-    {
-        constexpr CodeStrPair c_CodeToStringMap[] = {
-            { None, "None" }, { Left, "Left" }, { Right, "Right" }
-        };
-
-        constexpr std::string_view ToString(GamepadAxisCode code) { return c_CodeToStringMap[code].codeStr; }
-
-        constexpr GamepadAxisCode FromString(std::string_view codeStr)
-        {
-            for (auto& pair : c_CodeToStringMap)
-                if (pair.codeStr == codeStr)
-                    return pair.code;
-
-            CORE_VERIFY(false);
-            return GamepadAxis::None;
-        }
-
-        constexpr std::span<const CodeStrPair> Map()
-        {
-            return std::span<const CodeStrPair>(c_CodeToStringMap, std::size(c_CodeToStringMap));
-        }
-    }
-
-    namespace Key
-    {
-        constexpr CodeStrPair c_CodeToStringMap[] = {
-            { None,          "None"            },
-            { Space,         "Space"           },
-            { Apostrophe,    "'"               },
-            { Comma,         ","               },
-            { Minus,         "-"               },
-            { Period,        "."               },
-            { Slash,         "/"               },
-            { D0,            "0"               },
-            { D1,            "1"               },
-            { D2,            "2"               },
-            { D3,            "3"               },
-            { D4,            "4"               },
-            { D5,            "5"               },
-            { D6,            "6"               },
-            { D7,            "7"               },
-            { D8,            "8"               },
-            { D9,            "9"               },
-            { Semicolon,     ";"               },
-            { Equal,         "="               },
-            { A,             "A"               },
-            { B,             "B"               },
-            { C,             "C"               },
-            { D,             "D"               },
-            { E,             "E"               },
-            { F,             "F"               },
-            { G,             "G"               },
-            { H,             "H"               },
-            { I,             "I"               },
-            { J,             "J"               },
-            { K,             "K"               },
-            { L,             "L"               },
-            { M,             "M"               },
-            { N,             "N"               },
-            { O,             "O"               },
-            { P,             "P"               },
-            { Q,             "Q"               },
-            { R,             "R"               },
-            { S,             "S"               },
-            { T,             "T"               },
-            { U,             "U"               },
-            { V,             "V"               },
-            { W,             "W"               },
-            { X,             "X"               },
-            { Y,             "Y"               },
-            { Z,             "Z"               },
-            { LeftBracket,   "["               },
-            { Backslash,     "\\"              },
-            { RightBracket,  "]"               },
-            { GraveAccent,   "`"               },
-            { World1,        "World1"          },
-            { World2,        "World2"          },
-            { Escape,        "Escape"          },
-            { Enter,         "Enter"           },
-            { Tab,           "Tab"             },
-            { Backspace,     "Backspace"       },
-            { Insert,        "Insert"          },
-            { Delete,        "Delete"          },
-            { Right,         "Right"           },
-            { Left,          "Left"            },
-            { Down,          "Down"            },
-            { Up,            "Up"              },
-            { PageUp,        "PageUp"          },
-            { PageDown,      "PageDown"        },
-            { Home,          "Home"            },
-            { End,           "End"             },
-            { CapsLock,      "CapsLock"        },
-            { ScrollLock,    "Scroll Lock"     },
-            { NumLock,       "Num Lock"        },
-            { PrintScreen,   "Print Screen"    },
-            { Pause,         "Pause"           },
-            { F1,            "F1"              },
-            { F2,            "F2"              },
-            { F3,            "F3"              },
-            { F4,            "F4"              },
-            { F5,            "F5"              },
-            { F6,            "F6"              },
-            { F7,            "F7"              },
-            { F8,            "F8"              },
-            { F9,            "F9"              },
-            { F10,           "F10"             },
-            { F11,           "F11"             },
-            { F12,           "F12"             },
-            { F13,           "F13"             },
-            { F14,           "F14"             },
-            { F15,           "F15"             },
-            { F16,           "F16"             },
-            { F17,           "F17"             },
-            { F18,           "F18"             },
-            { F19,           "F19"             },
-            { F20,           "F20"             },
-            { F21,           "F21"             },
-            { F22,           "F22"             },
-            { F23,           "F23"             },
-            { F24,           "F24"             },
-            { F25,           "F25"             },
-            { KP0,           "Keypad 0"        },
-            { KP1,           "Keypad 1"        },
-            { KP2,           "Keypad 2"        },
-            { KP3,           "Keypad 3"        },
-            { KP4,           "Keypad 4"        },
-            { KP5,           "Keypad 5"        },
-            { KP6,           "Keypad 6"        },
-            { KP7,           "Keypad 7"        },
-            { KP8,           "Keypad 8"        },
-            { KP9,           "Keypad 9"        },
-            { KPDecimal,     "Keypad ."        },
-            { KPDivide,	     "Keypad /"        },
-            { KPMultiply,    "Keypad *"        },
-            { KPSubtract,    "Keypad -"        },
-            { KPAdd,         "Keypad +"        },
-            { KPEnter,       "Keypad Enter"    },
-            { KPEqual,       "Keypad ="        },
-            { LeftShift,     "Left Shift"      },
-            { LeftControl,   "Left Control"    },
-            { LeftAlt,       "Left Alt"        },
-            { LeftSuper,	 "Left Super"      },
-            { RightShift,    "Right Shift"     },
-            { RightControl,  "Right Control"   },
-            { RightAlt,      "Right Alt"       },
-            { RightSuper,    "Right Super"     },
-            { Menu,          "Menu"            },
-        };
-
-        constexpr std::string_view ToString(KeyCode code) { return c_CodeToStringMap[code].codeStr; }
-
-        constexpr KeyCode FromString(std::string_view code)
-        {
-            for (auto& pair : c_CodeToStringMap)
-                if (pair.codeStr == code)
-                    return pair.code;
-
-            CORE_VERIFY(false);
-            return Key::None;
-        }
-
-        constexpr std::span<const CodeStrPair> Map()
-        {
-            return std::span<const CodeStrPair>(c_CodeToStringMap, std::size(c_CodeToStringMap));
-        }
-    }
-
-    namespace Modifier
-    {
-        constexpr CodeStrPair c_SingleModifierMap[] = {
-            { None,    "None"  },
-            { Shift,   "Shift"  },
-            { Control, "Control"},
-            { Alt,     "Alt"    },
-            { Super,   "Super"  },
-        };
-
-        constexpr std::array<std::string_view, 16> c_Names = {
-            "None",
-            "Shift",
-            "Control",
-            "Shift + Control",
-            "Alt",
-            "Shift + Alt",
-            "Control + Alt",
-            "Shift + Control + Alt",
-            "Super",
-            "Shift + Super",
-            "Control + Super",
-            "Shift+Control + Super",
-            "Alt + Super",
-            "Shift + Alt + Super",
-            "Control + Alt + Super",
-            "Shift + Control + Alt + Super",
-        };
-
-        constexpr std::string_view ToString(ModifierCode code)
-        {
-            CORE_ASSERT(code < c_Names.size());
-            return c_Names[code];
-        }
-
-        constexpr ModifierCode FromString(std::string_view code)
-        {
-            for (ModifierCode i = 0; i < c_Names.size(); ++i)
-            {
-                if (c_Names[i] == code)
-                    return i;
-            }
-
-            CORE_VERIFY(false);
-            return None;
-        }
-
-        constexpr std::span<const CodeStrPair> Map()
-        {
-            return std::span<const CodeStrPair>(c_SingleModifierMap, std::size(c_SingleModifierMap));
-        }
-    }
-
-    constexpr CodeStrPair c_EventTypeMap[] = {
-        { (int)EventType::None,                  "None"                   },
-        { (int)EventType::KeyPressed,            "Key Pressed"            },
-        { (int)EventType::KeyReleased,           "Key Released"           },
-        { (int)EventType::KeyTyped,              "Key Typed"              },
-        { (int)EventType::KeyHeld,               "Key Held"               },
-        { (int)EventType::MouseButtonPressed,    "Mouse Button Pressed"   },
-        { (int)EventType::MouseButtonReleased,   "Mouse Button Released"  },
-        { (int)EventType::MouseMoved,            "Mouse Moved"            },
-        { (int)EventType::MouseScrolled,         "Mouse Scrolled"         },
-        { (int)EventType::MouseEnter,            "Mouse Enter"            },
-        { (int)EventType::GamepadButtonPressed,  "Gamepad Button Pressed" },
-        { (int)EventType::GamepadButtonReleased, "Gamepad ButtonReleased" },
-        { (int)EventType::GamepadAxisMoved,      "Gamepad Axis Moved"     },
-        { (int)EventType::GamepadConnected,      "Gamepad Connected"      },
-        { (int)EventType::WindowClose,           "Window Close"           },
-        { (int)EventType::WindowResize,          "Window Resize"          },
-        { (int)EventType::WindowFocus,           "Window Focus"           },
-        { (int)EventType::WindowMoved,           "Window Moved"           },
-        { (int)EventType::WindowDrop,            "Window Drop"            },
-        { (int)EventType::WindowContentScale,    "Window ContentScale"    },
-        { (int)EventType::WindowMaximize,        "Window Maximize"        },
-        { (int)EventType::WindowMinimized,       "Window Minimized"       },
-        { (int)EventType::WindowThemeChange,     "Window Theme Change"    },
-    };
-
-    constexpr std::string_view ToString(EventType code) { return c_EventTypeMap[int(code)].codeStr; }
-
-    constexpr EventType FromStringToEventType(std::string_view code)
-    {
-        for (auto& pair : c_EventTypeMap)
-            if (pair.codeStr == code)
-                return (EventType)pair.code;
-
-        CORE_VERIFY(false);
-        return EventType::None;
-    }
-
-    constexpr std::span<const CodeStrPair> EventTypeMap() { return std::span<const CodeStrPair>(c_EventTypeMap, std::size(c_EventTypeMap)); }
-
-    constexpr CodeStrPair c_EventCategoryMap[] = {
-        { (int)EventCategory::None,          "None"           },
-        { (int)EventCategory::Keyboard,      "Keyboard"       },
-        { (int)EventCategory::Mouse,         "Mouse"          },
-        { (int)EventCategory::Gamepad,       "Gamepad"        },
-        { (int)EventCategory::Window,        "Window"         },
-    };
-
-    constexpr std::span<const CodeStrPair> EventCategoryMap() { return std::span<const CodeStrPair>(c_EventCategoryMap, std::size(c_EventCategoryMap)); }
-
-    constexpr std::string_view ToString(EventCategory code) { return c_EventCategoryMap[int(code)].codeStr; }
-
-    constexpr EventCategory FromStringToEventCategory(std::string_view code)
-    {
-        for (auto& pair : c_EventCategoryMap)
-            if (pair.codeStr == code)
-                return (EventCategory)pair.code;
-
-        CORE_VERIFY(false);
-        return EventCategory::None;
-    }
-
-    constexpr int64_t c_KeyBindingsVersion = 1;
-
-    void Input::SerializeKeyBindings(const std::filesystem::path& filePath)
-    {
-        std::ofstream file(filePath);
-        if (!file.is_open())
-        {
-            LOG_ERROR("Input::SerializeKeyBindings : Unable to open file for writing, {}", filePath.string());
-            return;
-        }
-
-        std::ostringstream os;
-        os << "{\n";
-        os << "\t\"version\" : " << c_KeyBindingsVersion << ",\n";
-        os << "\t\"bindings\" : [\n";
-
-        for (int bindingIndex = 0; auto& [key, desc] : Input::GetKeyBindings())
-        {
-            if (bindingIndex != 0) os << ",\n"; bindingIndex++;
-
-            os << "\t\t{\n";
-            os << "\t\t\t\"name\" : \"" << desc.name << "\",\n";
-            os << "\t\t\t\"modifiers\" : [ ";
-            bool firstMod = true;
-            if (desc.modifiers & Modifier::Shift) { os << (firstMod ? "" : ", ") << "\"" << Modifier::ToString(Modifier::Shift) << "\"";  firstMod = false; }
-            if (desc.modifiers & Modifier::Control) { os << (firstMod ? "" : ", ") << "\"" << Modifier::ToString(Modifier::Control) << "\"";  firstMod = false; }
-            if (desc.modifiers & Modifier::Alt) { os << (firstMod ? "" : ", ") << "\"" << Modifier::ToString(Modifier::Alt) << "\"";  firstMod = false; }
-            if (desc.modifiers & Modifier::Super) { os << (firstMod ? "" : ", ") << "\"" << Modifier::ToString(Modifier::Super) << "\"";  firstMod = false; }
-            os << " ],\n";
-
-            if(desc.code != 0)
-            {
-                if (desc.eventCategory == EventCategory::Keyboard)
-                    os << "\t\t\t\"code\" : \"" << Key::ToString(desc.code) << "\",\n";
-                if (desc.eventCategory == EventCategory::Mouse)
-                    os << "\t\t\t\"code\" : \"" << MouseKey::ToString(desc.code) << "\",\n";
-            }
-
-            os << "\t\t\t\"eventType\" : \"" << ToString(desc.eventType) << "\",\n";
-            os << "\t\t\t\"eventCategory\" : \"" << ToString(desc.eventCategory) << "\"\n";
-            os << "\t\t}";
-        }
-
-        os << "\n\t]\n";
-        os << "}\n";
-
-        file << os.str();
-    }
-
-    bool Input::DeserializeKeyBindings(const std::filesystem::path& filePath)
-    {
-        if (!std::filesystem::exists(filePath))
-        {
-            LOG_ERROR("Input::DeserializeKeyBindings : Unable to open file for reading, {}", filePath.string());
-            return false;
-        }
-
-        static simdjson::dom::parser parser;
-        auto doc = parser.load(filePath.string());
-
-        // Files saved before versioning have no "version" field, so they count as version 0
-        int64_t version = 0;
-        if (auto v = doc["version"].get_int64(); !v.error())
-            version = v.value();
-
-        if (version > c_KeyBindingsVersion)
-        {
-            LOG_ERROR("Input::DeserializeKeyBindings : {} was saved by a newer version of the app (file version {}, supported {})", filePath.string(), version, c_KeyBindingsVersion);
-                
-            return false;
-        }
-
-        // Future migrations go here, oldest first, for example:
-        // if (version < 2) { ...convert fields from the version 1 layout... }
-
-        if (doc["bindings"].error())
-            return false;
-
-        auto bindings = doc["bindings"].get_array();
-        if (bindings.error())
-            return true;
-
-        bool res = true;
-
-        for (auto desc : bindings)
-        {
-            auto modifiers = desc["modifiers"].get_array();
-            uint8_t mods = 0;
-            if (!modifiers.error())
-            {
-                for (auto m : modifiers)
-                {
-                    std::string_view s = m.get_string().value();
-                    if (s == Modifier::ToString(Modifier::Shift))        mods |= Modifier::Shift;
-                    else if (s == Modifier::ToString(Modifier::Control)) mods |= Modifier::Control;
-                    else if (s == Modifier::ToString(Modifier::Alt))     mods |= Modifier::Alt;
-                    else if (s == Modifier::ToString(Modifier::Super))   mods |= Modifier::Super;
-                }
-            }
-
-            const char* name = !desc["name"].error() ? desc["name"].get_c_str().value() : "";
-            EventType eventType = !desc["eventType"].error() ? FromStringToEventType(desc["eventType"].get_c_str().value()) : EventType::None;
-            EventCategory eventCategory = !desc["eventCategory"].error() ? FromStringToEventCategory(desc["eventCategory"].get_c_str().value()) : EventCategory::None;
-
-            uint16_t code = 0;
-            if (eventCategory == EventCategory::Keyboard)
-                code = !desc["code"].error() ? Key::FromString(desc["code"].get_c_str().value()) : 0;
-            if (eventCategory == EventCategory::Mouse)
-                code = !desc["code"].error() ? MouseKey::FromString(desc["code"].get_c_str().value()) : 0;
-
-            bool invalid = std::string_view(name).empty() || eventType == EventType::None || eventCategory == EventCategory::None || (code == 0 && mods == 0);
-            if (!invalid)
-            {
-                Input::RegisterKeyBinding({
-                    .name = name,
-                    .modifiers = mods,
-                    .code = code,
-                    .eventType = eventType,
-                    .eventCategory = eventCategory,
-                });
-            }
-            else
-            {
-                LOG_ERROR("Invalid Key Binding : name {}, eventType {}, eventCategory {}, code {}, modifiers {}", name, (int)eventType, (int)eventCategory, code, mods);
-                res = false;
-            }
-        }
-
-        return res;
     }
 
     namespace FileSystem {
