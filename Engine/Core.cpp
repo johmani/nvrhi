@@ -36,6 +36,7 @@
 #endif
 #if defined(CORE_PLATFORM_LINUX)
 #  include <unistd.h>
+#  include <time.h>
 #endif
 
 #if defined(CORE_PLATFORM_WINDOWS) && CORE_FORCE_DISCRETE_GPU
@@ -400,7 +401,7 @@ namespace Core {
                 }
                 else
                 {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    OS::SleepSeconds(0.01);
                 }
 
                 if (!headlessDevice)
@@ -420,7 +421,7 @@ namespace Core {
                     nextFrameTime = now;
 
                 double remaining = nextFrameTime - Application::GetTime();
-                std::this_thread::sleep_for(std::chrono::duration<double>(remaining));
+                OS::SleepSeconds(remaining);
             }
 
             Profiler::EndFrame();
@@ -428,6 +429,12 @@ namespace Core {
             CORE_PROFILE_FRAME();
         }
     }
+
+    void Timer::Reset() { start = Application::GetTime(); }
+    float Timer::ElapsedSeconds() const { return float(Application::GetTime() - start); }
+    float Timer::ElapsedMilliseconds() const { return float((Application::GetTime() - start) * 1e3); }
+    float Timer::ElapsedMicroseconds() const { return float((Application::GetTime() - start) * 1e6); }
+    float Timer::ElapsedNanoseconds() const { return float((Application::GetTime() - start) * 1e9); }
 
     ApplicationContext::ApplicationContext(const ApplicationDesc& desc)
         : applicationDesc(desc)

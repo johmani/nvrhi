@@ -14,7 +14,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <format>
 #include <functional>
 #include <future>
@@ -260,14 +259,14 @@ namespace Core {
 
     struct Timer
     {
-        std::chrono::time_point<std::chrono::high_resolution_clock> start;
+        double start;
 
         inline Timer() { Reset(); }
-        inline void Reset() { start = std::chrono::high_resolution_clock::now(); }
-        inline float ElapsedSeconds() const { return std::chrono::duration_cast<std::chrono::duration<float>>(std::chrono::high_resolution_clock::now() - start).count(); }
-        inline float ElapsedMilliseconds() const { return std::chrono::duration<float, std::milli>(std::chrono::high_resolution_clock::now() - start).count(); }
-        inline float ElapsedMicroseconds() const { return std::chrono::duration<float, std::micro>(std::chrono::high_resolution_clock::now() - start).count(); }
-        inline float ElapsedNanoseconds() const { return std::chrono::duration<float, std::nano>(std::chrono::high_resolution_clock::now() - start).count(); }
+        CORE_API void Reset();
+        CORE_API float ElapsedSeconds() const;
+        CORE_API float ElapsedMilliseconds() const;
+        CORE_API float ElapsedMicroseconds() const;
+        CORE_API float ElapsedNanoseconds() const;
     };
 
     struct Random
@@ -1820,7 +1819,15 @@ namespace Core {
         CORE_API void RemoveEnvVar(const char* var);
 
         CORE_API void RefreshTimeZone();
-        CORE_API std::tm LocalTime(std::time_t t);
+        struct DateTime
+        {
+            int year, month, day;       // month and day start at 1
+            int hour, minute, second;
+            int weekDay;                // 0 is Sunday
+        };
+
+        CORE_API DateTime LocalTime(int64_t unixSeconds);
+        CORE_API void SleepSeconds(double seconds);
     }
 }
 

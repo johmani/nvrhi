@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include <unistd.h>
 #include <dlfcn.h>
 
@@ -44,6 +45,37 @@ String Core::Modules::SharedLib::GetError() noexcept
 
     auto description = dlerror();
     return (description == nullptr) ? "Unknown error (dlerror failed)" : description;
+}
+
+double Core::Application::GetTime()
+{
+    timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    static const timespec s_Start = now;
+
+    return double(now.tv_sec - s_Start.tv_sec) + double(now.tv_nsec - s_Start.tv_nsec) * 1e-9;
+}
+
+Core::OS::DateTime Core::OS::LocalTime(int64_t unixSeconds)
+{
+    const time_t seconds = (time_t)unixSeconds;
+    tm local = {};
+    if (!localtime_r(&seconds, &local))
+        return {};
+
+    return { local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec, local.tm_wday };
+}
+
+void Core::OS::SleepSeconds(double seconds)
+{
+    if (seconds <= 0.0)
+        return;
+
+    timespec remaining;
+    remaining.tv_sec = (time_t)seconds;
+    remaining.tv_nsec = (long)((seconds - (double)remaining.tv_sec) * 1e9);
+
+    while (nanosleep(&remaining, &remaining) == -1 && errno == EINTR) {}
 }
 
 void Core::OS::SetEnvVar(const char* var, const char* value)

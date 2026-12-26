@@ -2044,12 +2044,30 @@ void Core::OS::RefreshTimeZone()
     _tzset();
 }
 
-std::tm Core::OS::LocalTime(std::time_t t)
+Core::OS::DateTime Core::OS::LocalTime(int64_t unixSeconds)
 {
-    std::tm out{};
-    localtime_s(&out, &t);
+    // FILETIME counts 100 ns ticks since 1601
+    const uint64_t ticks = (uint64_t)(unixSeconds + 11644473600ll) * 10000000ull;
+    const FILETIME file = { (DWORD)ticks, (DWORD)(ticks >> 32) };
 
-    return out;
+    SYSTEMTIME utc, local;
+    if (!FileTimeToSystemTime(&file, &utc) || !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local))
+        return {};
+
+    return { local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond, local.wDayOfWeek };
+}
+
+void Core::OS::SleepSeconds(double seconds)
+{
+    if (seconds <= 0.0)
+        return;
+
+    const double milliseconds = seconds * 1000.0;
+    DWORD count = (DWORD)milliseconds;
+    if (count < milliseconds)
+        count++;
+
+    Sleep(count);
 }
 
 void Core::ErrorMessage(const char* s)
@@ -2945,17 +2963,16 @@ namespace Core {
 
     double Application::GetTime()
     {
-        static LARGE_INTEGER s_Frequency = {};
-        static LARGE_INTEGER s_Start = {};
-        if (!s_Frequency.QuadPart)
+        struct Clock
         {
-            QueryPerformanceFrequency(&s_Frequency);
-            QueryPerformanceCounter(&s_Start);
-        }
+            LARGE_INTEGER frequency, start;
+            Clock() { QueryPerformanceFrequency(&frequency); QueryPerformanceCounter(&start); }
+        };
+        static const Clock s_Clock;
 
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);
-        return double(now.QuadPart - s_Start.QuadPart) / double(s_Frequency.QuadPart);
+        return double(now.QuadPart - s_Clock.start.QuadPart) / double(s_Clock.frequency.QuadPart);
     }
 
     bool Input::IsKeyDown(const KeyCode key)
