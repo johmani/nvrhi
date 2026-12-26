@@ -237,22 +237,6 @@ namespace Core {
         return (size + alignment - 1) & ~(alignment - 1);
     }
 
-    template<typename T>
-    using Scope = std::unique_ptr<T>;
-    template<typename T, typename ... Args>
-    constexpr Scope<T> CreateScope(Args&& ... args)
-    {
-        return std::make_unique<T>(std::forward<Args>(args)...);
-    }
-
-    template<typename T>
-    using Ref = std::shared_ptr<T>;
-    template<typename T, typename ... Args>
-    constexpr Ref<T> CreateRef(Args&& ... args)
-    {
-        return std::make_shared<T>(std::forward<Args>(args)...);
-    }
-
     struct Random64
     {
         uint64_t id;
@@ -1377,6 +1361,7 @@ namespace Core {
 
             uint32_t loadOrder;
             bool shutDown = false;
+            bool shuttingDown = false;
             inline static uint32_t currentLoadOrder = 0;
 
             ModuleData() = delete;
@@ -1387,7 +1372,8 @@ namespace Core {
         CORE_API bool IsModuleLoaded(ModuleHandle handle);
         CORE_API bool UnloadModule(ModuleHandle handle);
         void ShutdownModule(ModuleData& moduleData); // calls OnModuleShutdown once, keeps the library loaded
-        CORE_API Ref<ModuleData> GetModuleData(ModuleHandle handle);
+        // the pointer is valid until the module is unloaded
+        CORE_API ModuleData* GetModuleData(ModuleHandle handle);
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -1558,7 +1544,7 @@ namespace Core {
         Window mainWindow;
        
         LayerStack layerStack;
-        HashMap<Modules::ModuleHandle, Ref<Modules::ModuleData>> modules;
+        HashMap<Modules::ModuleHandle, Modules::ModuleData*> modules; // owned
 
         bool blockingEventsUntilNextFrame = false;
 

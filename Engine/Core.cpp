@@ -515,8 +515,7 @@ namespace Core {
             auto it = modules.find(handle);
             if (it != modules.end())
             {
-                Ref<Modules::ModuleData> moduleData = it->second;
-                Modules::ShutdownModule(*moduleData);
+                Modules::ShutdownModule(*it->second);
             }
         }
 
@@ -527,7 +526,20 @@ namespace Core {
         dropJobs();
 
         for (auto& [loadOrder, handle] : unloadOrder)
-            modules.erase(handle);
+        {
+            auto it = modules.find(handle);
+            if (it != modules.end())
+            {
+                Modules::ModuleData* moduleData = it->second;
+                modules.erase(handle);
+                delete moduleData;
+            }
+        }
+
+        // modules loaded by a shutdown callback
+        for (auto& [handle, moduleData] : modules)
+            delete moduleData;
+        modules.clear();
 
         // the swap chain must be destroyed before its device
         mainWindow.Destroy();
@@ -875,13 +887,14 @@ namespace Core {
 
             auto& c = GetAppContext();
 
-            Ref<ModuleData> newModule = CreateRef<ModuleData>(filePath);
             ModuleHandle handle = hashValue(filePath);
             if (c.modules.find(handle) != c.modules.end())
             {
-                LOG_WARN("Module %s has already been loaded.", newModule->name.c_str());
+                LOG_WARN("Module %.*s has already been loaded.", (int)filePath.size(), filePath.data());
                 return false;
             }
+
+            ModuleData* newModule = new ModuleData(filePath);
 
             if (newModule->lib.IsLoaded())
             {
@@ -889,12 +902,18 @@ namespace Core {
                 if (func)
                 {
                     func();
-                    c.modules[handle] = newModule;
+
+                    // OnModuleLoaded may have loaded this file again
+                    if (c.modules.find(handle) != c.modules.end())
+                        delete newModule;
+                    else
+                        c.modules[handle] = newModule;
                     return true;
                 }
             }
 
             LOG_ERROR("LoadModule failed: OnModuleLoaded function not found in module %s.", newModule->name.c_str());
+            delete newModule;
             return false;
         }
 
@@ -916,10 +935,12 @@ namespace Core {
                 return;
             moduleData.shutDown = true;
 
+            moduleData.shuttingDown = true;
             if (auto func = moduleData.lib.GetFunction<void()>("OnModuleShutdown"))
                 func();
             else
                 LOG_WARN("Module %s does not define an OnModuleShutdown function.", moduleData.name.c_str());
+            moduleData.shuttingDown = false;
         }
 
         bool UnloadModule(ModuleHandle handle)
@@ -935,17 +956,25 @@ namespace Core {
                 return false;
             }
 
-            Ref<ModuleData> moduleData = it->second;
+            ModuleData* moduleData = it->second;
+
+            // its code is running, so it can not be unloaded now
+            if (moduleData->shuttingDown)
+            {
+                LOG_ERROR("UnloadModule failed: Module %s is shutting down.", moduleData->name.c_str());
+                return false;
+            }
 
             ShutdownModule(*moduleData);
 
             // shutdown may have changed the map, so the iterator is not reused
             c.modules.erase(handle);
+            delete moduleData;
 
             return true;
         }
 
-        Ref<ModuleData> GetModuleData(ModuleHandle handle)
+        ModuleData* GetModuleData(ModuleHandle handle)
         {
             CORE_PROFILE_FUNCTION();
 
