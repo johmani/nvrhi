@@ -304,17 +304,15 @@ bool VKDeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapte
         //adapterInfo.adapter = physicalDevice;
         adapterInfo.dedicatedVideoMemory = 0;
 
-        Core::RHI::AdapterInfo::UUID uuid;
-        static_assert(uuid.size() == idProperties.deviceUUID.size());
-        memcpy(uuid.data(), idProperties.deviceUUID.data(), uuid.size());
-        adapterInfo.uuid = uuid;
+        static_assert(sizeof(adapterInfo.uuid.bytes) == sizeof(idProperties.deviceUUID));
+        memcpy(adapterInfo.uuid.bytes, idProperties.deviceUUID.data(), sizeof(adapterInfo.uuid.bytes));
+        adapterInfo.uuidValid = true;
 
         if (idProperties.deviceLUIDValid)
         {
-            Core::RHI::AdapterInfo::LUID luid;
-            static_assert(luid.size() == idProperties.deviceLUID.size());
-            memcpy(luid.data(), idProperties.deviceLUID.data(), luid.size());
-            adapterInfo.luid = luid;
+            static_assert(sizeof(adapterInfo.luid.bytes) == sizeof(idProperties.deviceLUID));
+            memcpy(adapterInfo.luid.bytes, idProperties.deviceLUID.data(), sizeof(adapterInfo.luid.bytes));
+            adapterInfo.luidValid = true;
         }
 
         // Go through the memory types to figure out the amount of VRAM on this physical device.

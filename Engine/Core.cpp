@@ -81,7 +81,7 @@ namespace Core {
 #if CORE_LOG_LEVEL > 0
 
     static void* s_File = nullptr;
-    static std::mutex s_Mutex;
+    static Mutex s_Mutex;
     static String s_ClientName;
 
 #ifdef CORE_PLATFORM_WINDOWS
@@ -109,7 +109,7 @@ namespace Core {
         String console = formatString("%s[%s] %s: %s\033[0m%s", colors[level], time.c_str(), name.c_str(), s, c_NewLine);
         String line = formatString("[%s] [%s] %s: %s%s", time.c_str(), levels[level], name.c_str(), s, c_NewLine);
 
-        std::lock_guard lock(s_Mutex);
+        LockGuard lock(s_Mutex);
 
         void* output = FileSystem::StandardOutput();
         if (output)
@@ -326,7 +326,7 @@ namespace Core {
                     // jobs queued while these run wait for the next frame
                     size_t count = 0;
                     {
-                        std::scoped_lock<std::mutex> lock(mainThreadQueueMutex);
+                        LockGuard lock(mainThreadQueueMutex);
                         const size_t queued = mainThreadQueue.size();
                         count = queued < mainThreadMaxJobsPerFrame ? queued : mainThreadMaxJobsPerFrame;
                     }
@@ -335,7 +335,7 @@ namespace Core {
                     {
                         Jops::MainThreadJob job;
                         {
-                            std::scoped_lock<std::mutex> lock(mainThreadQueueMutex);
+                            LockGuard lock(mainThreadQueueMutex);
                             job = mainThreadQueue.front();
                             mainThreadQueue.pop();
                         }
@@ -574,7 +574,7 @@ namespace Core {
         void SubmitToMainThread(JobFunction function, void* userData)
         {
             auto& c = GetAppContext();
-            std::scoped_lock<std::mutex> lock(c.mainThreadQueueMutex);
+            LockGuard lock(c.mainThreadQueueMutex);
             CORE_ASSERT(function);
             c.mainThreadQueue.push({ function, userData });
         }

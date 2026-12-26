@@ -23,8 +23,6 @@
 #include <iterator>
 #include <limits>
 #include <memory>
-#include <mutex>
-#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -1178,7 +1176,7 @@ namespace Core {
 
         struct DeviceDesc : public DeviceInstanceDesc
         {
-            std::array<nvrhi::GraphicsAPI, BackendCount()> api;
+            StaticArray<nvrhi::GraphicsAPI, BackendCount()> api;
 
             bool enableNvrhiValidationLayer = false;
             bool enableRayTracingExtensions = false;
@@ -1202,16 +1200,18 @@ namespace Core {
 
         struct AdapterInfo
         {
-            using UUID = std::array<uint8_t, 16>;
-            using LUID = std::array<uint8_t, 8>;
+            struct UUID { uint8_t bytes[16]; };
+            struct LUID { uint8_t bytes[8]; };
 
             String name;
             uint32_t vendorID = 0;
             uint32_t deviceID = 0;
             uint64_t dedicatedVideoMemory = 0;
 
-            std::optional<UUID> uuid;
-            std::optional<LUID> luid;
+            UUID uuid = {};
+            LUID luid = {};
+            bool uuidValid = false;
+            bool luidValid = false;
 
             //void* adapter = nullptr;
         };
@@ -1554,7 +1554,7 @@ namespace Core {
 #endif // ENABLE_JOPES
         uint32_t mainThreadMaxJobsPerFrame = 1;
         Queue<Jops::MainThreadJob> mainThreadQueue;
-        std::mutex mainThreadQueueMutex;
+        Mutex mainThreadQueueMutex;
 
         // profiler
         Array<Profiler::CPURecord> cpuProfilerRecords;

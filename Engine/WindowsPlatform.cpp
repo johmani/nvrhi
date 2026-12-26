@@ -263,10 +263,9 @@ bool DX11DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdap
         adapterInfo.deviceID = desc.DeviceId;
         adapterInfo.dedicatedVideoMemory = desc.DedicatedVideoMemory;
 
-        Core::RHI::AdapterInfo::LUID luid;
-        static_assert(luid.size() == sizeof(desc.AdapterLuid));
-        memcpy(luid.data(), &desc.AdapterLuid, luid.size());
-        adapterInfo.luid = luid;
+        static_assert(sizeof(adapterInfo.luid.bytes) == sizeof(desc.AdapterLuid));
+        memcpy(adapterInfo.luid.bytes, &desc.AdapterLuid, sizeof(adapterInfo.luid.bytes));
+        adapterInfo.luidValid = true;
 
         outAdapters.push_back(::move(adapterInfo));
     }
@@ -719,10 +718,9 @@ bool DX12DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdap
         adapterInfo.deviceID = desc.DeviceId;
         adapterInfo.dedicatedVideoMemory = desc.DedicatedVideoMemory;
 
-        Core::RHI::AdapterInfo::LUID luid;
-        static_assert(luid.size() == sizeof(desc.AdapterLuid));
-        memcpy(luid.data(), &desc.AdapterLuid, luid.size());
-        adapterInfo.luid = luid;
+        static_assert(sizeof(adapterInfo.luid.bytes) == sizeof(desc.AdapterLuid));
+        memcpy(adapterInfo.luid.bytes, &desc.AdapterLuid, sizeof(adapterInfo.luid.bytes));
+        adapterInfo.luidValid = true;
 
         outAdapters.push_back(::move(adapterInfo));
     }
