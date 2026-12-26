@@ -465,12 +465,17 @@ namespace Core {
         mainThreadQueue = {};
 
         // unload modules, last loaded first
-        std::vector<std::pair<uint32_t, Modules::ModuleHandle>> unloadOrder;
+        Array<Pair<uint32, Modules::ModuleHandle>> unloadOrder;
         unloadOrder.reserve(modules.size());
         for (auto& [handle, moduleData] : modules)
-            unloadOrder.emplace_back(moduleData->loadOrder, handle);
+        {
+            size_t index = 0;
+            while (index < unloadOrder.size() && unloadOrder[index].first > moduleData->loadOrder)
+                index++;
 
-        std::sort(unloadOrder.rbegin(), unloadOrder.rend());
+            Pair<uint32, Modules::ModuleHandle> entry(moduleData->loadOrder, handle);
+            unloadOrder.insert(index, entry);
+        }
 
         for (auto& [loadOrder, handle] : unloadOrder)
             Modules::UnloadModule(handle);
@@ -484,7 +489,8 @@ namespace Core {
         {
             if (manager)
             {
-                nvrhi::waitForIdle(manager->GetDevice());
+                nvrhi::Device* device = manager->GetDevice();
+                nvrhi::waitForIdle(device);
                 delete manager;
             }
         }

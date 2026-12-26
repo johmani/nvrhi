@@ -1,10 +1,8 @@
-module;
+#include "Core/Core.h"
 
 #include <sys/wait.h>
 #include <unistd.h>
 #include <dlfcn.h>
-
-module HE;
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -15,46 +13,46 @@ module HE;
 using NativeHandleType = void*;
 using NativeSymbolType = void*;
 
-void* HE::Modules::SharedLib::Open(const char* path) noexcept
+void* Core::Modules::SharedLib::Open(const char* path) noexcept
 {
-    HE_PROFILE_FUNCTION();
+    CORE_PROFILE_FUNCTION();
 
     return dlopen(path, RTLD_NOW | RTLD_LOCAL);
 }
 
-void* HE::Modules::SharedLib::GetSymbolAddress(void* handle, const char* name) noexcept
+void* Core::Modules::SharedLib::GetSymbolAddress(void* handle, const char* name) noexcept
 {
     return dlsym((NativeHandleType)handle, name);
 }
 
-void HE::Modules::SharedLib::Close(void* handle) noexcept
+void Core::Modules::SharedLib::Close(void* handle) noexcept
 {
-    HE_PROFILE_FUNCTION();
+    CORE_PROFILE_FUNCTION();
 
-    dlclose((NativeHandleType)lib);
+    dlclose((NativeHandleType)handle);
 }
 
-std::string HE::Modules::SharedLib::GetError() noexcept
+std::string Core::Modules::SharedLib::GetError() noexcept
 {
-    HE_PROFILE_FUNCTION();
+    CORE_PROFILE_FUNCTION();
 
     auto description = dlerror();
     return (description == nullptr) ? "Unknown error (dlerror failed)" : description;
 }
 
-void HE::OS::SetEnvVar(const char* var, const char* value)
+void Core::OS::SetEnvVar(const char* var, const char* value)
 {
     NOT_YET_IMPLEMENTED();
 }
 
-void HE::OS::RemoveEnvVar(const char* var)
+void Core::OS::RemoveEnvVar(const char* var)
 {
     NOT_YET_IMPLEMENTED();
 }
 
-bool HE::FileSystem::Open(const std::filesystem::path& path)
+bool Core::FileSystem::Open(const std::filesystem::path& path)
 {
-    HE_PROFILE_FUNCTION();
+    CORE_PROFILE_FUNCTION();
 
     const char* args[] { "xdg-open", path.c_str(), NULL };
     pid_t pid = fork();
@@ -74,7 +72,7 @@ bool HE::FileSystem::Open(const std::filesystem::path& path)
     }
 }
 
-std::filesystem::path HE::FileSystem::GetAppDataPath(const std::string& appName, AppDataType type)
+std::filesystem::path Core::FileSystem::GetAppDataPath(const std::string& appName, AppDataType type)
 {
     NOT_YET_IMPLEMENTED();
     return {};
