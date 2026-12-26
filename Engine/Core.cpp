@@ -475,12 +475,16 @@ namespace Core {
         gpuProfilerRecords.clear();
 
         // queued and running jobs may execute code from a module, running jobs can still queue more
+        auto dropJobs = [this]()
+        {
 #ifdef ENABLE_JOPES
-        executor.wait_for_all();
+            executor.wait_for_all();
 #endif // ENABLE_JOPES
-        mainThreadQueue = {};
+            mainThreadQueue = {};
+        };
+        dropJobs();
 
-        // unload modules, last loaded first
+        // modules shut down last loaded first
         Array<Pair<uint32, Modules::ModuleHandle>> unloadOrder;
         unloadOrder.reserve(modules.size());
         for (auto& [handle, moduleData] : modules)
@@ -493,10 +497,25 @@ namespace Core {
             unloadOrder.insert(index, entry);
         }
 
+        // shut down every module, so each one can pop and delete its own layers
         for (auto& [loadOrder, handle] : unloadOrder)
-            Modules::UnloadModule(handle);
+        {
+            auto it = modules.find(handle);
+            if (it != modules.end())
+            {
+                Ref<Modules::ModuleData> moduleData = it->second;
+                Modules::ShutdownModule(*moduleData);
+            }
+        }
 
+        // layers still on the stack may come from a module, so delete them while the libraries are loaded
         layerStack.Clear();
+
+        // shutdown and detach may have queued more work
+        dropJobs();
+
+        for (auto& [loadOrder, handle] : unloadOrder)
+            modules.erase(handle);
 
         // the swap chain must be destroyed before its device
         mainWindow.Destroy();
@@ -878,6 +897,18 @@ namespace Core {
             return false;
         }
 
+        void ShutdownModule(ModuleData& moduleData)
+        {
+            if (moduleData.shutDown)
+                return;
+            moduleData.shutDown = true;
+
+            if (auto func = moduleData.lib.GetFunction<void()>("OnModuleShutdown"))
+                func();
+            else
+                LOG_WARN("Module %s does not define an OnModuleShutdown function.", moduleData.name.c_str());
+        }
+
         bool UnloadModule(ModuleHandle handle)
         {
             CORE_PROFILE_FUNCTION();
@@ -893,16 +924,10 @@ namespace Core {
 
             Ref<ModuleData> moduleData = it->second;
 
-            if (auto func = moduleData->lib.GetFunction<void()>("OnModuleShutdown"))
-            {
-                func();
-            }
-            else
-            {
-                LOG_WARN("UnloadModule failed: Module %s does not define an OnModuleShutdown function.", moduleData->name.c_str());
-            }
+            ShutdownModule(*moduleData);
 
-            c.modules.erase(it);
+            // shutdown may have changed the map, so the iterator is not reused
+            c.modules.erase(handle);
 
             return true;
         }

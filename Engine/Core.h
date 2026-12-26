@@ -1377,6 +1377,7 @@ namespace Core {
             SharedLib lib;
 
             uint32_t loadOrder;
+            bool shutDown = false;
             inline static uint32_t currentLoadOrder = 0;
 
             ModuleData() = delete;
@@ -1386,6 +1387,7 @@ namespace Core {
         CORE_API bool LoadModule(StringView filePath);
         CORE_API bool IsModuleLoaded(ModuleHandle handle);
         CORE_API bool UnloadModule(ModuleHandle handle);
+        void ShutdownModule(ModuleData& moduleData); // calls OnModuleShutdown once, keeps the library loaded
         CORE_API Ref<ModuleData> GetModuleData(ModuleHandle handle);
     }
 
