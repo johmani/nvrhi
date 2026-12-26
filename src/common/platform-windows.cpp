@@ -1,9 +1,47 @@
-// Windows-specific runtime code for CORE_NO_CRT builds: heap, entry point, compiler hooks
+// Windows-specific runtime code: threads, plus heap, entry point and compiler hooks for CORE_NO_CRT builds
 #include <nvrhi/common/core.h>
 
-#if defined(CORE_NO_CRT) && defined(_WIN32)
+#if defined(_WIN32)
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
+
+//////////////////////////////////////////////////////////////////////////
+// Threads
+//////////////////////////////////////////////////////////////////////////
+
+static DWORD WINAPI threadEntry(void* parameter)
+{
+    Thread* thread = (Thread*)parameter;
+    thread->function(thread->userData);
+    return 0;
+}
+
+void Thread::start(void (*inFunction)(void*), void* inUserData)
+{
+    CORE_ASSERT(!handle);
+    function = inFunction;
+    userData = inUserData;
+    handle = CreateThread(nullptr, 0, threadEntry, this, 0, nullptr);
+    CORE_ASSERT(handle);
+}
+
+void Thread::join()
+{
+    if (!handle)
+        return;
+
+    WaitForSingleObject(handle, INFINITE);
+    CloseHandle(handle);
+    handle = nullptr;
+}
+
+uint32 hardwareThreadCount() { return GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); }
+
+#ifdef CORE_NO_CRT
+
 #pragma comment(lib, "kernel32.lib")
 
 #if defined(_MSC_VER)
@@ -107,6 +145,8 @@ extern "C" void WinMainCRTStartup()
 #endif
     ExitProcess((UINT)WinMain(GetModuleHandleA(nullptr), nullptr, GetCommandLineA(), SW_SHOWDEFAULT));
 }
+
+#endif
 
 #endif
 

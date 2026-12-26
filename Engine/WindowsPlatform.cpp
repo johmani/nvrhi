@@ -1702,94 +1702,97 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
         return;
     }
 
+    thread.join(); // a watcher that failed or exited on its own
+
     running = true;
+    thread.start([](void* watcher) { ((FileWatcher*)watcher)->Watch(); }, this);
+}
 
-    thread = std::thread([this]() {
+void Core::FileSystem::FileWatcher::Watch()
+{
+    const bool isDir = IsDirectory(target);
+    const String directory(isDir ? StringView(target) : pathParent(target));
+    Array<wchar_t> dirW;
+    ToWide(directory, dirW);
 
-        const bool isDir = IsDirectory(target);
-        const String directory(isDir ? StringView(target) : pathParent(target));
-        Array<wchar_t> dirW;
-        ToWide(directory, dirW);
+    dirHandle = CreateFileW(
+        dirW.data(),
+        FILE_LIST_DIRECTORY,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS,
+        nullptr
+    );
 
-        dirHandle = CreateFileW(
-            dirW.data(),
-            FILE_LIST_DIRECTORY,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+    if (dirHandle == INVALID_HANDLE_VALUE)
+    {
+        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.c_str(), GetLastError());
+        running = false;
+        return;
+    }
+
+    BYTE buffer[8192];
+    DWORD bytesReturned = 0;
+
+    while (running)
+    {
+        DWORD bytesReturned = 0;
+        BOOL success = ReadDirectoryChangesW(
+            dirHandle,
+            buffer,
+            sizeof(buffer),
+            watchSubtree,
+            FILE_NOTIFY_CHANGE_FILE_NAME |
+            FILE_NOTIFY_CHANGE_DIR_NAME |
+            FILE_NOTIFY_CHANGE_ATTRIBUTES |
+            //FILE_NOTIFY_CHANGE_SIZE |
+            FILE_NOTIFY_CHANGE_LAST_WRITE,
+            &bytesReturned,
             nullptr,
-            OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS,
             nullptr
         );
 
-        if (dirHandle == INVALID_HANDLE_VALUE)
+        if (!success)
         {
-            LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.c_str(), GetLastError());
-            running = false;
-            return;
+            DWORD err = GetLastError();
+            if (err == ERROR_OPERATION_ABORTED) break;
+            LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: %lu", err);
+            break;
         }
 
-        BYTE buffer[8192];
-        DWORD bytesReturned = 0;
+        FILE_NOTIFY_INFORMATION* fni = reinterpret_cast<FILE_NOTIFY_INFORMATION*>(buffer);
 
-        while (running)
+        do
         {
-            DWORD bytesReturned = 0;
-            BOOL success = ReadDirectoryChangesW(
-                dirHandle,
-                buffer,
-                sizeof(buffer),
-                watchSubtree,
-                FILE_NOTIFY_CHANGE_FILE_NAME |
-                FILE_NOTIFY_CHANGE_DIR_NAME |
-                FILE_NOTIFY_CHANGE_ATTRIBUTES |
-                //FILE_NOTIFY_CHANGE_SIZE |
-                FILE_NOTIFY_CHANGE_LAST_WRITE,
-                &bytesReturned,
-                nullptr,
-                nullptr
-            );
+            String name = ToUtf8(fni->FileName, fni->FileNameLength / sizeof(WCHAR));
 
-            if (!success)
-            {
-                DWORD err = GetLastError();
-                if (err == ERROR_OPERATION_ABORTED) break;
-                LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: %lu", err);
+            String changedPath = pathJoin(directory, name);
+            auto event = static_cast<FileWatcherEvent>(fni->Action);
+
+            if ((isDir || pathFileName(changedPath) == pathFileName(target)))
+                callback(changedPath, event, userData);
+
+            if (fni->NextEntryOffset == 0) 
                 break;
-            }
+            
+            fni = reinterpret_cast<FILE_NOTIFY_INFORMATION*>(reinterpret_cast<BYTE*>(fni) + fni->NextEntryOffset);
 
-            FILE_NOTIFY_INFORMATION* fni = reinterpret_cast<FILE_NOTIFY_INFORMATION*>(buffer);
+        } while (true);
+    }
 
-            do
-            {
-                String name = ToUtf8(fni->FileName, fni->FileNameLength / sizeof(WCHAR));
-
-                String changedPath = pathJoin(directory, name);
-                auto event = static_cast<FileWatcherEvent>(fni->Action);
-
-                if ((isDir || pathFileName(changedPath) == pathFileName(target)))
-                    callback(changedPath, event, userData);
-
-                if (fni->NextEntryOffset == 0) 
-                    break;
-                
-                fni = reinterpret_cast<FILE_NOTIFY_INFORMATION*>(reinterpret_cast<BYTE*>(fni) + fni->NextEntryOffset);
-
-            } while (true);
-        }
-
-        if (dirHandle != INVALID_HANDLE_VALUE)
-        {
-            CloseHandle(dirHandle);
-            dirHandle = INVALID_HANDLE_VALUE;
-        }
-    });
+    if (dirHandle != INVALID_HANDLE_VALUE)
+    {
+        CloseHandle(dirHandle);
+        dirHandle = INVALID_HANDLE_VALUE;
+    }
 }
 
 void Core::FileSystem::FileWatcher::Stop()
 {
     CORE_PROFILE_FUNCTION();
 
-    if (!running)
+    if (!thread.handle)
         return;
 
     running = false;
@@ -1797,8 +1800,7 @@ void Core::FileSystem::FileWatcher::Stop()
     if (dirHandle != INVALID_HANDLE_VALUE)
         CancelIoEx(dirHandle, nullptr);
 
-    if (thread.joinable())
-        thread.join();
+    thread.join();
 
     callback = nullptr;
     userData = nullptr;

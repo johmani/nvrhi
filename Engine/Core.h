@@ -24,7 +24,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -1454,7 +1453,7 @@ namespace Core {
         bool pauseOnFocusLoss = false;
         bool allowMultipleWindows = true;
         int frameRateLimit = 0;
-        uint32_t workersNumber = std::thread::hardware_concurrency() - 1;
+        uint32_t workersNumber = hardwareThreadCount() - 1;
         String logFile = "Core";
     };
 
@@ -1641,7 +1640,7 @@ namespace Core {
 
             // internals
             String target;
-            std::thread thread;
+            Thread thread;
             bool running = false;
             Callback callback = nullptr;
             void* userData = nullptr;
@@ -1652,6 +1651,7 @@ namespace Core {
 
             CORE_API void Start(StringView target, bool watchSubtree, Callback callback, void* userData);
             CORE_API void Stop();
+            void Watch(); // thread body
         };
 
         enum PathType

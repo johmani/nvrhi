@@ -88,7 +88,7 @@ extern "C"
 #endif
 
 //////////////////////////////////////////////////////////////////////////
-// Threading: atomics, Mutex
+// Threading: atomics, Mutex, Thread
 //////////////////////////////////////////////////////////////////////////
 
 inline uint32 atomicIncrement(volatile uint32* ptr)
@@ -166,6 +166,24 @@ struct LockGuard
     LockGuard(const LockGuard&) = delete;
     LockGuard& operator=(const LockGuard&) = delete;
 };
+
+// must not move while running
+struct Thread
+{
+    void* handle = nullptr;
+    void (*function)(void*) = nullptr;
+    void* userData = nullptr;
+
+    Thread() {}
+    Thread(const Thread&) = delete;
+    Thread& operator=(const Thread&) = delete;
+    ~Thread() { CORE_ASSERT(!handle); }
+
+    void start(void (*inFunction)(void*), void* inUserData);
+    void join(); // does nothing if not started
+};
+
+uint32 hardwareThreadCount();
 
 //////////////////////////////////////////////////////////////////////////
 // Memory
