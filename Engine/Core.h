@@ -958,7 +958,13 @@ namespace Core {
     struct String64
     {
         char data[64];
-        inline operator std::string_view() const { return { data, sizeof(data) }; }
+        inline operator StringView() const
+        {
+            size_t length = 0;
+            while (length < sizeof(data) && data[length])
+                length++;
+            return StringView(data, length);
+        }
     };
 
 #endif // ENABLE_WINDOW_EVENTS
@@ -1018,8 +1024,8 @@ namespace Core {
 
     struct WindowDesc
     {
-        std::string title = "Hydra Engine";
-        std::string iconFilePath;
+        String title = "Hydra Engine";
+        String iconFilePath;
         uint32_t width = 0, height = 0;
         int minWidth = -1, minHeight = -1;
         int maxWidth = -1, maxHeight = -1;
@@ -1130,7 +1136,7 @@ namespace Core {
         CORE_API void Destroy();
         CORE_API void Init(const WindowDesc& windowDesc);
         CORE_API void* GetNativeHandle();
-        CORE_API void SetTitle(const std::string_view& title);
+        CORE_API void SetTitle(StringView title);
         CORE_API void Maximize();
         CORE_API void Minimize();
         CORE_API void Restore();
@@ -1216,7 +1222,7 @@ namespace Core {
             using UUID = std::array<uint8_t, 16>;
             using LUID = std::array<uint8_t, 8>;
 
-            std::string name;
+            String name;
             uint32_t vendorID = 0;
             uint32_t deviceID = 0;
             uint64_t dedicatedVideoMemory = 0;
@@ -1241,7 +1247,7 @@ namespace Core {
             virtual SwapChain* CreateSwapChain(const SwapChainDesc& swapChainDesc, void* windowHandle) = 0;
             virtual bool EnumerateAdapters(std::vector<AdapterInfo>& outAdapters) = 0;
             virtual nvrhi::Device* GetDevice() const = 0;
-            virtual std::string_view GetRendererString() const = 0;
+            virtual StringView GetRendererString() const = 0;
             virtual bool CreateInstanceInternal() = 0;
             virtual bool CreateDevice() = 0;
             virtual void ReportLiveObjects() {}
@@ -1281,8 +1287,8 @@ namespace Core {
 
         struct ShaderMacro
         {
-            std::string_view name;
-            std::string_view definition;
+            const char* name;
+            const char* definition;
         };
 
         CORE_API nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc);
@@ -1391,7 +1397,7 @@ namespace Core {
 
         struct CPURecord
         {
-            std::string_view name;
+            StringView name;
             float lastWrite = 0.0f;
             int depth = 0;
             float delta = 0.0f;
@@ -1401,7 +1407,7 @@ namespace Core {
 
         struct GPURecord
         {
-            std::string_view name;
+            StringView name;
             float lastWrite = 0.0f;
             int depth = 0;
             nvrhi::TimerQueryHandle tq[2];
@@ -1414,11 +1420,11 @@ namespace Core {
 
         struct CPUScope
         {
-            std::string_view name;
+            StringView name;
             float start;
             int index = 0;
 
-            CORE_API CPUScope(std::string_view pName);
+            CORE_API CPUScope(StringView pName);
             CORE_API ~CPUScope();
         };
 
@@ -1426,18 +1432,18 @@ namespace Core {
         {
             nvrhi::Device* device;
             nvrhi::CommandList* commandList;
-            std::string_view name;
+            StringView name;
             int index = 0;
 
-            CORE_API GPUScope(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, std::string_view pName);
+            CORE_API GPUScope(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName);
             CORE_API ~GPUScope();
         };
 
         void BeginFrame();
         void EndFrame();
-        CORE_API void CPUBegin(std::string_view pName);
+        CORE_API void CPUBegin(StringView pName);
         CORE_API void CPUEnd();
-        CORE_API void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, std::string_view pName);
+        CORE_API void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName);
         CORE_API void GPUEnd();
     }
 
@@ -1645,10 +1651,10 @@ namespace Core {
         };
 
         CORE_API HttpResult HttpGet(
-            std::string_view host, 
-            std::string_view path, 
-            std::string_view headers, 
-            std::string& body, 
+            StringView host, 
+            StringView path, 
+            StringView headers, 
+            String& body, 
             uint64_t maxSize = ~uint64_t(0), 
             const std::atomic<bool>* cancel = nullptr
         );
@@ -1763,7 +1769,7 @@ namespace Core {
 
         struct FontInfo 
         {
-            std::string filePath;
+            String filePath;
             uint16_t xHeight = 0;
             uint16_t designUnitsPerEm = 0;
         };
@@ -1789,8 +1795,8 @@ namespace Core {
         CORE_API void QueryTheme(bool& light, uint32_t& accent);
         CORE_API AccentPalette QueryAccentPalette();
 
-        CORE_API std::string QuerySystemFontFamilyName();
-        CORE_API FontInfo QueryFont(const std::string& family, int weight, bool italic);
+        CORE_API String QuerySystemFontFamilyName();
+        CORE_API FontInfo QueryFont(StringView family, int weight, bool italic);
         CORE_API float FontSizeForXHeight(const FontInfo& fontInfo, float targetXHeightPx);
 
         CORE_API void GetCommandLineUtf8(Array<String>& arguments); // Windows, argv of main is not UTF-8

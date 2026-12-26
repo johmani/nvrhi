@@ -731,7 +731,7 @@ namespace Core {
                 std::vector<ShaderMake::ShaderConstant> constants;
                 constants.reserve(pDefines->size());
                 for (const ShaderMacro& define : *pDefines)
-                    constants.emplace_back(define.name.data(), define.definition.data());
+                    constants.emplace_back(define.name, define.definition);
 
                 if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
                 {
@@ -767,7 +767,7 @@ namespace Core {
                 std::vector<ShaderMake::ShaderConstant> constants;
                 constants.reserve(pDefines->size());
                 for (const ShaderMacro& define : *pDefines)
-                    constants.emplace_back(define.name.data(), define.definition.data());
+                    constants.emplace_back(define.name, define.definition);
 
                 if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
                 {
@@ -1257,7 +1257,7 @@ namespace Core {
 
     namespace Profiler {
    
-        CPUScope::CPUScope(std::string_view pName)
+        CPUScope::CPUScope(StringView pName)
             : name(pName)
             , start((float)Application::GetTime())
         {
@@ -1286,7 +1286,7 @@ namespace Core {
             ctx.cpuProfilerDepth--;
         }
 
-        GPUScope::GPUScope(nvrhi::Device * pDevice, nvrhi::CommandList * pCommandList, std::string_view pName)
+        GPUScope::GPUScope(nvrhi::Device * pDevice, nvrhi::CommandList * pCommandList, StringView pName)
             : device(pDevice)
             , commandList(pCommandList)
             , name(pName)
@@ -1392,7 +1392,7 @@ namespace Core {
             }
         }
 
-        void CPUBegin(std::string_view pName)
+        void CPUBegin(StringView pName)
         {
             GetAppContext().cpuProfilerStack.emplace(pName);
         }
@@ -1402,7 +1402,7 @@ namespace Core {
             GetAppContext().cpuProfilerStack.pop();
         }
 
-        void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, std::string_view pName)
+        void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName)
         {
             GetAppContext().gpuProfilerStack.emplace(pDevice, pCommandList, pName);
         }

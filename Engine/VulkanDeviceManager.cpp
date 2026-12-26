@@ -124,7 +124,7 @@ struct VKDeviceManager : public Core::RHI::DeviceManager
     bool CreateInstance();
     bool CreateInstanceInternal();
     bool CreateDevice() override;
-    std::string_view GetRendererString() const override;
+    StringView GetRendererString() const override;
     bool IsVulkanInstanceExtensionEnabled(const char* extensionName) const override;
     bool IsVulkanDeviceExtensionEnabled(const char* extensionName) const override;
     bool IsVulkanLayerEnabled(const char* layerName) const override;
@@ -607,7 +607,7 @@ bool VKDeviceManager::CreateDevice()
     return true;
 }
 
-std::string_view VKDeviceManager::GetRendererString() const { return rendererString; }
+StringView VKDeviceManager::GetRendererString() const { return StringView(rendererString.data(), rendererString.size()); }
 
 bool VKDeviceManager::IsVulkanInstanceExtensionEnabled(const char* extensionName) const
 {

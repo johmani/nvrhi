@@ -53,6 +53,28 @@
 #pragma comment(lib, "version.lib")
 
 //////////////////////////////////////////////////////////////////////////
+// UTF-8 / UTF-16
+//////////////////////////////////////////////////////////////////////////
+
+static void ToWide(StringView text, Array<wchar_t>& out)
+{
+    int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
+    out.clear();
+    out.resize((size_t)length + 1);
+    if (length)
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), length);
+}
+
+static String ToUtf8(const wchar_t* text, size_t size)
+{
+    int length = size ? WideCharToMultiByte(CP_UTF8, 0, text, (int)size, nullptr, 0, nullptr, nullptr) : 0;
+    Array<char> out((size_t)length);
+    if (length)
+        WideCharToMultiByte(CP_UTF8, 0, text, (int)size, out.data(), length, nullptr, nullptr);
+    return String(out.data(), out.size());
+}
+
+//////////////////////////////////////////////////////////////////////////
 // D3D11
 //////////////////////////////////////////////////////////////////////////
 #ifdef NVRHI_HAS_D3D11
@@ -99,10 +121,10 @@ struct DX11DeviceManager : public Core::RHI::DeviceManager
     Microsoft::WRL::ComPtr<ID3D11Device>        device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> immediateContext;
     nvrhi::DeviceHandle                     nvrhiDevice;
-    std::string                             rendererString;
+    String                                  rendererString;
 
     ~DX11DeviceManager();
-    std::string_view GetRendererString() const override { return rendererString; }
+    StringView GetRendererString() const override { return rendererString; }
     nvrhi::Device* GetDevice() const override { return nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
     void ReportLiveObjects() override;
@@ -110,7 +132,7 @@ struct DX11DeviceManager : public Core::RHI::DeviceManager
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
 
-    static std::string GetAdapterName(DXGI_ADAPTER_DESC const& aDesc);
+    static String GetAdapterName(DXGI_ADAPTER_DESC const& aDesc);
     static bool IsNvDeviceID(UINT id) { return id == 0x10DE; }
 };
 
@@ -344,15 +366,10 @@ bool DX11DeviceManager::CreateDevice()
     return true;
 }
 
-std::string DX11DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
+String DX11DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
 {
     size_t length = wcsnlen(aDesc.Description, _countof(aDesc.Description));
-
-    std::string name;
-    name.resize(length);
-    WideCharToMultiByte(CP_ACP, 0, aDesc.Description, int(length), name.data(), int(name.size()), nullptr, nullptr);
-
-    return name;
+    return ToUtf8(aDesc.Description, length);
 }
 
 Core::RHI::DeviceManager* Core::RHI::CreateD3D11() { return new DX11DeviceManager(); }
@@ -481,11 +498,11 @@ struct DX12DeviceManager : public Core::RHI::DeviceManager
     nvrhi::RefCountPtr<ID3D12CommandQueue> copyQueue;
     nvrhi::RefCountPtr<IDXGIAdapter>       dxgiAdapter;
     nvrhi::DeviceHandle                    nvrhiDevice;
-    std::string                            rendererString;
+    String                                 rendererString;
 
     ~DX12DeviceManager();
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
-    std::string_view GetRendererString() const override;
+    StringView GetRendererString() const override;
     nvrhi::IDevice* GetDevice() const override;
     void ReportLiveObjects() override;
     bool EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& outAdapters) override;
@@ -493,7 +510,7 @@ struct DX12DeviceManager : public Core::RHI::DeviceManager
     bool CreateDevice() override;
     
     static bool IsNvDeviceID(UINT id);
-    static std::string GetAdapterName(DXGI_ADAPTER_DESC const& aDesc);
+    static String GetAdapterName(DXGI_ADAPTER_DESC const& aDesc);
 };
 
 struct DX12SwapChain : public Core::SwapChain
@@ -538,7 +555,7 @@ DX12DeviceManager::~DX12DeviceManager()
         ReportLiveObjects();
     }
 
-    rendererString.clear();
+    rendererString = "";
     nvrhiDevice = nullptr;
     graphicsQueue = nullptr;
     computeQueue = nullptr;
@@ -652,7 +669,7 @@ Core::SwapChain* DX12DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
     return dx12SwapChain;
 }
 
-std::string_view DX12DeviceManager::GetRendererString() const { return rendererString; }
+StringView DX12DeviceManager::GetRendererString() const { return rendererString; }
 
 nvrhi::IDevice* DX12DeviceManager::GetDevice() const { return nvrhiDevice; }
 
@@ -880,15 +897,10 @@ bool DX12DeviceManager::CreateDevice()
 
 bool DX12DeviceManager::IsNvDeviceID(UINT id) { return id == 0x10DE; }
 
-std::string DX12DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
+String DX12DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
 {
     size_t length = wcsnlen(aDesc.Description, _countof(aDesc.Description));
-
-    std::string name;
-    name.resize(length);
-    WideCharToMultiByte(CP_ACP, 0, aDesc.Description, int(length), name.data(), int(name.size()), nullptr, nullptr);
-
-    return name;
+    return ToUtf8(aDesc.Description, length);
 }
 
 Core::RHI::DeviceManager* Core::RHI::CreateD3D12() { return new DX12DeviceManager(); }
@@ -1177,7 +1189,7 @@ namespace Core::Audio
 //////////////////////////////////////////////////////////////////////////
 
 template<size_t N>
-bool Widen(std::string_view s, wchar_t(&out)[N])
+bool Widen(StringView s, wchar_t(&out)[N])
 {
     if (s.size() >= N)
         return false;
@@ -1200,9 +1212,9 @@ struct HttpHandle
     explicit operator bool() const { return handle != nullptr; }
 };
 
-Core::Http::HttpResult Core::Http::HttpGet(std::string_view host, std::string_view path, std::string_view headers, std::string& body, uint64_t maxSize, const std::atomic<bool>* cancel)
+Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, StringView headers, String& body, uint64_t maxSize, const std::atomic<bool>* cancel)
 {
-    body.clear();
+    body = "";
 
     wchar_t hostW[256], pathW[512], headersW[256];
     if (!Widen(host, hostW) || !Widen(path, pathW) || (!headers.empty() && !Widen(headers, headersW)))
@@ -1249,8 +1261,12 @@ Core::Http::HttpResult Core::Http::HttpGet(std::string_view host, std::string_vi
     {
         if (expected > maxSize)
             return HttpResult::TooLarge;
-        body.reserve(expected);
     }
+
+    // collected here, because String reallocates on every append
+    Array<char> received;
+    if (hasLength)
+        received.reserve(expected);
 
     char chunk[32768];
     DWORD read = 0;
@@ -1260,8 +1276,6 @@ Core::Http::HttpResult Core::Http::HttpGet(std::string_view host, std::string_vi
         const bool cancelledWhileReading = cancel && cancel->load();
         if (cancelledWhileReading)
         {
-            body.clear();
-            body.shrink_to_fit();
             return HttpResult::Cancelled;
         }
 
@@ -1269,11 +1283,22 @@ Core::Http::HttpResult Core::Http::HttpGet(std::string_view host, std::string_vi
             return HttpResult::ReadFailed;
         if (read == 0)
             break;
-        if (body.size() + read > maxSize)
+        const size_t offset = received.size();
+        const size_t total = offset + read;
+        if (total > maxSize)
             return HttpResult::TooLarge;
 
-        body.append(chunk, read);
+        if (total > received.capacity())
+        {
+            const size_t doubled = received.capacity() * 2;
+            received.reserve(doubled > total ? doubled : total);
+        }
+        received.resize(total);
+        for (DWORD i = 0; i < read; i++)
+            received[offset + i] = chunk[i];
     }
+
+    body = String(received.data(), received.size());
 
     if (hasLength && body.size() != expected)
         return HttpResult::Incomplete;
@@ -1288,24 +1313,6 @@ Core::Http::HttpResult Core::Http::HttpGet(std::string_view host, std::string_vi
 
 using NativeHandleType = HINSTANCE;
 using NativeSymbolType = FARPROC;
-
-static void ToWide(StringView text, Array<wchar_t>& out)
-{
-    int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
-    out.clear();
-    out.resize((size_t)length + 1);
-    if (length)
-        MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), length);
-}
-
-static String ToUtf8(const wchar_t* text, size_t size)
-{
-    int length = size ? WideCharToMultiByte(CP_UTF8, 0, text, (int)size, nullptr, 0, nullptr, nullptr) : 0;
-    Array<char> out((size_t)length);
-    if (length)
-        WideCharToMultiByte(CP_UTF8, 0, text, (int)size, out.data(), length, nullptr, nullptr);
-    return String(out.data(), out.size());
-}
 
 // false if the variable is not set
 static bool ReadEnvironment(const wchar_t* name, String& value)
@@ -1931,16 +1938,17 @@ Core::OS::AccentPalette Core::OS::QueryAccentPalette()
     return palette;
 }
 
-std::string Core::OS::QuerySystemFontFamilyName()
+String Core::OS::QuerySystemFontFamilyName()
 {
-    NONCLIENTMETRICSA ncm = { sizeof(ncm) };
-    if (!SystemParametersInfoA(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0))
-        return "";
+    NONCLIENTMETRICSW ncm = { sizeof(ncm) };
+    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0))
+        return {};
 
-    return std::string(ncm.lfMessageFont.lfFaceName);
+    const size_t length = wcsnlen(ncm.lfMessageFont.lfFaceName, LF_FACESIZE);
+    return ToUtf8(ncm.lfMessageFont.lfFaceName, length);
 }
 
-Core::OS::FontInfo Core::OS::QueryFont(const std::string& family, int weight, bool italic)
+Core::OS::FontInfo Core::OS::QueryFont(StringView family, int weight, bool italic)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -1949,13 +1957,8 @@ Core::OS::FontInfo Core::OS::QueryFont(const std::string& family, int weight, bo
 
     Core::OS::FontInfo info{};
 
-    int familyLength = MultiByteToWideChar(CP_UTF8, 0, family.c_str(), -1, nullptr, 0);
-    if (familyLength == 0)
-        return info;
-
-    std::wstring wfamily(familyLength, L'\0');
-    if (MultiByteToWideChar(CP_UTF8, 0, family.c_str(), -1, wfamily.data(), familyLength) == 0)
-        return info;
+    Array<wchar_t> wfamily;
+    ToWide(family, wfamily);
 
     Microsoft::WRL::ComPtr<IDWriteFactory> factory;
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(factory.GetAddressOf()))))
@@ -1967,7 +1970,7 @@ Core::OS::FontInfo Core::OS::QueryFont(const std::string& family, int weight, bo
 
     UINT32 index = 0;
     BOOL exists = FALSE;
-    if (FAILED(collection->FindFamilyName(wfamily.c_str(), &index, &exists)) || !exists)
+    if (FAILED(collection->FindFamilyName(wfamily.data(), &index, &exists)) || !exists)
         return info;
 
     Microsoft::WRL::ComPtr<IDWriteFontFamily> fontFamily;
@@ -2014,22 +2017,11 @@ Core::OS::FontInfo Core::OS::QueryFont(const std::string& family, int weight, bo
     if (FAILED(localLoader->GetFilePathLengthFromKey(refKey, refKeySize, &pathLength)))
         return info;
 
-    std::wstring wpath(pathLength + 1, L'\0');
+    Array<wchar_t> wpath((size_t)pathLength + 1);
     if (FAILED(localLoader->GetFilePathFromKey(refKey, refKeySize, wpath.data(), pathLength + 1)))
         return info;
 
-    wpath.resize(pathLength);
-
-    int utf8Length = WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, nullptr, 0, nullptr, nullptr);
-    if (utf8Length == 0)
-        return info;
-
-    std::string path(utf8Length, '\0');
-    if (WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, path.data(), utf8Length, nullptr, nullptr) == 0)
-        return info;
-
-    path.pop_back();
-    info.filePath = std::move(path);
+    info.filePath = ToUtf8(wpath.data(), pathLength);
 
     return info;
 }
@@ -2764,7 +2756,7 @@ namespace Core {
         int y = desc.centered ? area.top + (monitorHeight - height) / 2 : CW_USEDEFAULT;
 
         Array<wchar_t> title;
-        ToWide(StringView(desc.title.data(), desc.title.size()), title);
+        ToWide(desc.title, title);
 
         DWORD style = GetStyle(desc);
         HWND hWnd = CreateWindowExW(WS_EX_APPWINDOW, c_WindowClassName, title.data(), style, x, y, width, height, nullptr, nullptr, instance, this);
@@ -2825,15 +2817,15 @@ namespace Core {
         }
     }
 
-    void Window::SetTitle(const std::string_view& title)
+    void Window::SetTitle(StringView title)
     {
         if (desc.title == title)
             return;
 
-        desc.title = title;
+        desc.title = String(title);
 
         Array<wchar_t> wide;
-        ToWide(StringView(title.data(), title.size()), wide);
+        ToWide(title, wide);
         SetWindowTextW((HWND)handle, wide.data());
     }
 
