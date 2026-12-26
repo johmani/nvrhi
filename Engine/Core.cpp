@@ -323,21 +323,25 @@ namespace Core {
                 {
                     CORE_PROFILE_SCOPE_NC("ExecuteMainThreadQueue", 0xAA0000);
 
-                    // jobs run without the lock, so they can submit more
-                    Array<std::function<void()>> jobs;
+                    // jobs queued while these run wait for the next frame
+                    size_t count = 0;
                     {
                         std::scoped_lock<std::mutex> lock(mainThreadQueueMutex);
-                        Array<std::function<void()>> remaining;
-                        for (size_t i = 0; i < mainThreadQueue.size(); i++)
-                        {
-                            auto& target = i < mainThreadMaxJobsPerFrame ? jobs : remaining;
-                            target.push_back(::move(mainThreadQueue[i]));
-                        }
-                        mainThreadQueue = ::move(remaining);
+                        const size_t queued = mainThreadQueue.size();
+                        count = queued < mainThreadMaxJobsPerFrame ? queued : mainThreadMaxJobsPerFrame;
                     }
 
-                    for (auto& job : jobs)
+                    for (size_t i = 0; i < count; i++)
+                    {
+                        std::function<void()> job;
+                        {
+                            std::scoped_lock<std::mutex> lock(mainThreadQueueMutex);
+                            job = ::move(mainThreadQueue.front());
+                            mainThreadQueue.pop();
+                        }
+                        // without the lock, so the job can submit more
                         job();
+                    }
                 }
 
                 if (!shouldPause)
@@ -559,7 +563,7 @@ namespace Core {
         {
             auto& c = GetAppContext();
             std::scoped_lock<std::mutex> lock(c.mainThreadQueueMutex);
-            c.mainThreadQueue.push_back(function);
+            c.mainThreadQueue.push(function);
         }
     }
 
@@ -1446,14 +1450,14 @@ namespace Core {
             CPUMarker marker;
             marker.start = (float)Application::GetTime();
             marker.index = BeginCPURecord(pName);
-            GetAppContext().cpuProfilerStack.push_back(marker);
+            GetAppContext().cpuProfilerStack.push(marker);
         }
 
         void CPUEnd()
         {
             auto& stack = GetAppContext().cpuProfilerStack;
-            const CPUMarker marker = stack.back();
-            stack.pop_back();
+            const CPUMarker marker = stack.top();
+            stack.pop();
             EndCPURecord(marker.index, marker.start);
         }
 
@@ -1463,14 +1467,14 @@ namespace Core {
             marker.device = pDevice;
             marker.commandList = pCommandList;
             marker.index = BeginGPURecord(pDevice, pCommandList, pName);
-            GetAppContext().gpuProfilerStack.push_back(marker);
+            GetAppContext().gpuProfilerStack.push(marker);
         }
 
         void GPUEnd()
         {
             auto& stack = GetAppContext().gpuProfilerStack;
-            const GPUMarker marker = stack.back();
-            stack.pop_back();
+            const GPUMarker marker = stack.top();
+            stack.pop();
             EndGPURecord(marker.device, marker.commandList, marker.index);
         }
     }

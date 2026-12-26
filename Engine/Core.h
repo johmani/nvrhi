@@ -1555,18 +1555,18 @@ namespace Core {
         tf::Executor executor;
 #endif // ENABLE_JOPES
         uint32_t mainThreadMaxJobsPerFrame = 1;
-        Array<std::function<void()>> mainThreadQueue;
+        Queue<std::function<void()>> mainThreadQueue;
         std::mutex mainThreadQueueMutex;
 
         // profiler
         std::vector<Profiler::CPURecord> cpuProfilerRecords;
-        Array<Profiler::CPUMarker> cpuProfilerStack;
+        Stack<Profiler::CPUMarker> cpuProfilerStack;
         int cpuProfilerRecordCount = 0;
         int cpuProfilerDepth = 0;
         int cpuProfilerIndex = 0;
 
         std::vector<Profiler::GPURecord> gpuProfilerRecords;
-        Array<Profiler::GPUMarker> gpuProfilerStack;
+        Stack<Profiler::GPUMarker> gpuProfilerStack;
         int gpuProfilerRecordCount = 0;
         int gpuProfilerDepth = 0;
         int gpuProfilerIndex = 0;
