@@ -590,7 +590,7 @@ namespace Core {
         virtual EventType GetEventType() const = 0;
         virtual EventCategory GetCategory() const = 0;
         virtual const char* GetName() const = 0;
-        virtual std::string ToString() const { return GetName(); }
+        virtual String ToString() const { return GetName(); }
     };
 
     template<typename T, typename F>
@@ -604,7 +604,6 @@ namespace Core {
         return false;
     }
 
-    inline std::ostream& operator<<(std::ostream& os, const Event& e) { return os << e.ToString(); }
 
     //////////////////////////////////////////////////////////////////////////
     // Application Events
@@ -616,11 +615,9 @@ namespace Core {
 
         WindowResizeEvent(uint32_t pWidth, uint32_t pHeight) : width(pWidth), height(pHeight) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "WindowResizeEvent: " << width << ", " << height;
-            return ss.str();
+            return formatString("WindowResizeEvent: %u, %u", width, height);
         }
 
         EVENT_CLASS_TYPE(WindowResize)
@@ -642,15 +639,15 @@ namespace Core {
 
         WindowDropEvent(const char** pPaths, int pPathCount) : paths(pPaths), count(pPathCount) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-
-            ss << "WindowDropEvent: " << paths << "\n";
+            String text = "WindowDropEvent:\n";
             for (int i = 0; i < count; i++)
-                ss << paths[i] << "\n";
-
-            return ss.str();
+            {
+                text += paths[i];
+                text += "\n";
+            }
+            return text;
         }
 
         EVENT_CLASS_TYPE(WindowDrop)
@@ -663,11 +660,9 @@ namespace Core {
 
         WindowContentScaleEvent(float sx, float sy) : scaleX(sx), scaleY(sy) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "WindowContentScaleEvent: " << scaleX << ", " << scaleY;
-            return ss.str();
+            return formatString("WindowContentScaleEvent: %f, %f", scaleX, scaleY);
         }
 
         EVENT_CLASS_TYPE(WindowContentScale)
@@ -680,11 +675,9 @@ namespace Core {
 
         WindowMaximizeEvent(bool pMaximized) : maximized(pMaximized) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "WindowMaximizeEvent: " << (maximized ? "maximized" : "restored");
-            return ss.str();
+            return formatString("WindowMaximizeEvent: %s", maximized ? "maximized" : "restored");
         }
 
         EVENT_CLASS_TYPE(WindowMaximize)
@@ -697,11 +690,9 @@ namespace Core {
 
         WindowMinimizeEvent(bool minimized) : minimized(minimized) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "WindowMinimizeEvent: " << (minimized ? "true" : "false");
-            return ss.str();
+            return formatString("WindowMinimizeEvent: %s", minimized ? "true" : "false");
         }
 
         EVENT_CLASS_TYPE(WindowMinimized)
@@ -714,11 +705,9 @@ namespace Core {
 
         WindowFocusEvent(bool focused) : focused(focused) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "WindowFocusEvent: " << (focused ? "true" : "false");
-            return ss.str();
+            return formatString("WindowFocusEvent: %s", focused ? "true" : "false");
         }
 
         EVENT_CLASS_TYPE(WindowFocus)
@@ -736,11 +725,9 @@ namespace Core {
         {
         }
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "WindowThemeChangeEvent: " << (light ? "light" : "dark");
-            return ss.str();
+            return formatString("WindowThemeChangeEvent: %s", light ? "light" : "dark");
         }
 
         EVENT_CLASS_TYPE(WindowThemeChange)
@@ -758,11 +745,9 @@ namespace Core {
 
         KeyPressedEvent(const KeyCode pKeycode, bool pIsRepeat = false) : keyCode(pKeycode), isRepeat(pIsRepeat) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "KeyPressedEvent: " << keyCode << " (repeat = " << (isRepeat ? "true" : "false") << ")";
-            return ss.str();
+            return formatString("KeyPressedEvent: %u (repeat = %s)", keyCode, isRepeat ? "true" : "false");
         }
 
         EVENT_CLASS_TYPE(KeyPressed)
@@ -775,11 +760,9 @@ namespace Core {
 
         KeyReleasedEvent(const KeyCode pKeyCode) : keyCode(pKeyCode) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "KeyReleasedEvent: " << keyCode;
-            return ss.str();
+            return formatString("KeyReleasedEvent: %u", keyCode);
         }
 
         EVENT_CLASS_CATEGORY(Keyboard)
@@ -792,11 +775,9 @@ namespace Core {
 
         KeyTypedEvent(const uint32_t pCodePoint) : codePoint(pCodePoint) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "KeyTypedEvent: " << static_cast<char>(codePoint);
-            return ss.str();
+            return formatString("KeyTypedEvent: %c", (char)codePoint);
         }
 
         EVENT_CLASS_TYPE(KeyTyped)
@@ -813,11 +794,9 @@ namespace Core {
 
         MouseMovedEvent(const float pX, const float pY) : x(pX), y(pY) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "MouseMovedEvent: " << x << ", " << y;
-            return ss.str();
+            return formatString("MouseMovedEvent: %f, %f", x, y);
         }
 
         EVENT_CLASS_TYPE(MouseMoved)
@@ -830,11 +809,9 @@ namespace Core {
 
         MouseEnterEvent(const bool pEntered) : entered(pEntered) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "MouseEnterEvent: " << entered;
-            return ss.str();
+            return formatString("MouseEnterEvent: %d", entered);
         }
 
         EVENT_CLASS_TYPE(MouseEnter)
@@ -847,11 +824,9 @@ namespace Core {
 
         MouseScrolledEvent(const float pXOffset, const float pYOffset) : xOffset(pXOffset), yOffset(pYOffset) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "MouseScrolledEvent: " << xOffset << ", " << yOffset;
-            return ss.str();
+            return formatString("MouseScrolledEvent: %f, %f", xOffset, yOffset);
         }
 
         EVENT_CLASS_TYPE(MouseScrolled)
@@ -864,11 +839,9 @@ namespace Core {
 
         MouseButtonPressedEvent(const MouseCode pButton) : button(pButton) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "MouseButtonPressedEvent: " << button;
-            return ss.str();
+            return formatString("MouseButtonPressedEvent: %u", button);
         }
 
         EVENT_CLASS_TYPE(MouseButtonPressed)
@@ -881,11 +854,9 @@ namespace Core {
 
         MouseButtonReleasedEvent(const MouseCode pButton) : button(pButton) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "MouseButtonReleasedEvent: " << button;
-            return ss.str();
+            return formatString("MouseButtonReleasedEvent: %u", button);
         }
 
         EVENT_CLASS_TYPE(MouseButtonReleased)
@@ -904,11 +875,9 @@ namespace Core {
 
         GamepadAxisMovedEvent(JoystickCode joystickCode, GamepadAxisCode axisCode, const float pX, const float pY) : joystickId(joystickCode), axisCode(axisCode), x(pX), y(pY) {}
 
-        std::string ToString() const override
+        String ToString() const override
         {
-            std::stringstream ss;
-            ss << "GamepadAxisMovedEvent: Joystick : " << joystickId << ", value : " << x << "," << y;
-            return ss.str();
+            return formatString("GamepadAxisMovedEvent: Joystick : %u, value : %f,%f", joystickId, x, y);
         }
 
         EVENT_CLASS_TYPE(GamepadAxisMoved)
@@ -922,11 +891,9 @@ namespace Core {
 
         GamepadButtonPressedEvent(JoystickCode pJoystickCode, const GamepadCode pButton) : joystickCode(pJoystickCode), button(pButton) {}
 
-        virtual std::string ToString() const override
+        virtual String ToString() const override
         {
-            std::stringstream ss;
-            ss << "GamepadButtonPressedEvent: Joystick : " << joystickCode << ", button : " << button;
-            return ss.str();
+            return formatString("GamepadButtonPressedEvent: Joystick : %u, button : %u", joystickCode, button);
         }
 
         EVENT_CLASS_TYPE(GamepadButtonPressed)
@@ -940,11 +907,9 @@ namespace Core {
 
         GamepadButtonReleasedEvent(JoystickCode joystickCode, const GamepadCode button) : joystickCode(joystickCode), button(button) {}
 
-        virtual std::string ToString() const override
+        virtual String ToString() const override
         {
-            std::stringstream ss;
-            ss << "GamepadButtonReleasedEvent: Joystick : " << joystickCode << ", button : " << button;
-            return ss.str();
+            return formatString("GamepadButtonReleasedEvent: Joystick : %u, button : %u", joystickCode, button);
         }
 
         EVENT_CLASS_TYPE(GamepadButtonReleased)
@@ -958,11 +923,9 @@ namespace Core {
 
         GamepadConnectedEvent(JoystickCode joystickCode, bool connected) : joystickCode(joystickCode), connected(connected) {}
 
-        virtual std::string ToString() const override
+        virtual String ToString() const override
         {
-            std::stringstream ss;
-            ss << "GamepadConnectedEvent: Joystick : " << joystickCode << ", state : " << (connected ? "Connected" : "Disconnected");
-            return ss.str();
+            return formatString("GamepadConnectedEvent: Joystick : %u, state : %s", joystickCode, connected ? "Connected" : "Disconnected");
         }
 
         EVENT_CLASS_TYPE(GamepadConnected)
