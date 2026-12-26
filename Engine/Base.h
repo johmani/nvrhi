@@ -93,13 +93,13 @@
     inline bool operator ==(T a, uint32_t b) { return uint32_t(a) == b; }   \
     inline bool operator !=(T a, uint32_t b) { return uint32_t(a) != b; }
 
-#define NOT_YET_IMPLEMENTED() LOG_ERROR("{0}, {1}, {2} not implemented yet\n", __FILE__, __LINE__ ,__func__); CORE_VERIFY(false)
+#define NOT_YET_IMPLEMENTED() LOG_ERROR("%s, %d, %s not implemented yet\n", __FILE__, __LINE__, __func__); CORE_VERIFY(false)
 
 //////////////////////////////////////////////////////////////////////////
 // Log
 //////////////////////////////////////////////////////////////////////////
 
-#define CORE_LOG_IMPL(fn, ...) Core::Log::fn(std::format(__VA_ARGS__).c_str())
+#define CORE_LOG_IMPL(fn, ...) Core::Log::fn(formatString(__VA_ARGS__).c_str())
 
 #if CORE_LOG_LEVEL >= 5
 #define LOG_TRACE(...)      CORE_LOG_IMPL(Trace, __VA_ARGS__)
@@ -131,7 +131,7 @@
 #define LOG_CRITICAL(...)
 #endif
 
-#define CORE_ERROR_MESSAGE(...) Core::ErrorMessage(std::format(__VA_ARGS__).c_str())
+#define CORE_ERROR_MESSAGE(...) Core::ErrorMessage(formatString(__VA_ARGS__).c_str())
 
 //////////////////////////////////////////////////////////////////////////
 // Assert && Verify
@@ -146,9 +146,9 @@
 #   error "Platform doesn't support debugbreak yet!"
 #endif
 
-#define CORE_INTERNAL_ASSERT_IMPL(check, msg, ...) { if(!(check)) { LOG_ERROR(msg, __VA_ARGS__); CORE_DEBUGBREAK(); } }
-#define CORE_INTERNAL_ASSERT_WITH_MSG(check, ...) CORE_INTERNAL_ASSERT_IMPL(check, "Check failed: {}", __VA_ARGS__)
-#define CORE_INTERNAL_ASSERT_NO_MSG(check) CORE_INTERNAL_ASSERT_IMPL(check, "Check '{}' failed at {}:{}", CORE_STRINGIFY_MACRO(check), std::filesystem::path(__FILE__).filename().string(), __LINE__)
+#define CORE_INTERNAL_ASSERT_IMPL(check, ...) { if(!(check)) { LOG_ERROR(__VA_ARGS__); CORE_DEBUGBREAK(); } }
+#define CORE_INTERNAL_ASSERT_WITH_MSG(check, msg) CORE_INTERNAL_ASSERT_IMPL(check, "Check failed: %s", msg)
+#define CORE_INTERNAL_ASSERT_NO_MSG(check) CORE_INTERNAL_ASSERT_IMPL(check, "Check '%s' failed at %.*s:%d", CORE_STRINGIFY_MACRO(check), (int)pathFileName(__FILE__).size(), pathFileName(__FILE__).data(), __LINE__)
 #define CORE_INTERNAL_ASSERT_GET_MACRO_NAME(arg1, arg2, macro, ...) macro
 #define CORE_INTERNAL_ASSERT_GET_MACRO(...) CORE_EXPAND_MACRO( CORE_INTERNAL_ASSERT_GET_MACRO_NAME(__VA_ARGS__, CORE_INTERNAL_ASSERT_WITH_MSG, CORE_INTERNAL_ASSERT_NO_MSG) )
 

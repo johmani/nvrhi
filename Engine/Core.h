@@ -1317,7 +1317,7 @@ namespace Core {
                 handle = Open(finalPath.c_str());
                 if (!handle)
                 {
-                    LOG_ERROR("SharedLib : Could not load library {} : {}", finalPath, GetError());
+                    LOG_ERROR("SharedLib : Could not load library %s : %s", finalPath.c_str(), GetError().c_str());
                 }
             }
 
@@ -1334,7 +1334,7 @@ namespace Core {
 
                 if (!symbol)
                 {
-                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol {} : {}", symbolName, GetError());
+                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol %.*s : %s", (int)symbolName.size(), symbolName.data(), GetError().c_str());
                 }
 
                 return symbol;

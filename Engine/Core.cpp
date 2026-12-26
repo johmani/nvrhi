@@ -413,7 +413,7 @@ namespace Core {
         Log::Init(desc.logFile);
 #endif
 
-        LOG_INFO("Creat Application [{}]", applicationDesc.windowDesc.title);
+        LOG_INFO("Creat Application [%s]", applicationDesc.windowDesc.title.c_str());
 
         s_Instance = this;
         
@@ -426,7 +426,7 @@ namespace Core {
             LOG_INFO("CommandLineArgs : ");
             for (int i = 0; i < commandLineArgs.count; i++)
             {
-                LOG_INFO("- [{}] : {}", i, commandLineArgs[i]);
+                LOG_INFO("- [%d] : %s", i, commandLineArgs[i]);
             }
         }
 
@@ -602,7 +602,7 @@ namespace Core {
                     continue;
 
                 const char* apiName = nvrhi::utils::GraphicsAPIToString(api);
-                LOG_INFO("Trying to create backend API: {}", apiName);
+                LOG_INFO("Trying to create backend API: %s", apiName);
 
                 switch (api)
                 {
@@ -629,7 +629,7 @@ namespace Core {
                 }
 
                 const char* failedName = nvrhi::utils::GraphicsAPIToString(api);
-                LOG_ERROR("Failed to create backend API: {}", failedName);
+                LOG_ERROR("Failed to create backend API: %s", failedName);
             }
 
             return dm;
@@ -720,7 +720,7 @@ namespace Core {
                 if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
                 {
                     const std::string message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()));
-                    LOG_ERROR("CreateStaticShader : {}", message.c_str());
+                    LOG_ERROR("CreateStaticShader : %s", message.c_str());
                 }
             }
 
@@ -756,7 +756,7 @@ namespace Core {
                 if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
                 {
                     const std::string message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()));
-                    LOG_ERROR("CreateStaticShader : {}", message.c_str());
+                    LOG_ERROR("CreateStaticShader : %s", message.c_str());
                 }
             }
 
@@ -792,7 +792,7 @@ namespace Core {
 
             nvrhi::GraphicsAPI backend = nvrhi::getGraphicsAPI(GetDevice());
             const char* apiName = nvrhi::utils::GraphicsAPIToString(backend);
-            LOG_INFO("[Backend API] : {}", apiName);
+            LOG_INFO("[Backend API] : %s", apiName);
 
             return true;
         }
@@ -801,10 +801,10 @@ namespace Core {
         {
             switch (severity)
             {
-            case nvrhi::MessageSeverity::Info:    LOG_INFO("[DeviceManager] : {}", messageText); break;
-            case nvrhi::MessageSeverity::Warning: LOG_WARN("[DeviceManager] : {}", messageText); break;
-            case nvrhi::MessageSeverity::Error:   LOG_ERROR("[DeviceManager] : {}", messageText); break;
-            case nvrhi::MessageSeverity::Fatal:   LOG_CRITICAL("[DeviceManager] : {}", messageText); break;
+            case nvrhi::MessageSeverity::Info:    LOG_INFO("[DeviceManager] : %s", messageText); break;
+            case nvrhi::MessageSeverity::Warning: LOG_WARN("[DeviceManager] : %s", messageText); break;
+            case nvrhi::MessageSeverity::Error:   LOG_ERROR("[DeviceManager] : %s", messageText); break;
+            case nvrhi::MessageSeverity::Fatal:   LOG_CRITICAL("[DeviceManager] : %s", messageText); break;
             }
         }
     }
@@ -821,7 +821,7 @@ namespace Core {
 
             if (!std::filesystem::exists(filePath))
             {
-                LOG_ERROR("LoadModule failed: File {} does not exist.", filePath.string());
+                LOG_ERROR("LoadModule failed: File %s does not exist.", filePath.string().c_str());
                 return false;
             }
 
@@ -831,7 +831,7 @@ namespace Core {
             ModuleHandle handle = Hash(filePath);
             if (c.modules.contains(handle))
             {
-                LOG_WARN("Module {} has already been loaded.", newModule->name);
+                LOG_WARN("Module %s has already been loaded.", newModule->name.c_str());
                 return false;
             }
 
@@ -846,7 +846,7 @@ namespace Core {
                 }
             }
 
-            LOG_ERROR("LoadModule failed: OnModuleLoaded function not found in module {}.", newModule->name);
+            LOG_ERROR("LoadModule failed: OnModuleLoaded function not found in module %s.", newModule->name.c_str());
             return false;
         }
 
@@ -871,7 +871,7 @@ namespace Core {
             auto it = c.modules.find(handle);
             if (it == c.modules.end())
             {
-                LOG_ERROR("UnloadModule failed: Module with handle {} not found.", handle);
+                LOG_ERROR("UnloadModule failed: Module with handle %llu not found.", (unsigned long long)handle);
                 return false;
             }
 
@@ -883,7 +883,7 @@ namespace Core {
             }
             else
             {
-                LOG_WARN("UnloadModule failed: Module {} does not define an OnModuleShutdown function.", moduleData->name);
+                LOG_WARN("UnloadModule failed: Module %s does not define an OnModuleShutdown function.", moduleData->name.c_str());
             }
 
             c.modules.erase(it);
@@ -901,7 +901,7 @@ namespace Core {
             if (it != c.modules.end())
                 return it->second;
 
-            LOG_ERROR("Module with handle {} not found.", handle);
+            LOG_ERROR("Module with handle %llu not found.", (unsigned long long)handle);
             return nullptr;
         }
     }
@@ -1037,7 +1037,6 @@ namespace Core {
         case Key::Menu:         return 348;
         }
 
-        CORE_ASSERT("Unknown Key", false);
         return -1;
     }
 
@@ -1167,7 +1166,6 @@ namespace Core {
         case 348: return Key::Menu;
         }
 
-        CORE_ASSERT("Unknown Key", false);
         return -1;
     }
 
@@ -1228,7 +1226,7 @@ namespace Core {
 
     static void GLFWErrorCallback(int error, const char* description)
     {
-        LOG_ERROR("[GLFW] : ({}): {}", error, description);
+        LOG_ERROR("[GLFW] : (%d): %s", error, description);
     }
 
     void Window::Init(const WindowDesc& windowDesc)
@@ -2088,7 +2086,7 @@ namespace Core {
         {
             if (width != height * 2)
             {
-                LOG_ERROR("{} is not an equirectangular image!", filename.string());
+                LOG_ERROR("%s is not an equirectangular image!", filename.string().c_str());
                 return;
             }
 
@@ -2101,7 +2099,7 @@ namespace Core {
 
         if (!data)
         {
-            LOG_ERROR("Failed to load image: {}", stbi_failure_reason());
+            LOG_ERROR("Failed to load image: %s", stbi_failure_reason());
         }
     }
 
@@ -2112,7 +2110,7 @@ namespace Core {
 
         if (!data)
         {
-            LOG_ERROR("Failed to load image: {}", stbi_failure_reason());
+            LOG_ERROR("Failed to load image: %s", stbi_failure_reason());
         }
     }
 
@@ -2389,14 +2387,14 @@ namespace Core {
                 }
                 else
                 {
-                    LOG_ERROR("File or directory {} does not exist ", path.string());
+                    LOG_ERROR("File or directory %s does not exist ", path.string().c_str());
                     return false;
                 }
             }
             catch (const std::exception& ex)
             {
                 auto& e = ex;
-                LOG_ERROR("{}", e.what());
+                LOG_ERROR("%s", e.what());
                 return false;
             }
         }
@@ -2411,7 +2409,7 @@ namespace Core {
             catch (const std::exception& ex)
             {
                 auto& e = ex;
-                LOG_ERROR("{}", e.what());
+                LOG_ERROR("%s", e.what());
             }
 
             return false;
@@ -2427,7 +2425,7 @@ namespace Core {
             catch (const std::exception& ex)
             {
                 auto& e = ex;
-                LOG_ERROR("{}", e.what());
+                LOG_ERROR("%s", e.what());
             }
 
             return false;
@@ -2439,7 +2437,7 @@ namespace Core {
 
             if (!inputFile)
             {
-                LOG_ERROR("Unable to open input file {}", filePath.string());
+                LOG_ERROR("Unable to open input file %s", filePath.string().c_str());
                 return {};
             }
 
@@ -2458,7 +2456,7 @@ namespace Core {
             std::ifstream inputFile(filePath, std::ios::binary | std::ios::ate);
             if (!inputFile)
             {
-                LOG_ERROR("Unable to open input file {}", filePath.string());
+                LOG_ERROR("Unable to open input file %s", filePath.string().c_str());
                 return false;
             }
 
@@ -2467,7 +2465,7 @@ namespace Core {
 
             if (buffer.size < static_cast<size_t>(fileSize))
             {
-                LOG_ERROR("Provided buffer is too small. Required size: {}", fileSize);
+                LOG_ERROR("Provided buffer is too small. Required size: %lld", (long long)fileSize);
                 return false;
             }
 
@@ -2481,7 +2479,7 @@ namespace Core {
             std::ifstream infile(filePath, std::ios::in | std::ios::ate);
             if (!infile)
             {
-                LOG_ERROR("Could not open input file: {}", filePath.string());
+                LOG_ERROR("Could not open input file: %s", filePath.string().c_str());
                 return {};
             }
 
@@ -2499,7 +2497,7 @@ namespace Core {
             std::ifstream inputFile(inputFileName, std::ios::binary);
             if (!inputFile)
             {
-                LOG_ERROR("Error: Unable to open input file ", inputFileName.string());
+                LOG_ERROR("Error: Unable to open input file %s", inputFileName.string().c_str());
                 return false;
             }
 
@@ -2509,7 +2507,7 @@ namespace Core {
             std::ofstream outputFile(outputFileName);
             if (!outputFile)
             {
-                LOG_ERROR("Error: Unable to open input file ", inputFileName.string());
+                LOG_ERROR("Error: Unable to open input file %s", inputFileName.string().c_str());
                 return false;
             }
 
@@ -2546,7 +2544,7 @@ namespace Core {
             std::ifstream infile(input, std::ios::binary | std::ios::ate);
             if (!infile)
             {
-                LOG_ERROR("Could not open input file: {}", input.string());
+                LOG_ERROR("Could not open input file: %s", input.string().c_str());
                 return false;
             }
 
@@ -2569,7 +2567,7 @@ namespace Core {
             std::ofstream outfile(output, std::ios::binary);
             if (!outfile)
             {
-                LOG_ERROR("Could not open output file: {}", output.string());
+                LOG_ERROR("Could not open output file: %s", output.string().c_str());
                 return false;
             }
 
@@ -2641,7 +2639,7 @@ namespace Core {
             nfdresult_t result = NFD::OpenDialog(outPath, nfdFilters.data(), filterCount, nullptr, GetNDFWindowHandle());
             if (result == NFD_OKAY)        return outPath.get();
             else if (result == NFD_CANCEL) return {};
-            else LOG_ERROR("Error: {}", NFD::GetError());
+            else LOG_ERROR("Error: %s", NFD::GetError());
             return {};
         }
 
@@ -2661,7 +2659,7 @@ namespace Core {
             if (result == NFD_OKAY)        return outPath.get();
             else if (result == NFD_CANCEL) return {};
 
-            LOG_ERROR("Error: {}", NFD::GetError());
+            LOG_ERROR("Error: %s", NFD::GetError());
 
             return {};
         }
@@ -2675,7 +2673,7 @@ namespace Core {
             if (result == NFD_OKAY)        return outPath.get();
             else if (result == NFD_CANCEL) return {};
 
-            LOG_ERROR("Error: {}", NFD::GetError());
+            LOG_ERROR("Error: %s", NFD::GetError());
 
             return {};
         }

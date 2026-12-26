@@ -30,7 +30,7 @@ int Core::Main(int argc, char** argv)
         if (app)
         {
             app->appStats.startupTime = t.ElapsedMilliseconds();
-            LOG_INFO("[Startup Time] : {}", app->appStats.startupTime);
+            LOG_INFO("[Startup Time] : %f", app->appStats.startupTime);
 
             app->Run();
             delete app;

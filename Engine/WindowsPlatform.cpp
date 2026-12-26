@@ -178,7 +178,7 @@ Core::SwapChain* DX11DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
 
     if (FAILED(hr))
     {
-        LOG_ERROR("Failed to create a swap chain, HRESULT = 0x{}", hr);
+        LOG_ERROR("Failed to create a swap chain, HRESULT = 0x%08lX", (unsigned long)hr);
         return nullptr;
     }
 
@@ -275,7 +275,7 @@ bool DX11DeviceManager::CreateDevice()
         }
         else
         {
-            LOG_ERROR("The specified DXGI adapter {} does not exist.", adapterIndex);
+            LOG_ERROR("The specified DXGI adapter %d does not exist.", adapterIndex);
         }
         return false;
     }
@@ -286,7 +286,7 @@ bool DX11DeviceManager::CreateDevice()
 
         rendererString = GetAdapterName(aDesc);
         isNvidia = IsNvDeviceID(aDesc.VendorId);
-        LOG_INFO("Adapter {}", rendererString);
+        LOG_INFO("Adapter %s", rendererString.c_str());
     }
 
     UINT createFlags = 0;
@@ -389,7 +389,7 @@ void DX11SwapChain::ResizeSwapChain(uint32_t width, uint32_t height)
 
         if (FAILED(hr))
         {
-            LOG_CRITICAL("ResizeBuffers failed, {}, {}", width, height);
+            LOG_CRITICAL("ResizeBuffers failed, %u, %u", width, height);
         }
     }
 
@@ -661,7 +661,7 @@ void DX12DeviceManager::ReportLiveObjects()
         HRESULT hr = pDebug->ReportLiveObjects(DXGI_DEBUG_ALL, flags);
         if (FAILED(hr))
         {
-            LOG_ERROR("[DX12DeviceManager::ReportLiveObjects] failed, HRESULT = 0x{}", hr);
+            LOG_ERROR("[DX12DeviceManager::ReportLiveObjects] failed, HRESULT = 0x%08lX", (unsigned long)hr);
         }
     }
 }
@@ -755,7 +755,7 @@ bool DX12DeviceManager::CreateDevice()
         if (adapterIndex == 0)
             LOG_ERROR("Cannot find any DXGI adapters in the system.");
         else
-            LOG_ERROR("The specified DXGI adapter {} does not exist.", adapterIndex);
+            LOG_ERROR("The specified DXGI adapter %d does not exist.", adapterIndex);
 
         return false;
     }
@@ -767,7 +767,7 @@ bool DX12DeviceManager::CreateDevice()
         rendererString = GetAdapterName(aDesc);
         isNvidia = IsNvDeviceID(aDesc.VendorId);
 
-        LOG_INFO("Adapter {}", rendererString);
+        LOG_INFO("Adapter %s", rendererString.c_str());
     }
 
 
@@ -782,7 +782,7 @@ bool DX12DeviceManager::CreateDevice()
 
         if (FAILED(hr))
         {
-            LOG_ERROR("D3D12CreateDevice failed, error code = 0x{}08x", hr);
+            LOG_ERROR("D3D12CreateDevice failed, error code = 0x%08lX", (unsigned long)hr);
             return false;
         }
     }
@@ -1407,7 +1407,7 @@ bool Core::FileSystem::GetExecutableVersion(const std::filesystem::path& file, s
     const WORD minor = LOWORD(info->dwFileVersionMS);
     const WORD patch = HIWORD(info->dwFileVersionLS);
 
-    version = std::format("{}.{}.{}", major, minor, patch);
+    version = formatString("%u.%u.%u", major, minor, patch).c_str();
 
     return true;
 }
@@ -1423,7 +1423,7 @@ void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, 
 
     if (running)
     {
-        LOG_ERROR("FileWatcher : is already watching : {}", target.string());
+        LOG_ERROR("FileWatcher : is already watching : %s", target.string().c_str());
         return;
     }
 
@@ -1433,13 +1433,13 @@ void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, 
 
     if (running)
     {
-        LOG_WARN("FileWatcher : Already running for: {}", target.string());
+        LOG_WARN("FileWatcher : Already running for: %s", target.string().c_str());
         return;
     }
 
     if (!std::filesystem::exists(target))
     {
-        LOG_ERROR("FileWatcher : does not exist: {}", target.string());
+        LOG_ERROR("FileWatcher : does not exist: %s", target.string().c_str());
         return;
     }
 
@@ -1463,7 +1463,7 @@ void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, 
 
         if (dirHandle == INVALID_HANDLE_VALUE)
         {
-            LOG_ERROR("FileWatcher : Failed to open: {}, error: {}", target.string(), GetLastError());
+            LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.string().c_str(), GetLastError());
             running = false;
             return;
         }
@@ -1493,7 +1493,7 @@ void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, 
             {
                 DWORD err = GetLastError();
                 if (err == ERROR_OPERATION_ABORTED) break;
-                LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: {}", err);
+                LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: %lu", err);
                 break;
             }
 
@@ -1555,7 +1555,7 @@ void Core::OS::SetEnvVar(const char* var, const char* value)
     {
         if (RegSetValueExA(hKey, var, 0, REG_SZ, (const BYTE*)value, (DWORD)strlen(value) + 1) != ERROR_SUCCESS)
         {
-            LOG_ERROR("Failed to set environment variable {}", var);
+            LOG_ERROR("Failed to set environment variable %s", var);
         }
         RegCloseKey(hKey);
     }
@@ -1574,7 +1574,7 @@ void Core::OS::RemoveEnvVar(const char* var)
     {
         if (RegDeleteValueA(hKey, var) != ERROR_SUCCESS)
         {
-            LOG_ERROR("Failed to remove environment variable {}", var);
+            LOG_ERROR("Failed to remove environment variable %s", var);
         }
         RegCloseKey(hKey);
     }
