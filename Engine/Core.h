@@ -5,17 +5,38 @@
 #include <nvrhi/utils.h>
 #include <nvrhi/common/core.h>
 
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <bitset>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <format>
-#include <iostream>
-#include <random>
-#include <stack>
 #include <functional>
 #include <future>
+#include <initializer_list>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <queue>
+#include <random>
+#include <span>
+#include <stack>
+#include <string>
+#include <string_view>
 #include <thread>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 #ifdef ENABLE_JOPES
 #include <taskflow/taskflow.hpp>
 #endif
@@ -23,8 +44,6 @@
 #if defined(CORE_ENABLE_IMAGE_API) || defined(CORE_ENABLE_ZIP_API) || defined(CORE_ENABLE_FILE_DIALOG_API)
 #include <filesystem>
 #endif
-#include <string>
-#include <span>
 
 using std::uint8_t;
 using std::uint16_t;
