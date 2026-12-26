@@ -740,7 +740,7 @@ namespace Core {
             }
         }
 
-        nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc)
+        nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, const Array<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc)
         {
             CORE_PROFILE_FUNCTION();
 
@@ -759,10 +759,10 @@ namespace Core {
 
             if (pDefines)
             {
-                std::vector<ShaderMake::ShaderConstant> constants;
+                Array<ShaderMake::ShaderConstant> constants;
                 constants.reserve(pDefines->size());
                 for (const ShaderMacro& define : *pDefines)
-                    constants.emplace_back(define.name, define.definition);
+                    constants.push_back({ define.name, define.definition });
 
                 if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
                 {
@@ -776,7 +776,7 @@ namespace Core {
             return shader;
         }
 
-        nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines)
+        nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, const Array<ShaderMacro>* pDefines)
         {
             CORE_PROFILE_FUNCTION();
 
@@ -795,10 +795,10 @@ namespace Core {
 
             if (pDefines)
             {
-                std::vector<ShaderMake::ShaderConstant> constants;
+                Array<ShaderMake::ShaderConstant> constants;
                 constants.reserve(pDefines->size());
                 for (const ShaderMacro& define : *pDefines)
-                    constants.emplace_back(define.name, define.definition);
+                    constants.push_back({ define.name, define.definition });
 
                 if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
                 {
@@ -1119,7 +1119,7 @@ namespace Core {
         return released;
     }
 
-    std::pair<float, float> Input::GetGamepadLeftAxis(JoystickCode code)
+    Pair<float, float> Input::GetGamepadLeftAxis(JoystickCode code)
     {
         GamepadState state;
         if (!GetGamepadState(code, state))
@@ -1129,7 +1129,7 @@ namespace Core {
         return { v.x, v.y };
     }
 
-    std::pair<float, float> Input::GetGamepadRightAxis(JoystickCode code)
+    Pair<float, float> Input::GetGamepadRightAxis(JoystickCode code)
     {
         GamepadState state;
         if (!GetGamepadState(code, state))

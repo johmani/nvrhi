@@ -128,7 +128,7 @@ struct DX11DeviceManager : public Core::RHI::DeviceManager
     nvrhi::Device* GetDevice() const override { return nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
     void ReportLiveObjects() override;
-    bool EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
 
@@ -235,7 +235,7 @@ void DX11DeviceManager::ReportLiveObjects()
         pDebug->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_DETAIL);
 }
 
-bool DX11DeviceManager::EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& outAdapters)
+bool DX11DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -268,7 +268,7 @@ bool DX11DeviceManager::EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& o
         memcpy(luid.data(), &desc.AdapterLuid, luid.size());
         adapterInfo.luid = luid;
 
-        outAdapters.push_back(std::move(adapterInfo));
+        outAdapters.push_back(::move(adapterInfo));
     }
 }
 
@@ -505,7 +505,7 @@ struct DX12DeviceManager : public Core::RHI::DeviceManager
     StringView GetRendererString() const override;
     nvrhi::IDevice* GetDevice() const override;
     void ReportLiveObjects() override;
-    bool EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
     
@@ -519,10 +519,10 @@ struct DX12SwapChain : public Core::SwapChain
     DXGI_SWAP_CHAIN_DESC1                           swapChainDesc{};
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC                 fullScreenDesc{};
     HWND                                            hWnd = nullptr;
-    std::vector<nvrhi::RefCountPtr<ID3D12Resource>> swapChainBuffers;
-    std::vector<nvrhi::TextureHandle>               rhiSwapChainBuffers;
+    Array<nvrhi::RefCountPtr<ID3D12Resource>> swapChainBuffers;
+    Array<nvrhi::TextureHandle>               rhiSwapChainBuffers;
     nvrhi::RefCountPtr<ID3D12Fence>	                frameFence;
-    std::vector<HANDLE>                             frameFenceEvents;
+    Array<HANDLE>                             frameFenceEvents;
     UINT64                                          frameCount = 1;
     bool                                            tearingSupported = false;
     DX12DeviceManager*                              dx12deviceManager = nullptr;
@@ -691,7 +691,7 @@ void DX12DeviceManager::ReportLiveObjects()
     }
 }
 
-bool DX12DeviceManager::EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& outAdapters)
+bool DX12DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -724,7 +724,7 @@ bool DX12DeviceManager::EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& o
         memcpy(luid.data(), &desc.AdapterLuid, luid.size());
         adapterInfo.luid = luid;
 
-        outAdapters.push_back(std::move(adapterInfo));
+        outAdapters.push_back(::move(adapterInfo));
     }
 }
 
@@ -2884,7 +2884,7 @@ namespace Core {
         ShowWindow((HWND)handle, SW_HIDE);
     }
 
-    std::pair<float, float> Window::GetWindowContentScale()
+    Pair<float, float> Window::GetWindowContentScale()
     {
         CORE_PROFILE_FUNCTION();
 
@@ -2968,7 +2968,7 @@ namespace Core {
         return state && button < MouseKey::Count && state->mouseButtons[button];
     }
 
-    std::pair<float, float> Input::GetMousePosition()
+    Pair<float, float> Input::GetMousePosition()
     {
         Window& window = GetAppContext().mainWindow;
         WindowState& state = *(WindowState*)window.platform;

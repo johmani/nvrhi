@@ -977,7 +977,7 @@ namespace Core {
         CORE_API bool IsMouseButtonReleased(MouseCode button);
         CORE_API bool IsMouseButtonDown(MouseCode button);
         CORE_API bool IsMouseButtonUp(MouseCode button);
-        CORE_API std::pair<float, float> GetMousePosition();
+        CORE_API Pair<float, float> GetMousePosition();
         CORE_API float GetMouseX();
         CORE_API float GetMouseY();
 
@@ -985,8 +985,8 @@ namespace Core {
         CORE_API bool IsGamepadButtonReleased(JoystickCode code, GamepadCode key);
         CORE_API bool IsGamepadButtonDown(JoystickCode code, GamepadCode key);
         CORE_API bool IsGamepadButtonUp(JoystickCode code, GamepadCode key);
-        CORE_API std::pair<float, float> GetGamepadLeftAxis(JoystickCode code);
-        CORE_API std::pair<float, float> GetGamepadRightAxis(JoystickCode code);
+        CORE_API Pair<float, float> GetGamepadLeftAxis(JoystickCode code);
+        CORE_API Pair<float, float> GetGamepadRightAxis(JoystickCode code);
         CORE_API void SetDeadZoon(float value);
 
         CORE_API void SetCursorMode(Cursor::Mode mode);
@@ -1092,7 +1092,7 @@ namespace Core {
     {
         SwapChainDesc desc;
         void* windowHandle = nullptr;
-        std::vector<nvrhi::FramebufferHandle> swapChainFramebuffers;
+        Array<nvrhi::FramebufferHandle> swapChainFramebuffers;
         nvrhi::DeviceHandle nvrhiDevice;
         bool isVSync = false;
 
@@ -1146,7 +1146,7 @@ namespace Core {
         CORE_API bool IsFocused();
         CORE_API void Show();
         CORE_API void Hide();
-        CORE_API std::pair<float, float> GetWindowContentScale();
+        CORE_API Pair<float, float> GetWindowContentScale();
         CORE_API void UpdateEvent();
         inline uint32_t GetWidth() const { return desc.width; }
         inline uint32_t GetHeight() const { return desc.height; }
@@ -1243,7 +1243,7 @@ namespace Core {
             CORE_API bool CreateDevice(const DeviceDesc& desc);
             CORE_API bool CreateInstance(const DeviceInstanceDesc& desc);
             virtual SwapChain* CreateSwapChain(const SwapChainDesc& swapChainDesc, void* windowHandle) = 0;
-            virtual bool EnumerateAdapters(std::vector<AdapterInfo>& outAdapters) = 0;
+            virtual bool EnumerateAdapters(Array<AdapterInfo>& outAdapters) = 0;
             virtual nvrhi::Device* GetDevice() const = 0;
             virtual StringView GetRendererString() const = 0;
             virtual bool CreateInstanceInternal() = 0;
@@ -1289,8 +1289,8 @@ namespace Core {
             const char* definition;
         };
 
-        CORE_API nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc);
-        CORE_API nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines);
+        CORE_API nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, const Array<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc);
+        CORE_API nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, const Array<ShaderMacro>* pDefines);
     }
 
 
@@ -1559,13 +1559,13 @@ namespace Core {
         std::mutex mainThreadQueueMutex;
 
         // profiler
-        std::vector<Profiler::CPURecord> cpuProfilerRecords;
+        Array<Profiler::CPURecord> cpuProfilerRecords;
         Stack<Profiler::CPUMarker> cpuProfilerStack;
         int cpuProfilerRecordCount = 0;
         int cpuProfilerDepth = 0;
         int cpuProfilerIndex = 0;
 
-        std::vector<Profiler::GPURecord> gpuProfilerRecords;
+        Array<Profiler::GPURecord> gpuProfilerRecords;
         Stack<Profiler::GPUMarker> gpuProfilerStack;
         int gpuProfilerRecordCount = 0;
         int gpuProfilerDepth = 0;

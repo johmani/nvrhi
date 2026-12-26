@@ -120,7 +120,7 @@ struct VKDeviceManager : public Core::RHI::DeviceManager
     ~VKDeviceManager();
     nvrhi::IDevice* GetDevice() const override { return validationLayer ? validationLayer : nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
-    bool EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstance();
     bool CreateInstanceInternal();
     bool CreateDevice() override;
@@ -278,7 +278,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL VKDeviceManager::vulkanDebugCallback(vk::DebugRep
     return VK_FALSE;
 }
 
-bool VKDeviceManager::EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& outAdapters)
+bool VKDeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
