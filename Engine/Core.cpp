@@ -150,7 +150,7 @@ namespace Core {
     {
         CORE_ASSERT(layer);
 
-        layers.emplace(layers.begin() + layerInsertIndex, layer);
+        layers.insert(layerInsertIndex, layer);
         layerInsertIndex++;
         layer->OnAttach();
     }
@@ -159,7 +159,7 @@ namespace Core {
     {
         CORE_ASSERT(overlay);
 
-        layers.emplace_back(overlay);
+        layers.push_back(overlay);
         overlay->OnAttach();
     }
 
@@ -167,24 +167,30 @@ namespace Core {
     {
         CORE_ASSERT(layer);
 
-        auto it = std::find(layers.begin(), layers.begin() + layerInsertIndex, layer);
-        if (it != layers.begin() + layerInsertIndex)
+        for (uint32 i = 0; i < layerInsertIndex; i++)
         {
-            layer->OnDetach();
-            layers.erase(it);
-            layerInsertIndex--;
+            if (layers[i] == layer)
+            {
+                layer->OnDetach();
+                layers.erase(i);
+                layerInsertIndex--;
+                return;
+            }
         }
     }
 
     void LayerStack::PopOverlay(Layer* overlay)
     {
-        CORE_ASSERT(overlay)
+        CORE_ASSERT(overlay);
 
-            auto it = std::find(layers.begin() + layerInsertIndex, layers.end(), overlay);
-        if (it != layers.end())
+        for (size_t i = layerInsertIndex; i < layers.size(); i++)
         {
-            overlay->OnDetach();
-            layers.erase(it);
+            if (layers[i] == overlay)
+            {
+                overlay->OnDetach();
+                layers.erase(i);
+                return;
+            }
         }
     }
 
@@ -254,11 +260,11 @@ namespace Core {
             return true;
             });
 
-        for (auto it = c.layerStack.rbegin(); it != c.layerStack.rend(); ++it)
+        for (size_t i = c.layerStack.layers.size(); i > 0; i--)
         {
             if (e.handled)
                 break;
-            (*it)->OnEvent(e);
+            c.layerStack.layers[i - 1]->OnEvent(e);
         }
     }
 #endif // ENABLE_WINDOW_EVENTS

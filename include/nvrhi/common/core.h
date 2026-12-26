@@ -379,6 +379,23 @@ struct Array
         m_data[--m_size].~T();
     }
 
+    // value is taken by copy, so it may refer to an element of this array
+    void insert(size_t index, T value)
+    {
+        CORE_ASSERT(index <= m_size);
+        push_back(move(value));
+        for (size_t i = m_size - 1; i > index; i--)
+            swap(m_data[i], m_data[i - 1]);
+    }
+
+    void erase(size_t index)
+    {
+        CORE_ASSERT(index < m_size);
+        for (size_t i = index + 1; i < m_size; i++)
+            m_data[i - 1] = move(m_data[i]);
+        pop_back();
+    }
+
     void clear()
     {
         for (size_t i = 0; i < m_size; i++)

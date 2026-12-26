@@ -3,6 +3,7 @@
 #define NOMINMAX
 #include "Core/Base.h"
 #include <nvrhi/utils.h>
+#include <nvrhi/common/core.h>
 
 #include <bitset>
 #include <format>
@@ -1475,16 +1476,12 @@ namespace Core {
         void PopLayer(Layer* layer);
         void PopOverlay(Layer* overlay);
 
-        std::vector<Layer*>::iterator begin() { return layers.begin(); }
-        std::vector<Layer*>::iterator end() { return layers.end(); }
-        std::vector<Layer*>::reverse_iterator rbegin() { return layers.rbegin(); }
-        std::vector<Layer*>::reverse_iterator rend() { return layers.rend(); }
+        Layer** begin() { return layers.begin(); }
+        Layer** end() { return layers.end(); }
+        Layer* const* begin() const { return layers.begin(); }
+        Layer* const* end() const { return layers.end(); }
 
-        std::vector<Layer*>::const_iterator begin() const { return layers.begin(); }
-        std::vector<Layer*>::const_iterator end()	const { return layers.end(); }
-        std::vector<Layer*>::const_reverse_iterator rbegin() const { return layers.rbegin(); }
-        std::vector<Layer*>::const_reverse_iterator rend() const { return layers.rend(); }
-        std::vector<Layer*> layers;
+        Array<Layer*> layers;
         uint32_t layerInsertIndex = 0;
     };
 
@@ -1525,7 +1522,7 @@ namespace Core {
     struct ApplicationContext
     {
         ApplicationDesc applicationDesc;
-        std::vector<RHI::DeviceManager*> managers;
+        Array<RHI::DeviceManager*> managers;
         Window mainWindow;
        
         LayerStack layerStack;
