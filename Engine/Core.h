@@ -241,7 +241,6 @@ namespace Core {
         Random64(const Random64&) = default;
         inline operator uint64_t() const { return id; }
 
-    private:
         inline static std::random_device s_RandomDevice;
         inline static std::mt19937_64 s_Engine{ s_RandomDevice() };
         inline static std::uniform_int_distribution<uint64_t> s_UniformDistribution{};
@@ -333,7 +332,6 @@ namespace Core {
             return generator;
         }
 
-    private:
         static std::mt19937 CreateSeededGenerator()
         {
             std::random_device rd;
@@ -386,24 +384,22 @@ namespace Core {
 
     struct ScopedBuffer
     {
-        ScopedBuffer(Buffer buffer) : m_Buffer(buffer) {}
-        ScopedBuffer(uint64_t size) : m_Buffer(size) {}
-        ~ScopedBuffer() { m_Buffer.Release(); }
+        ScopedBuffer(Buffer buffer) : buffer(buffer) {}
+        ScopedBuffer(uint64_t size) : buffer(size) {}
+        ~ScopedBuffer() { buffer.Release(); }
 
-        uint8_t* Data() { return m_Buffer.data; }
-        uint64_t Size() { return m_Buffer.size; }
+        uint8_t* Data() { return buffer.data; }
+        uint64_t Size() { return buffer.size; }
 
-        template<typename T> T* As() { return m_Buffer.As<T>(); }
-        operator bool() const { return m_Buffer; }
-    private:
-        Buffer m_Buffer;
+        template<typename T> T* As() { return buffer.As<T>(); }
+        operator bool() const { return buffer; }
+        Buffer buffer;
     };
 
 #ifdef CORE_ENABLE_IMAGE_API
 
-    class CORE_API Image
+    struct CORE_API Image
     {
-    public:
         Image(const std::filesystem::path& filename, int desiredChannels = 4, bool flipVertically = false);
         Image(Buffer buffer, int desiredChannels = 4, bool flipVertically = false);
         Image(int width, int height, int channels, uint8_t* data);
@@ -428,7 +424,6 @@ namespace Core {
         void SetData(uint8_t* data);
         uint8_t* ExtractData();
 
-    private:
         uint8_t* data = nullptr;
         int width = 0;
         int height = 0;
@@ -1131,7 +1126,7 @@ namespace Core {
         int prevPosX = 0, prevPosY = 0, prevWidth = 0, prevHeight = 0;
         SwapChain* swapChain = nullptr;
 
-        CORE_API ~Window();
+        CORE_API void Destroy();
         CORE_API void Init(const WindowDesc& windowDesc);
         CORE_API void* GetNativeHandle();
         CORE_API void SetTitle(const std::string_view& title);
@@ -1265,13 +1260,6 @@ namespace Core {
 #endif
         };
 
-        struct DeviceContext
-        {
-            std::vector<DeviceManager*> managers;
-
-            CORE_API ~DeviceContext();
-        };
-
         CORE_API DeviceManager* CreateDeviceManager(const DeviceDesc& desc);
         CORE_API DeviceManager* GetDeviceManager(uint32_t index = 0);
         CORE_API nvrhi::DeviceHandle GetDevice(uint32_t index = 0);
@@ -1316,9 +1304,8 @@ namespace Core {
 
     namespace Modules {
 
-        class SharedLib
+        struct SharedLib
         {
-        public:
             void* handle{ nullptr };
 
             SharedLib(const SharedLib&) = delete;
@@ -1340,7 +1327,7 @@ namespace Core {
             ~SharedLib() { if (handle) Close(handle); }
 
             bool IsLoaded() { return handle != nullptr; }
-            bool HasSymbol(const std::string_view& symbol) const noexcept { return !handle || !symbol.empty() ? false : GetSymbolAddress(handle, symbol.data()) != nullptr; }
+            bool HasSymbol(const std::string_view& symbol) const noexcept { return handle && !symbol.empty() && GetSymbolAddress(handle, symbol.data()) != nullptr; }
             template<typename T> T& GetVariable(const std::string_view& symbolName) const { return *reinterpret_cast<T*>(GetSymbol(symbolName)); }
             void* GetSymbol(const std::string_view& symbolName) const
             {
@@ -1369,7 +1356,6 @@ namespace Core {
 #           endif
             }
 
-        private:
             static void* Open(const char* path) noexcept;
             static void* GetSymbolAddress(void* handle, const char* name) noexcept;
             static void Close(void* handle) noexcept;
@@ -1388,13 +1374,6 @@ namespace Core {
 
             ModuleData() = delete;
             ModuleData(const std::filesystem::path& filePath) : name(filePath.stem().string()), lib(filePath), loadOrder(currentLoadOrder++) {}
-        };
-
-        struct ModulesContext
-        {
-            std::unordered_map<ModuleHandle, Ref<ModuleData>> modules;
-
-            CORE_API ~ModulesContext();
         };
 
         CORE_API bool LoadModule(const std::filesystem::path& filePath);
@@ -1471,9 +1450,8 @@ namespace Core {
         nvrhi::IFramebuffer* fb;
     };
 
-    class Layer
+    struct Layer
     {
-    public:
         virtual ~Layer() = default;
 
         inline virtual void OnAttach() {}
@@ -1486,11 +1464,10 @@ namespace Core {
         inline virtual void OnEnd(const FrameInfo& info) {}
     };
 
-    class LayerStack
+    struct LayerStack
     {
-    public:
         LayerStack() = default;
-        CORE_API ~LayerStack();
+        CORE_API void Clear();
 
         void PushLayer(Layer* layer);
         void PushOverlay(Layer* overlay);
@@ -1498,18 +1475,17 @@ namespace Core {
         void PopLayer(Layer* layer);
         void PopOverlay(Layer* overlay);
 
-        std::vector<Layer*>::iterator begin() { return m_Layers.begin(); }
-        std::vector<Layer*>::iterator end() { return m_Layers.end(); }
-        std::vector<Layer*>::reverse_iterator rbegin() { return m_Layers.rbegin(); }
-        std::vector<Layer*>::reverse_iterator rend() { return m_Layers.rend(); }
+        std::vector<Layer*>::iterator begin() { return layers.begin(); }
+        std::vector<Layer*>::iterator end() { return layers.end(); }
+        std::vector<Layer*>::reverse_iterator rbegin() { return layers.rbegin(); }
+        std::vector<Layer*>::reverse_iterator rend() { return layers.rend(); }
 
-        std::vector<Layer*>::const_iterator begin() const { return m_Layers.begin(); }
-        std::vector<Layer*>::const_iterator end()	const { return m_Layers.end(); }
-        std::vector<Layer*>::const_reverse_iterator rbegin() const { return m_Layers.rbegin(); }
-        std::vector<Layer*>::const_reverse_iterator rend() const { return m_Layers.rend(); }
-    private:
-        std::vector<Layer*> m_Layers;
-        uint32_t m_LayerInsertIndex = 0;
+        std::vector<Layer*>::const_iterator begin() const { return layers.begin(); }
+        std::vector<Layer*>::const_iterator end()	const { return layers.end(); }
+        std::vector<Layer*>::const_reverse_iterator rbegin() const { return layers.rbegin(); }
+        std::vector<Layer*>::const_reverse_iterator rend() const { return layers.rend(); }
+        std::vector<Layer*> layers;
+        uint32_t layerInsertIndex = 0;
     };
 
     //////////////////////////////////////////////////////////////////////////
@@ -1549,11 +1525,11 @@ namespace Core {
     struct ApplicationContext
     {
         ApplicationDesc applicationDesc;
-        RHI::DeviceContext deviceContext;
+        std::vector<RHI::DeviceManager*> managers;
         Window mainWindow;
        
         LayerStack layerStack;
-        Modules::ModulesContext modulesContext;
+        std::unordered_map<Modules::ModuleHandle, Ref<Modules::ModuleData>> modules;
 
         bool blockingEventsUntilNextFrame = false;
 
@@ -1593,6 +1569,7 @@ namespace Core {
         inline static ApplicationContext* s_Instance = nullptr;
 
         CORE_API ApplicationContext(const ApplicationDesc& desc);
+        CORE_API ~ApplicationContext();
         CORE_API void Run();
     };
 

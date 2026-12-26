@@ -134,22 +134,24 @@ namespace Core {
     // Layer Stack
     //////////////////////////////////////////////////////////////////////////
 
-    LayerStack::~LayerStack()
+    void LayerStack::Clear()
     {
-        for (Layer* layer : m_Layers)
+        for (Layer* layer : layers)
         {
             layer->OnDetach();
             delete layer;
-            layer = nullptr;
         }
+
+        layers.clear();
+        layerInsertIndex = 0;
     }
 
     void LayerStack::PushLayer(Layer* layer)
     {
         CORE_ASSERT(layer);
 
-        m_Layers.emplace(m_Layers.begin() + m_LayerInsertIndex, layer);
-        m_LayerInsertIndex++;
+        layers.emplace(layers.begin() + layerInsertIndex, layer);
+        layerInsertIndex++;
         layer->OnAttach();
     }
 
@@ -157,7 +159,7 @@ namespace Core {
     {
         CORE_ASSERT(overlay);
 
-        m_Layers.emplace_back(overlay);
+        layers.emplace_back(overlay);
         overlay->OnAttach();
     }
 
@@ -165,12 +167,12 @@ namespace Core {
     {
         CORE_ASSERT(layer);
 
-        auto it = std::find(m_Layers.begin(), m_Layers.begin() + m_LayerInsertIndex, layer);
-        if (it != m_Layers.begin() + m_LayerInsertIndex)
+        auto it = std::find(layers.begin(), layers.begin() + layerInsertIndex, layer);
+        if (it != layers.begin() + layerInsertIndex)
         {
             layer->OnDetach();
-            m_Layers.erase(it);
-            m_LayerInsertIndex--;
+            layers.erase(it);
+            layerInsertIndex--;
         }
     }
 
@@ -178,11 +180,11 @@ namespace Core {
     {
         CORE_ASSERT(overlay)
 
-            auto it = std::find(m_Layers.begin() + m_LayerInsertIndex, m_Layers.end(), overlay);
-        if (it != m_Layers.end())
+            auto it = std::find(layers.begin() + layerInsertIndex, layers.end(), overlay);
+        if (it != layers.end())
         {
             overlay->OnDetach();
-            m_Layers.erase(it);
+            layers.erase(it);
         }
     }
 
@@ -442,6 +444,46 @@ namespace Core {
         }
     }
 
+    // The teardown order matters: each step may still use what the later steps destroy
+    ApplicationContext::~ApplicationContext()
+    {
+        CORE_PROFILE_FUNCTION();
+
+        // GPU queries must be released while their device is alive
+        gpuProfilerRecords.clear();
+
+        // queued and running jobs may execute code from a module, running jobs can still queue more
+#ifdef ENABLE_JOPES
+        executor.wait_for_all();
+#endif // ENABLE_JOPES
+        mainThreadQueue = {};
+
+        // unload modules, last loaded first
+        std::vector<std::pair<uint32_t, Modules::ModuleHandle>> unloadOrder;
+        unloadOrder.reserve(modules.size());
+        for (auto& [handle, moduleData] : modules)
+            unloadOrder.emplace_back(moduleData->loadOrder, handle);
+
+        std::sort(unloadOrder.rbegin(), unloadOrder.rend());
+
+        for (auto& [loadOrder, handle] : unloadOrder)
+            Modules::UnloadModule(handle);
+
+        layerStack.Clear();
+
+        // the swap chain must be destroyed before its device
+        mainWindow.Destroy();
+
+        for (RHI::DeviceManager* manager : managers)
+        {
+            if (manager)
+            {
+                manager->GetDevice()->waitForIdle();
+                delete manager;
+            }
+        }
+    }
+
     //////////////////////////////////////////////////////////////////////////
     // Jops
     //////////////////////////////////////////////////////////////////////////
@@ -527,26 +569,12 @@ namespace Core {
     
     namespace RHI {
 
-        DeviceContext::~DeviceContext()
-        {
-            CORE_PROFILE_FUNCTION();
-
-            for (auto dm : GetAppContext().deviceContext.managers)
-            {
-                if (dm)
-                {
-                    dm->GetDevice()->waitForIdle();
-                    delete dm;
-                }
-            }
-        }
-
         DeviceManager* CreateDeviceManager(const DeviceDesc& desc)
         {
             CORE_PROFILE_FUNCTION();
 
             auto& c = GetAppContext();
-            auto& managers = c.deviceContext.managers;
+            auto& managers = c.managers;
 
             DeviceManager* dm = nullptr;
 
@@ -591,7 +619,7 @@ namespace Core {
 
         DeviceManager* GetDeviceManager(uint32_t index)
         {
-            auto& managers = GetAppContext().deviceContext.managers;
+            auto& managers = GetAppContext().managers;
 
             if (index < managers.size() && managers.size() >= 1)
                 return managers[index];
@@ -601,7 +629,7 @@ namespace Core {
 
         nvrhi::DeviceHandle GetDevice(uint32_t index)
         {
-            auto& managers = GetAppContext().deviceContext.managers;
+            auto& managers = GetAppContext().managers;
 
             if (index < managers.size() && managers.size() >= 1)
                 return managers[index]->GetDevice();
@@ -773,35 +801,6 @@ namespace Core {
 
     namespace Modules {
 
-        ModulesContext::~ModulesContext()
-        {
-            CORE_PROFILE_FUNCTION();
-
-            struct ModuleToShutdown
-            {
-                uint32_t LoadOrder;
-                ModuleHandle handle;
-            };
-
-            if (modules.size() <= 0)
-                return;
-
-            std::vector<ModuleToShutdown> ModulesToShutdone;
-            ModulesToShutdone.reserve(modules.size());
-            for (auto& [handle, moduleData] : modules)
-            {
-                ModulesToShutdone.emplace_back(moduleData->loadOrder, handle);
-            }
-
-            std::sort(ModulesToShutdone.begin(), ModulesToShutdone.end(), [&](const ModuleToShutdown& a, const ModuleToShutdown& b) { return a.LoadOrder < b.LoadOrder; });
-            std::reverse(ModulesToShutdone.begin(), ModulesToShutdone.end());
-
-            for (auto& ModuleToShutdone : ModulesToShutdone)
-            {
-                UnloadModule(ModuleToShutdone.handle);
-            }
-        }
-
         bool LoadModule(const std::filesystem::path& filePath)
         {
             CORE_PROFILE_FUNCTION();
@@ -812,7 +811,7 @@ namespace Core {
                 return false;
             }
 
-            auto& c = GetAppContext().modulesContext;
+            auto& c = GetAppContext();
 
             Ref<ModuleData> newModule = CreateRef<ModuleData>(filePath);
             ModuleHandle handle = Hash(filePath);
@@ -841,7 +840,7 @@ namespace Core {
         {
             CORE_PROFILE_FUNCTION();
 
-            auto& c = GetAppContext().modulesContext;
+            auto& c = GetAppContext();
 
             if (c.modules.contains(handle))
                 return true;
@@ -853,7 +852,7 @@ namespace Core {
         {
             CORE_PROFILE_FUNCTION();
 
-            auto& c = GetAppContext().modulesContext;
+            auto& c = GetAppContext();
 
             auto it = c.modules.find(handle);
             if (it == c.modules.end())
@@ -882,7 +881,7 @@ namespace Core {
         {
             CORE_PROFILE_FUNCTION();
 
-            auto& c = GetAppContext().modulesContext;
+            auto& c = GetAppContext();
 
             auto it = c.modules.find(handle);
             if (it != c.modules.end())
@@ -1615,16 +1614,17 @@ namespace Core {
 #endif // ENABLE_WINDOW_EVENTS
     }
 
-    Window::~Window()
+    void Window::Destroy()
     {
         CORE_PROFILE_FUNCTION();
 
-        if (swapChain)
-            delete swapChain;
+        delete swapChain;
+        swapChain = nullptr;
 
         if (handle)
         {
             glfwDestroyWindow((GLFWwindow*)handle);
+            handle = nullptr;
             --s_GLFWWindowCount;
 
             if (s_GLFWWindowCount == 0)
