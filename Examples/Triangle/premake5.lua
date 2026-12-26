@@ -4,24 +4,26 @@ local name = path.getname(dir)
 if RootDir == nil then
     RootDir = path.getabsolute("../..")
     HeaderPath = RootDir .. "/nvrhi.h"
+    EngineHeaderPath = RootDir .. "/engine.h"
     Build = dofile(RootDir .. "/build.lua")
     binOutputDir = dir .. "/Build/%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/Bin"
     IntermediatesOutputDir = dir .. "/Build/Intermediates/%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/%{prj.name}"
-    Build.workspace(name, { startproject = name, location = "Build", noCRT = true })
+    Build.workspace(name, { startproject = name, location = "Build" })
 end
 
 project (name)
     kind "WindowedApp"
     language "C++"
-    cppdialect "C++20"
+    cppdialect "C++latest"
     rtti "Off"
     exceptionhandling "Off"
     debugdir (dir)
+    entrypoint "mainCRTStartup" -- the engine needs the C runtime, and provides main
     targetdir (binOutputDir)
     objdir (IntermediatesOutputDir)
 
     includedirs { RootDir, dir }
-    files { HeaderPath, dir .. "/**.h", dir .. "/**.cpp", dir .. "/Shaders/**.hlsl" }
+    files { HeaderPath, EngineHeaderPath, dir .. "/**.h", dir .. "/**.cpp", dir .. "/Shaders/**.hlsl" }
 
     filter "system:windows"
         systemversion "latest"

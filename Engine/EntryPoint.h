@@ -1,7 +1,7 @@
 #pragma once
 
 #if defined(_WIN32)
-#include <Windows.h>
+#include <windows.h>
 #endif
 
 int Core::Main(int argc, char** argv)
@@ -76,7 +76,7 @@ int Core::Main(int argc, char** argv)
 }
 
 #if defined(_WIN64) && defined(CORE_DIST)
-#include <Windows.h>
+#include <windows.h>
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, PSTR, int)
 {

@@ -1,173 +1,114 @@
 #define NVRHI_IMPLEMENTATION
-#include "nvrhi.h"
+#define ENGINE_IMPLEMENTATION
+#define ENGINE_ENTRYPOINT
+#include "engine.h"
 
 #include "Embeded/dxbc/triangle_vs.bin.h"
 #include "Embeded/dxbc/triangle_ps.bin.h"
 
-#pragma comment(lib, "user32.lib")
-#pragma comment(lib, "d3d11.lib")
-#pragma comment(lib, "dxgi.lib")
-#pragma comment(lib, "dxguid.lib")
-
-static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void*)
+struct TriangleLayer : Core::Layer
 {
-    OutputDebugStringA(text);
-    OutputDebugStringA("\n");
-}
+    nvrhi::DeviceHandle device;
+    nvrhi::CommandListHandle commandList;
+    nvrhi::ShaderHandle vertexShader;
+    nvrhi::ShaderHandle pixelShader;
+    nvrhi::GraphicsPipelineHandle pipeline;
+    float titleTime = 0.0f;
 
-static LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l)
-{
-    if (m == WM_DESTROY)
+    void OnAttach() override
     {
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcA(h, m, w, l);
-}
+        device = Core::RHI::GetDevice();
+        commandList = nvrhi::createCommandList(device);
 
-int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
-{
-    const int W = 1280;
-    const int H = 720;
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+        nvrhi::ShaderDesc vertexDesc;
+        vertexDesc.shaderType = nvrhi::ShaderType::Vertex;
+        vertexDesc.debugName = "vs";
+        vertexShader = nvrhi::createShader(device, vertexDesc, g_triangle_vs_dxbc, sizeof(g_triangle_vs_dxbc));
 
-    WNDCLASSA wc = {};
-    wc.lpfnWndProc = wndProc;
-    wc.hInstance = inst;
-    wc.hCursor = LoadCursorA(nullptr, (LPCSTR)IDC_ARROW);
-    wc.lpszClassName = "nvrhi_triangle";
-    RegisterClassA(&wc);
-
-    RECT rc = { 0, 0, W, H };
-    AdjustWindowRect(&rc, style, FALSE);
-    HWND hwnd = CreateWindowA(wc.lpszClassName, "nvrhi triangle", style, CW_USEDEFAULT, CW_USEDEFAULT,
-        rc.right - rc.left, rc.bottom - rc.top, nullptr, nullptr, inst, nullptr);
-    ShowWindow(hwnd, SW_SHOW);
-
-    DXGI_SWAP_CHAIN_DESC sd = {};
-    sd.BufferDesc.Width = W;
-    sd.BufferDesc.Height = H;
-    sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    sd.SampleDesc.Count = 1;
-    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    sd.BufferCount = 2;
-    sd.OutputWindow = hwnd;
-    sd.Windowed = TRUE;
-    sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-
-    IDXGISwapChain* swap = nullptr;
-    ID3D11Device* device = nullptr;
-    ID3D11DeviceContext* ctx = nullptr;
-    if (FAILED(D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
-        D3D11_SDK_VERSION, &sd, &swap, &device, nullptr, &ctx)))
-        return 1;
-
-
-    nvrhi::d3d11::DeviceDesc dd;
-    dd.messageCallback = { LogMessage };
-    dd.context = ctx;
-    nvrhi::DeviceHandle dev = nvrhi::d3d11::createDevice(dd);
-
-    ID3D11Texture2D* bb = nullptr;
-    swap->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&bb);
-
-    nvrhi::TextureDesc td;
-    td.width = W;
-    td.height = H;
-    td.format = nvrhi::Format::RGBA8_UNORM;
-    td.isRenderTarget = true;
-    td.debugName = "backbuffer";
-    nvrhi::TextureHandle tex = nvrhi::createHandleForNativeTexture(dev, nvrhi::ObjectTypes::D3D11_Resource, nvrhi::Object(bb), td);
-    bb->Release();
-
-    nvrhi::FramebufferDesc fd = {
-        .colorAttachments = { {.texture = tex.Get() } }
-    };
-
-    nvrhi::FramebufferHandle fb = nvrhi::createFramebuffer(dev, fd);
-
-    nvrhi::ShaderHandle shaders[2];
-    {
-        nvrhi::ShaderDesc vsd;
-        vsd.shaderType = nvrhi::ShaderType::Vertex;
-        vsd.debugName = "vs";
-        shaders[0] = nvrhi::createShader(dev, vsd, g_triangle_vs_dxbc, sizeof(g_triangle_vs_dxbc));
-
-        nvrhi::ShaderDesc psd;
-        psd.shaderType = nvrhi::ShaderType::Pixel;
-        psd.debugName = "ps";
-        shaders[1] = nvrhi::createShader(dev, psd, g_triangle_ps_dxbc, sizeof(g_triangle_ps_dxbc));
+        nvrhi::ShaderDesc pixelDesc;
+        pixelDesc.shaderType = nvrhi::ShaderType::Pixel;
+        pixelDesc.debugName = "ps";
+        pixelShader = nvrhi::createShader(device, pixelDesc, g_triangle_ps_dxbc, sizeof(g_triangle_ps_dxbc));
     }
 
-    nvrhi::GraphicsPipelineDesc pd = {
-        .VS = shaders[0],
-        .PS = shaders[1],
-        .renderState = {
-            .depthStencilState = {
-                .depthTestEnable = false,
-                .depthWriteEnable = false
-            },
-            .rasterState = {
-                .cullMode = nvrhi::RasterCullMode::None
-            },
-        }
-    };
-    const nvrhi::FramebufferInfoEx& fbInfo = nvrhi::getFramebufferInfo(fb);
-    nvrhi::GraphicsPipelineHandle pso = nvrhi::createGraphicsPipeline(dev, pd, fbInfo);
-
-    nvrhi::GraphicsState gs = {
-        .pipeline = pso,
-        .framebuffer = fb,
-        .viewport = {
-            .viewports = { nvrhi::Viewport((float)W, (float)H) },
-            .scissorRects = { nvrhi::Rect(W, H) }
-        }
-    };
-
-    nvrhi::DrawArguments da = {
-        .vertexCount = 3,
-    };
-    nvrhi::CommandListHandle cl = nvrhi::createCommandList(dev);
-
-    LARGE_INTEGER freq, last, now;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&last);
-    int frames = 0;
-
-    MSG msg = {};
-    while (msg.message != WM_QUIT)
+    // F11 toggles full screen, Escape quits
+    void OnUpdate(const Core::FrameInfo& info) override
     {
-        if (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE))
+        Core::Window& window = Core::Application::GetWindow();
+
+        if (Core::Input::IsKeyPressed(Core::Key::Escape))
+            Core::Application::Shutdown();
+
+        if (Core::Input::IsKeyPressed(Core::Key::F11))
+            window.ToggleScreenState();
+
+        double time = Core::Application::GetTime();
+        if (time - titleTime >= 0.5)
         {
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            continue;
-        }
-
-        nvrhi::open(cl);
-        nvrhi::clearTextureFloat(cl, tex.Get(), nvrhi::AllSubresources, nvrhi::Color(0.08f, 0.08f, 0.12f, 1.f));
-        nvrhi::setGraphicsState(cl, gs);
-        nvrhi::draw(cl, da);
-        nvrhi::close(cl);
-        nvrhi::executeCommandList(dev, cl.Get());
-
-        swap->Present(1, 0);
-
-        // fps / ms in the title, twice a second
-        frames++;
-        QueryPerformanceCounter(&now);
-        const LONGLONG ticks = now.QuadPart - last.QuadPart;
-        if (ticks >= freq.QuadPart / 2)
-        {
-            const int fps = (int)((frames * freq.QuadPart + ticks / 2) / ticks);
-            const int us = (int)(ticks * 1000000 / (freq.QuadPart * frames));
+            titleTime = (float)time;
+            const Core::Stats& stats = Core::Application::GetStats();
             char title[64];
-            wsprintfA(title, "nvrhi triangle - %d fps, %d.%02d ms", fps, us / 1000, us % 1000 / 10);
-            SetWindowTextA(hwnd, title);
-            frames = 0;
-            last = now;
+            wsprintfA(title, "engine triangle - %u fps", stats.FPS);
+            window.SetTitle(title);
         }
-    }
 
-    return 0;
+        if (!info.fb)
+            return;
+
+        const nvrhi::FramebufferInfoEx& framebufferInfo = nvrhi::getFramebufferInfo(info.fb);
+        if (!pipeline)
+        {
+            nvrhi::GraphicsPipelineDesc pipelineDesc = {
+                .VS = vertexShader,
+                .PS = pixelShader,
+                .renderState = {
+                    .depthStencilState = {
+                        .depthTestEnable = false,
+                        .depthWriteEnable = false
+                    },
+                    .rasterState = {
+                        .cullMode = nvrhi::RasterCullMode::None
+                    },
+                }
+            };
+            pipeline = nvrhi::createGraphicsPipeline(device, pipelineDesc, framebufferInfo);
+        }
+
+        nvrhi::GraphicsState state = {
+            .pipeline = pipeline,
+            .framebuffer = info.fb,
+            .viewport = {
+                .viewports = { nvrhi::Viewport((float)framebufferInfo.width, (float)framebufferInfo.height) },
+                .scissorRects = { nvrhi::Rect(framebufferInfo.width, framebufferInfo.height) }
+            }
+        };
+
+        nvrhi::DrawArguments drawArguments = {
+            .vertexCount = 3,
+        };
+
+        const nvrhi::FramebufferDesc& framebufferDesc = nvrhi::getDesc(info.fb);
+        nvrhi::Texture* backBuffer = framebufferDesc.colorAttachments[0].texture;
+
+        nvrhi::open(commandList);
+        nvrhi::clearTextureFloat(commandList, backBuffer, nvrhi::AllSubresources, nvrhi::Color(0.08f, 0.08f, 0.12f, 1.f));
+        nvrhi::setGraphicsState(commandList, state);
+        nvrhi::draw(commandList, drawArguments);
+        nvrhi::close(commandList);
+        nvrhi::executeCommandList(device, commandList.Get());
+    }
+};
+
+Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineArgs args)
+{
+    Core::ApplicationDesc desc;
+    desc.windowDesc.title = "engine triangle";
+    desc.windowDesc.width = 1280;
+    desc.windowDesc.height = 720;
+    desc.commandLineArgs = args;
+
+    Core::ApplicationContext* app = new Core::ApplicationContext(desc);
+    TriangleLayer* layer = new TriangleLayer();
+    Core::Application::PushLayer(layer);
+    return app;
 }

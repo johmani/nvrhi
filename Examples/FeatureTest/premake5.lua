@@ -17,6 +17,7 @@ project (name)
     rtti "Off"
     exceptionhandling "Off"
     debugdir (dir)
+    if NoCRT then Build.noCRT() end
     targetdir (binOutputDir)
     objdir (IntermediatesOutputDir)
 
