@@ -19,7 +19,10 @@
 #ifdef ENABLE_JOPES
 #include <taskflow/taskflow.hpp>
 #endif
+// only the image, zip and file dialog APIs still use std::filesystem
+#if defined(CORE_ENABLE_IMAGE_API) || defined(CORE_ENABLE_ZIP_API) || defined(CORE_ENABLE_FILE_DIALOG_API)
 #include <filesystem>
+#endif
 #include <string>
 #include <span>
 
@@ -179,7 +182,7 @@ namespace Core {
 
     namespace Log {
 
-        CORE_API void Init(const std::filesystem::path& client);
+        CORE_API void Init(StringView client);
         CORE_API void Shutdown();
 
         CORE_API void Trace(const char* s);
@@ -1498,14 +1501,14 @@ namespace Core {
         WindowDesc windowDesc;
         RHI::DeviceDesc deviceDesc;
         ApplicationCommandLineArgs commandLineArgs;
-        std::filesystem::path workingDirectory;
+        String workingDirectory;
         bool createDefaultDevice = true;
         bool pauseOnMinimize = true;
         bool pauseOnFocusLoss = false;
         bool allowMultipleWindows = true;
         int frameRateLimit = 0;
         uint32_t workersNumber = std::thread::hardware_concurrency() - 1;
-        std::filesystem::path logFile = "Core";
+        String logFile = "Core";
     };
 
     struct Stats
@@ -1674,10 +1677,10 @@ namespace Core {
 
         struct FileWatcher
         {
-            using Callback = std::function<void(const std::filesystem::path& file, FileWatcherEvent event)>;
+            using Callback = std::function<void(StringView file, FileWatcherEvent event)>;
 
             // internals
-            std::filesystem::path target;
+            String target;
             std::thread thread;
             bool running = false;
             Callback callback;
@@ -1686,23 +1689,60 @@ namespace Core {
 
             CORE_API ~FileWatcher();
 
-            CORE_API void Start(const std::filesystem::path& target, bool watchSubtree, Callback callback);
+            CORE_API void Start(StringView target, bool watchSubtree, Callback callback);
             CORE_API void Stop();
         };
 
-        CORE_API bool Delete(const std::filesystem::path& path);
-        CORE_API bool Rename(const std::filesystem::path& oldPath, const std::filesystem::path& newPath);
-        CORE_API bool Copy(const std::filesystem::path& from, const std::filesystem::path& to, std::filesystem::copy_options options = std::filesystem::copy_options::recursive);
-        CORE_API bool Open(const std::filesystem::path& path);
-        CORE_API std::vector<uint8_t> ReadBinaryFile(const std::filesystem::path& filePath);
-        CORE_API bool ReadBinaryFile(const std::filesystem::path& filePath, Buffer buffer);
-        CORE_API std::string ReadTextFile(const std::filesystem::path& filePath);
-        CORE_API bool ConvertBinaryToHeader(const std::filesystem::path& inputFileName, const std::filesystem::path& outputFileName, const std::string& arrayName);
-        CORE_API bool GenerateFileWithReplacements(const std::filesystem::path& input, const std::filesystem::path& output, const std::initializer_list<std::pair<std::string_view, std::string_view>>& replacements);
-        CORE_API std::filesystem::path GetAppDataPath(const std::string& appName, AppDataType type = AppDataType::Roaming);
-        CORE_API std::filesystem::path ExecutablePath();
-        CORE_API bool IsValidExecutable(const std::string& data);
-        CORE_API bool GetExecutableVersion(const std::filesystem::path& file, std::string& version);
+        enum PathType
+        {
+            PathType_None,
+            PathType_File,
+            PathType_Directory,
+            PathType_Link,
+        };
+
+        // what Copy does with a file that already exists
+        enum CopyMode
+        {
+            CopyMode_Fail,
+            CopyMode_Overwrite,
+            CopyMode_Skip,
+        };
+
+        // platform. Paths are UTF-8, handles are null on failure
+        CORE_API PathType GetPathType(StringView path);
+        CORE_API bool Exists(StringView path);
+        CORE_API bool IsDirectory(StringView path);
+        CORE_API bool ListDirectory(StringView path, Array<String>& names);
+        CORE_API bool MakeDirectory(StringView path);
+        CORE_API bool RemovePath(StringView path); // a file, a link or an empty directory
+        CORE_API bool CopySingleFile(StringView from, StringView to, bool overwrite);
+        CORE_API bool Rename(StringView oldPath, StringView newPath);
+        CORE_API bool SetWorkingDirectory(StringView path);
+        CORE_API bool Open(StringView path);
+        CORE_API void* OpenForRead(StringView path);
+        CORE_API void* OpenForWrite(StringView path);
+        CORE_API void* StandardOutput();
+        CORE_API bool GetOpenFileSize(void* file, uint64& size);
+        CORE_API bool ReadFromFile(void* file, void* data, size_t size);
+        CORE_API bool WriteToFile(void* file, const void* data, size_t size);
+        CORE_API void CloseFile(void* file);
+        CORE_API uint32 LastError();
+        CORE_API String GetAppDataPath(StringView appName, AppDataType type = AppDataType::Roaming);
+        CORE_API String ExecutablePath();
+        CORE_API bool IsValidExecutable(StringView data);
+        CORE_API bool GetExecutableVersion(StringView file, String& version);
+
+        // common
+        CORE_API bool CreateDirectories(StringView path);
+        CORE_API bool Delete(StringView path);
+        CORE_API bool Copy(StringView from, StringView to, CopyMode mode = CopyMode_Fail);
+        CORE_API bool ReadBinaryFile(StringView path, Array<uint8>& data);
+        CORE_API bool ReadBinaryFile(StringView path, Buffer buffer);
+        CORE_API bool ReadTextFile(StringView path, String& text);
+        CORE_API bool WriteBinaryFile(StringView path, const void* data, size_t size);
+        CORE_API bool ConvertBinaryToHeader(StringView inputPath, StringView outputPath, StringView arrayName);
+        CORE_API bool GenerateFileWithReplacements(StringView input, StringView output, std::initializer_list<Pair<StringView, StringView>> replacements);
 
 #ifdef CORE_ENABLE_ZIP_API
         CORE_API bool ExtractZip(const std::filesystem::path& zipPath, const std::filesystem::path& outputDir);

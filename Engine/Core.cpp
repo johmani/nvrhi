@@ -5,7 +5,6 @@
 
 #include <ShaderMake/ShaderBlob.h>
 
-#include <fstream>
 #include <sstream>
 
 #ifdef CORE_ENABLE_FILE_DIALOG_API
@@ -86,26 +85,46 @@ namespace Core {
 
 #if CORE_LOG_LEVEL > 0
 
-    static std::ofstream s_File;
+    static void* s_File = nullptr;
     static std::mutex s_Mutex;
-    static std::string s_ClientName;
+    static String s_ClientName;
 
-    static void Write(const std::string& name, int level, const char* s)
+#ifdef CORE_PLATFORM_WINDOWS
+    constexpr const char* c_NewLine = "\r\n";
+#else
+    constexpr const char* c_NewLine = "\n";
+#endif
+
+    static void Write(const String& name, int level, const char* s)
     {
         static const char* levels[] = { "trace", "info", "warning", "error", "critical" };
         static const char* colors[] = { "\033[37m", "\033[32m", "\033[33m\033[1m", "\033[31m\033[1m", "\033[1m\033[41m" };
 
-        auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        std::string time = std::format("{:%T}", std::chrono::zoned_time{ std::chrono::current_zone(), now });
+#ifdef CORE_PLATFORM_WINDOWS
+        SYSTEMTIME now;
+        GetLocalTime(&now);
+        String time = formatString("%02u:%02u:%02u", now.wHour, now.wMinute, now.wSecond);
+#else
+        time_t seconds = ::time(nullptr);
+        tm now = {};
+        localtime_r(&seconds, &now);
+        String time = formatString("%02d:%02d:%02d", now.tm_hour, now.tm_min, now.tm_sec);
+#endif
+
+        String console = formatString("%s[%s] %s: %s\033[0m%s", colors[level], time.c_str(), name.c_str(), s, c_NewLine);
+        String line = formatString("[%s] [%s] %s: %s%s", time.c_str(), levels[level], name.c_str(), s, c_NewLine);
 
         std::lock_guard lock(s_Mutex);
-        std::println(std::cout, "{}[{}] {}: {}\033[0m", colors[level], time, name, s);
-        std::println(s_File, "[{}] [{}] {}: {}", time, levels[level], name, s);
-        std::cout.flush();
-        s_File.flush();
+
+        void* output = FileSystem::StandardOutput();
+        if (output)
+            FileSystem::WriteToFile(output, console.c_str(), console.size());
+
+        if (s_File)
+            FileSystem::WriteToFile(s_File, line.c_str(), line.size());
     }
 
-    void Log::Init(const std::filesystem::path& client)
+    void Log::Init(StringView client)
     {
 #ifdef CORE_PLATFORM_WINDOWS
         HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -113,13 +132,15 @@ namespace Core {
         if (GetConsoleMode(h, &mode))
             SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 #endif
-        s_File.open(client, std::ios::trunc);
-        s_ClientName = client.stem().string();
+        s_File = FileSystem::OpenForWrite(client);
+        s_ClientName = String(pathStem(client));
     }
 
     void Log::Shutdown()
     {
-        s_File.close();
+        if (s_File)
+            FileSystem::CloseFile(s_File);
+        s_File = nullptr;
     }
 
     void Log::Trace(const char* s) { Write(s_ClientName, 0, s); }
@@ -431,7 +452,7 @@ namespace Core {
         }
 
         if (!applicationDesc.workingDirectory.empty())
-            std::filesystem::current_path(applicationDesc.workingDirectory);
+            FileSystem::SetWorkingDirectory(applicationDesc.workingDirectory);
 
         if (!applicationDesc.deviceDesc.headlessDevice)
         {
@@ -2361,219 +2382,280 @@ namespace Core {
 
     namespace FileSystem {
 
-        bool Delete(const std::filesystem::path& path)
-        {
-            namespace fs = std::filesystem;
+        // stops links that point back into their own tree
+        constexpr uint32 c_MaxDirectoryDepth = 128;
 
-            try
+        static void AppendText(Array<char>& out, StringView text)
+        {
+            for (char c : text)
+                out.push_back(c);
+        }
+
+        static bool DeleteTree(StringView path)
+        {
+            PathType type = GetPathType(path);
+            if (type == PathType_Directory)
             {
-                if (fs::exists(path))
-                {
-                    if (fs::is_regular_file(path))
-                    {
-                        fs::remove(path);
-                        return true;
-                    }
-                    else if (fs::is_directory(path))
-                    {
-                        fs::remove_all(path);
-                        return true;
-                    }
-                    else
-                    {
-                        LOG_ERROR("Unknown file type");
-                        return false;
-                    }
-                }
-                else
-                {
-                    LOG_ERROR("File or directory %s does not exist ", path.string().c_str());
+                Array<String> names;
+                if (!ListDirectory(path, names))
                     return false;
+
+                for (const String& name : names)
+                {
+                    String child = pathJoin(path, name);
+                    if (!DeleteTree(child))
+                        return false;
                 }
             }
-            catch (const std::exception& ex)
-            {
-                auto& e = ex;
-                LOG_ERROR("%s", e.what());
-                return false;
-            }
+
+            return RemovePath(path);
         }
 
-        bool Rename(const std::filesystem::path& oldPath, const std::filesystem::path& newPath)
+        static bool CopyTree(StringView from, StringView to, CopyMode mode, uint32 depth)
         {
-            try
+            if (IsDirectory(from))
             {
-                std::filesystem::rename(oldPath, newPath);
+                Array<String> names;
+                if (depth >= c_MaxDirectoryDepth || !MakeDirectory(to) || !ListDirectory(from, names))
+                    return false;
+
+                for (const String& name : names)
+                {
+                    String source = pathJoin(from, name);
+                    String destination = pathJoin(to, name);
+                    if (!CopyTree(source, destination, mode, depth + 1))
+                        return false;
+                }
+
                 return true;
             }
-            catch (const std::exception& ex)
-            {
-                auto& e = ex;
-                LOG_ERROR("%s", e.what());
-            }
 
-            return false;
-        }
-
-        bool Copy(const std::filesystem::path& from, const std::filesystem::path& to, std::filesystem::copy_options options)
-        {
-            try
-            {
-                std::filesystem::copy(from, to, options);
+            if (mode == CopyMode_Skip && Exists(to))
                 return true;
-            }
-            catch (const std::exception& ex)
-            {
-                auto& e = ex;
-                LOG_ERROR("%s", e.what());
-            }
 
-            return false;
+            return CopySingleFile(from, to, mode == CopyMode_Overwrite);
         }
 
-        std::vector<uint8_t> ReadBinaryFile(const std::filesystem::path& filePath)
+        bool CreateDirectories(StringView path)
         {
-            std::ifstream inputFile(filePath, std::ios::binary | std::ios::ate);
+            if (path.empty())
+                return false;
 
-            if (!inputFile)
-            {
-                LOG_ERROR("Unable to open input file %s", filePath.string().c_str());
-                return {};
-            }
+            if (IsDirectory(path))
+                return true;
 
-            std::streamsize fileSize = inputFile.tellg();
-            inputFile.seekg(0, std::ios::beg);
+            StringView parent = pathParent(path);
+            if (!parent.empty() && parent.size() < path.size() && !CreateDirectories(parent))
+                return false;
 
-            std::vector<uint8_t> buffer;
-            buffer.resize(static_cast<size_t>(fileSize));
-            inputFile.read(reinterpret_cast<char*>(buffer.data()), fileSize);
-
-            return buffer;
+            return MakeDirectory(path);
         }
 
-        bool ReadBinaryFile(const std::filesystem::path& filePath, Buffer buffer)
+        bool Delete(StringView path)
         {
-            std::ifstream inputFile(filePath, std::ios::binary | std::ios::ate);
-            if (!inputFile)
+            if (GetPathType(path) == PathType_None)
             {
-                LOG_ERROR("Unable to open input file %s", filePath.string().c_str());
+                LOG_ERROR("File or directory %.*s does not exist", (int)path.size(), path.data());
                 return false;
             }
 
-            std::streamsize fileSize = inputFile.tellg();
-            inputFile.seekg(0, std::ios::beg);
-
-            if (buffer.size < static_cast<size_t>(fileSize))
+            if (!DeleteTree(path))
             {
-                LOG_ERROR("Provided buffer is too small. Required size: %lld", (long long)fileSize);
+                LOG_ERROR("Failed to delete %.*s, error %u", (int)path.size(), path.data(), LastError());
                 return false;
             }
-
-            inputFile.read(reinterpret_cast<char*>(buffer.data), fileSize);
 
             return true;
         }
 
-        std::string FileSystem::ReadTextFile(const std::filesystem::path& filePath)
+        bool Copy(StringView from, StringView to, CopyMode mode)
         {
-            std::ifstream infile(filePath, std::ios::in | std::ios::ate);
-            if (!infile)
+            bool fromDirectory = IsDirectory(from);
+            bool intoItself = fromDirectory && to.starts_with(from) && (to.size() == from.size() || isPathSeparator(to[from.size()]));
+            if (intoItself || !Exists(from))
             {
-                LOG_ERROR("Could not open input file: %s", filePath.string().c_str());
-                return {};
-            }
-
-            std::streamsize size = infile.tellg();
-            infile.seekg(0, std::ios::beg);
-
-            std::string content(size, '\0');
-            infile.read(content.data(), size);
-
-            return content;
-        }
-
-        bool ConvertBinaryToHeader(const std::filesystem::path& inputFileName, const std::filesystem::path& outputFileName, const std::string& arrayName)
-        {
-            std::ifstream inputFile(inputFileName, std::ios::binary);
-            if (!inputFile)
-            {
-                LOG_ERROR("Error: Unable to open input file %s", inputFileName.string().c_str());
+                LOG_ERROR("Cannot copy %.*s to %.*s", (int)from.size(), from.data(), (int)to.size(), to.data());
                 return false;
             }
 
-            std::vector<uint8_t> buffer(std::istreambuf_iterator<char>(inputFile), {});
-            inputFile.close();
+            String destination(to);
+            if (!fromDirectory && IsDirectory(to))
+                destination = pathJoin(to, pathFileName(from));
 
-            std::ofstream outputFile(outputFileName);
-            if (!outputFile)
+            if (!CopyTree(from, destination, mode, 0))
             {
-                LOG_ERROR("Error: Unable to open input file %s", inputFileName.string().c_str());
+                LOG_ERROR("Failed to copy %.*s to %s, error %u", (int)from.size(), from.data(), destination.c_str(), LastError());
                 return false;
             }
 
-            outputFile << "#ifndef " << arrayName << "_H" << std::endl;
-            outputFile << "#define " << arrayName << "_H" << std::endl;
-            outputFile << std::endl;
-            outputFile << "unsigned char " << arrayName << "[] = {" << std::endl;
-
-            for (size_t i = 0; i < buffer.size(); ++i)
-            {
-                outputFile << "0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(buffer[i]);
-
-                if (i != buffer.size() - 1)
-                {
-                    outputFile << ", ";
-                }
-
-                if ((i + 1) % 12 == 0)  // 12 bytes per line
-                {
-                    outputFile << std::endl;
-                }
-            }
-
-            outputFile << std::endl << "};" << std::endl;
-            outputFile << std::endl;
-            outputFile << "#endif //" << arrayName << "_H" << std::endl;
-
-            outputFile.close();
             return true;
         }
 
-        bool GenerateFileWithReplacements(const std::filesystem::path& input, const std::filesystem::path& output, const std::initializer_list<std::pair<std::string_view, std::string_view>>& replacements)
+        bool ReadBinaryFile(StringView path, Array<uint8>& data)
         {
-            std::ifstream infile(input, std::ios::binary | std::ios::ate);
-            if (!infile)
+            data.clear();
+
+            void* file = OpenForRead(path);
+            if (!file)
             {
-                LOG_ERROR("Could not open input file: %s", input.string().c_str());
+                LOG_ERROR("Unable to open input file %.*s", (int)path.size(), path.data());
                 return false;
             }
 
-            std::streamsize size = infile.tellg();
-            infile.seekg(0, std::ios::beg);
-
-            std::string content(size, '\0');
-            infile.read(content.data(), size);
-
-            for (const auto& [oldText, newText] : replacements)
+            uint64 size = 0;
+            bool result = GetOpenFileSize(file, size);
+            if (result)
             {
+                data.resize((size_t)size);
+                result = ReadFromFile(file, data.data(), data.size());
+            }
+            CloseFile(file);
+
+            if (!result)
+            {
+                LOG_ERROR("Failed to read file %.*s, error %u", (int)path.size(), path.data(), LastError());
+                data.clear();
+            }
+
+            return result;
+        }
+
+        bool ReadBinaryFile(StringView path, Buffer buffer)
+        {
+            void* file = OpenForRead(path);
+            if (!file)
+            {
+                LOG_ERROR("Unable to open input file %.*s", (int)path.size(), path.data());
+                return false;
+            }
+
+            uint64 size = 0;
+            bool result = GetOpenFileSize(file, size);
+            if (result && buffer.size < size)
+            {
+                LOG_ERROR("Provided buffer is too small. Required size: %llu", (unsigned long long)size);
+                result = false;
+            }
+            else if (result)
+            {
+                result = ReadFromFile(file, buffer.data, (size_t)size);
+            }
+            CloseFile(file);
+
+            return result;
+        }
+
+        bool ReadTextFile(StringView path, String& text)
+        {
+            text = String();
+
+            Array<uint8> data;
+            if (!ReadBinaryFile(path, data))
+                return false;
+
+            size_t size = data.size();
+#ifdef CORE_PLATFORM_WINDOWS
+            // line endings become "\n"
+            size = 0;
+            for (size_t i = 0; i < data.size(); i++)
+            {
+                if (data[i] == '\r' && i + 1 < data.size() && data[i + 1] == '\n')
+                    continue;
+                data[size++] = data[i];
+            }
+#endif
+            text = String((const char*)data.data(), size);
+            return true;
+        }
+
+        bool WriteBinaryFile(StringView path, const void* data, size_t size)
+        {
+            void* file = OpenForWrite(path);
+            if (!file)
+            {
+                LOG_ERROR("Could not open output file: %.*s", (int)path.size(), path.data());
+                return false;
+            }
+
+            bool result = WriteToFile(file, data, size);
+            CloseFile(file);
+
+            if (!result)
+                LOG_ERROR("Failed to write file %.*s, error %u", (int)path.size(), path.data(), LastError());
+
+            return result;
+        }
+
+        bool ConvertBinaryToHeader(StringView inputPath, StringView outputPath, StringView arrayName)
+        {
+            Array<uint8> data;
+            if (!ReadBinaryFile(inputPath, data))
+                return false;
+
+            Array<char> out;
+            auto Line = [&out](StringView first, StringView second, StringView third)
+            {
+                AppendText(out, first);
+                AppendText(out, second);
+                AppendText(out, third);
+                AppendText(out, c_NewLine);
+            };
+
+            Line("#ifndef ", arrayName, "_H");
+            Line("#define ", arrayName, "_H");
+            Line("", "", "");
+            Line("unsigned char ", arrayName, "[] = {");
+
+            for (size_t i = 0; i < data.size(); i++)
+            {
+                String value = formatString("0x%02x", data[i]);
+                AppendText(out, value);
+
+                if (i != data.size() - 1)
+                    AppendText(out, ", ");
+
+                if ((i + 1) % 12 == 0) // 12 bytes per line
+                    AppendText(out, c_NewLine);
+            }
+
+            Line("", "", "");
+            Line("};", "", "");
+            Line("", "", "");
+            Line("#endif //", arrayName, "_H");
+
+            return WriteBinaryFile(outputPath, out.data(), out.size());
+        }
+
+        bool GenerateFileWithReplacements(StringView input, StringView output, std::initializer_list<Pair<StringView, StringView>> replacements)
+        {
+            Array<uint8> data;
+            if (!ReadBinaryFile(input, data))
+                return false;
+
+            Array<char> content;
+            StringView source((const char*)data.data(), data.size());
+            AppendText(content, source);
+
+            for (const Pair<StringView, StringView>& replacement : replacements)
+            {
+                StringView oldText = replacement.first;
+                if (oldText.empty())
+                    continue;
+
+                Array<char> replaced;
+                StringView view(content.data(), content.size());
                 size_t pos = 0;
-                while ((pos = content.find(oldText, pos)) != std::string::npos)
+                for (size_t found = view.find(oldText); found != StringView::npos; found = view.find(oldText, pos))
                 {
-                    content.replace(pos, oldText.length(), newText);
-                    pos += newText.length();
+                    AppendText(replaced, view.substr(pos, found - pos));
+                    AppendText(replaced, replacement.second);
+                    pos = found + oldText.size();
                 }
+                AppendText(replaced, view.substr(pos));
+                content = move(replaced);
             }
 
-            std::ofstream outfile(output, std::ios::binary);
-            if (!outfile)
-            {
-                LOG_ERROR("Could not open output file: %s", output.string().c_str());
-                return false;
-            }
-
-            outfile.write(content.data(), content.size());
-
-            return true;
+            return WriteBinaryFile(output, content.data(), content.size());
         }
 
 #ifdef CORE_ENABLE_ZIP_API

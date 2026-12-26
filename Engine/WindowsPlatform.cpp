@@ -1288,6 +1288,37 @@ void* Core::Modules::SharedLib::Open(const char* path) noexcept
     return LoadLibraryA(path);
 }
 
+static void ToWide(StringView text, Array<wchar_t>& out)
+{
+    int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
+    out.clear();
+    out.resize((size_t)length + 1);
+    if (length)
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), length);
+}
+
+static String ToUtf8(const wchar_t* text, size_t size)
+{
+    int length = size ? WideCharToMultiByte(CP_UTF8, 0, text, (int)size, nullptr, 0, nullptr, nullptr) : 0;
+    Array<char> out((size_t)length);
+    if (length)
+        WideCharToMultiByte(CP_UTF8, 0, text, (int)size, out.data(), length, nullptr, nullptr);
+    return String(out.data(), out.size());
+}
+
+// false if the variable is not set
+static bool ReadEnvironment(const wchar_t* name, String& value)
+{
+    DWORD size = GetEnvironmentVariableW(name, nullptr, 0);
+    if (!size)
+        return false;
+
+    Array<wchar_t> buffer(size);
+    DWORD length = GetEnvironmentVariableW(name, buffer.data(), size);
+    value = ToUtf8(buffer.data(), length);
+    return true;
+}
+
 void* Core::Modules::SharedLib::GetSymbolAddress(void* handle, const char* name) noexcept
 {
     CORE_PROFILE_FUNCTION();
@@ -1316,52 +1347,258 @@ std::string Core::Modules::SharedLib::GetError() noexcept
 }
 
 
-bool Core::FileSystem::Open(const std::filesystem::path& path)
+bool Core::FileSystem::Open(StringView path)
 {
     CORE_PROFILE_FUNCTION();
 
-    return (INT_PTR)::ShellExecuteW(NULL, L"open", path.c_str(), NULL, NULL, SW_SHOWDEFAULT) > 32;
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+    return (INT_PTR)::ShellExecuteW(NULL, L"open", wide.data(), NULL, NULL, SW_SHOWDEFAULT) > 32;
 }
 
-std::filesystem::path Core::FileSystem::GetAppDataPath(const std::string& appName, AppDataType type)
+Core::FileSystem::PathType Core::FileSystem::GetPathType(StringView path)
+{
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+
+    DWORD attributes = GetFileAttributesW(wide.data());
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+        return PathType_None;
+
+    if (attributes & FILE_ATTRIBUTE_REPARSE_POINT)
+    {
+        // symlinks and junctions only, other reparse points (cloud files) are ordinary entries
+        WIN32_FIND_DATAW data;
+        HANDLE find = FindFirstFileW(wide.data(), &data);
+        if (find != INVALID_HANDLE_VALUE)
+        {
+            FindClose(find);
+            if (IsReparseTagNameSurrogate(data.dwReserved0))
+                return PathType_Link;
+        }
+    }
+
+    return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PathType_Directory : PathType_File;
+}
+
+bool Core::FileSystem::Exists(StringView path)
+{
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+    return GetFileAttributesW(wide.data()) != INVALID_FILE_ATTRIBUTES;
+}
+
+bool Core::FileSystem::IsDirectory(StringView path)
+{
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+
+    DWORD attributes = GetFileAttributesW(wide.data());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+bool Core::FileSystem::ListDirectory(StringView path, Array<String>& names)
+{
+    names.clear();
+
+    String pattern = pathJoin(path, "*");
+    Array<wchar_t> wide;
+    ToWide(pattern, wide);
+
+    WIN32_FIND_DATAW data;
+    HANDLE find = FindFirstFileW(wide.data(), &data);
+    if (find == INVALID_HANDLE_VALUE)
+        return GetLastError() == ERROR_FILE_NOT_FOUND; // an empty drive root
+
+    do
+    {
+        const wchar_t* name = data.cFileName;
+        bool self = name[0] == L'.' && (name[1] == 0 || (name[1] == L'.' && name[2] == 0));
+        if (!self)
+        {
+            String utf8 = ToUtf8(name, wcslen(name));
+            names.push_back(move(utf8));
+        }
+    } while (FindNextFileW(find, &data));
+
+    bool complete = GetLastError() == ERROR_NO_MORE_FILES;
+    FindClose(find);
+    return complete;
+}
+
+bool Core::FileSystem::MakeDirectory(StringView path)
+{
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+
+    if (CreateDirectoryW(wide.data(), nullptr))
+        return true;
+
+    return GetLastError() == ERROR_ALREADY_EXISTS && IsDirectory(path);
+}
+
+bool Core::FileSystem::RemovePath(StringView path)
+{
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+
+    DWORD attributes = GetFileAttributesW(wide.data());
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+        return false;
+
+    if (attributes & FILE_ATTRIBUTE_READONLY)
+        SetFileAttributesW(wide.data(), attributes & ~FILE_ATTRIBUTE_READONLY);
+
+    BOOL removed = (attributes & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(wide.data()) : DeleteFileW(wide.data());
+    return removed != 0;
+}
+
+bool Core::FileSystem::CopySingleFile(StringView from, StringView to, bool overwrite)
+{
+    Array<wchar_t> wideFrom, wideTo;
+    ToWide(from, wideFrom);
+    ToWide(to, wideTo);
+    return CopyFileW(wideFrom.data(), wideTo.data(), !overwrite) != 0;
+}
+
+bool Core::FileSystem::Rename(StringView oldPath, StringView newPath)
+{
+    Array<wchar_t> wideOld, wideNew;
+    ToWide(oldPath, wideOld);
+    ToWide(newPath, wideNew);
+
+    if (MoveFileExW(wideOld.data(), wideNew.data(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED))
+        return true;
+
+    LOG_ERROR("Failed to rename %.*s to %.*s, error %u", (int)oldPath.size(), oldPath.data(), (int)newPath.size(), newPath.data(), LastError());
+    return false;
+}
+
+bool Core::FileSystem::SetWorkingDirectory(StringView path)
+{
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+
+    if (SetCurrentDirectoryW(wide.data()))
+        return true;
+
+    LOG_ERROR("Failed to set working directory %.*s, error %u", (int)path.size(), path.data(), LastError());
+    return false;
+}
+
+void* Core::FileSystem::OpenForRead(StringView path)
+{
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+
+    HANDLE file = CreateFileW(wide.data(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    return file == INVALID_HANDLE_VALUE ? nullptr : file;
+}
+
+void* Core::FileSystem::OpenForWrite(StringView path)
+{
+    Array<wchar_t> wide;
+    ToWide(path, wide);
+
+    HANDLE file = CreateFileW(wide.data(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    return file == INVALID_HANDLE_VALUE ? nullptr : file;
+}
+
+void* Core::FileSystem::StandardOutput()
+{
+    HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    return output == INVALID_HANDLE_VALUE ? nullptr : output;
+}
+
+bool Core::FileSystem::GetOpenFileSize(void* file, uint64& size)
+{
+    LARGE_INTEGER value;
+    if (!GetFileSizeEx(file, &value))
+        return false;
+
+    size = (uint64)value.QuadPart;
+    return true;
+}
+
+bool Core::FileSystem::ReadFromFile(void* file, void* data, size_t size)
+{
+    char* bytes = (char*)data;
+    while (size)
+    {
+        DWORD chunk = size < (1u << 30) ? (DWORD)size : (1u << 30);
+        DWORD done = 0;
+        if (!ReadFile(file, bytes, chunk, &done, nullptr) || !done)
+            return false;
+        bytes += done;
+        size -= done;
+    }
+    return true;
+}
+
+bool Core::FileSystem::WriteToFile(void* file, const void* data, size_t size)
+{
+    const char* bytes = (const char*)data;
+    while (size)
+    {
+        DWORD chunk = size < (1u << 30) ? (DWORD)size : (1u << 30);
+        DWORD done = 0;
+        if (!WriteFile(file, bytes, chunk, &done, nullptr) || !done)
+            return false;
+        bytes += done;
+        size -= done;
+    }
+    return true;
+}
+
+void Core::FileSystem::CloseFile(void* file)
+{
+    CloseHandle(file);
+}
+
+uint32 Core::FileSystem::LastError()
+{
+    return GetLastError();
+}
+
+String Core::FileSystem::GetAppDataPath(StringView appName, AppDataType type)
 {
     CORE_PROFILE_FUNCTION();
 
-    const char* userProfile = std::getenv("USERPROFILE");
-    if (!userProfile) return {};
-    std::filesystem::path base(userProfile);
+    String userProfile;
+    if (!ReadEnvironment(L"USERPROFILE", userProfile))
+        return {};
 
-    std::filesystem::path appDataPath;
+    String appDataPath;
     switch (type)
     {
     case AppDataType::Roaming:
     {
-        const char* appdata = std::getenv("APPDATA");
-        appDataPath = appdata ? std::filesystem::path(appdata) : (base / "AppData" / "Roaming");
+        if (!ReadEnvironment(L"APPDATA", appDataPath))
+            appDataPath = pathJoin(userProfile, "AppData/Roaming");
         break;
     }
     case AppDataType::Local:
     {
-        const char* localAppData = std::getenv("LOCALAPPDATA");
-        appDataPath = localAppData ? std::filesystem::path(localAppData) : (base / "AppData" / "Local");
+        if (!ReadEnvironment(L"LOCALAPPDATA", appDataPath))
+            appDataPath = pathJoin(userProfile, "AppData/Local");
         break;
     }
     }
-    appDataPath /= appName;
+    appDataPath = pathJoin(appDataPath, appName);
 
-    std::filesystem::create_directories(appDataPath);
+    CreateDirectories(appDataPath);
 
     return appDataPath;
 }
 
-std::filesystem::path Core::FileSystem::ExecutablePath()
+String Core::FileSystem::ExecutablePath()
 {
     wchar_t path[MAX_PATH];
-    GetModuleFileNameW(nullptr, path, MAX_PATH);
-    return path;
+    DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    return ToUtf8(path, length);
 }
 
-bool Core::FileSystem::IsValidExecutable(const std::string& data)
+bool Core::FileSystem::IsValidExecutable(StringView data)
 {
     constexpr size_t c_PeOffsetPosition = 0x3C;
     constexpr size_t c_DosHeaderSize = 64;
@@ -1381,16 +1618,18 @@ bool Core::FileSystem::IsValidExecutable(const std::string& data)
     return memcmp(bytes + peOffset, "PE\0\0", 4) == 0;
 }
 
-bool Core::FileSystem::GetExecutableVersion(const std::filesystem::path& file, std::string& version)
+bool Core::FileSystem::GetExecutableVersion(StringView file, String& version)
 {
-    const wchar_t* path = file.c_str();
+    Array<wchar_t> wide;
+    ToWide(file, wide);
+    const wchar_t* path = wide.data();
 
     DWORD ignored = 0;
     const DWORD size = GetFileVersionInfoSizeW(path, &ignored);
     if (size == 0)
         return false;
 
-    std::vector<char> block(size);
+    Array<char> block(size);
     void* data = block.data();
     if (!GetFileVersionInfoW(path, 0, size, data))
         return false;
@@ -1407,7 +1646,7 @@ bool Core::FileSystem::GetExecutableVersion(const std::filesystem::path& file, s
     const WORD minor = LOWORD(info->dwFileVersionMS);
     const WORD patch = HIWORD(info->dwFileVersionLS);
 
-    version = formatString("%u.%u.%u", major, minor, patch).c_str();
+    version = formatString("%u.%u.%u", major, minor, patch);
 
     return true;
 }
@@ -1417,29 +1656,29 @@ Core::FileSystem::FileWatcher::~FileWatcher()
     Stop();
 }
 
-void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, bool pWatchSubtree, Callback pCallback)
+void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree, Callback pCallback)
 {
     CORE_PROFILE_FUNCTION();
 
     if (running)
     {
-        LOG_ERROR("FileWatcher : is already watching : %s", target.string().c_str());
+        LOG_ERROR("FileWatcher : is already watching : %s", target.c_str());
         return;
     }
 
-    target = pTarget;
+    target = String(pTarget);
     watchSubtree = pWatchSubtree;
     callback = std::move(pCallback);
 
     if (running)
     {
-        LOG_WARN("FileWatcher : Already running for: %s", target.string().c_str());
+        LOG_WARN("FileWatcher : Already running for: %s", target.c_str());
         return;
     }
 
-    if (!std::filesystem::exists(target))
+    if (!Exists(target))
     {
-        LOG_ERROR("FileWatcher : does not exist: %s", target.string().c_str());
+        LOG_ERROR("FileWatcher : does not exist: %s", target.c_str());
         return;
     }
 
@@ -1447,12 +1686,13 @@ void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, 
 
     thread = std::thread([this]() {
 
-        const bool isDir = std::filesystem::is_directory(target);
-        const auto parentPath = target.parent_path();
-        const std::wstring dirW = (isDir ? target : parentPath).wstring();
+        const bool isDir = IsDirectory(target);
+        const String directory(isDir ? StringView(target) : pathParent(target));
+        Array<wchar_t> dirW;
+        ToWide(directory, dirW);
 
         dirHandle = CreateFileW(
-            dirW.c_str(),
+            dirW.data(),
             FILE_LIST_DIRECTORY,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             nullptr,
@@ -1463,7 +1703,7 @@ void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, 
 
         if (dirHandle == INVALID_HANDLE_VALUE)
         {
-            LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.string().c_str(), GetLastError());
+            LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.c_str(), GetLastError());
             running = false;
             return;
         }
@@ -1501,12 +1741,12 @@ void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, 
 
             do
             {
-                std::wstring name(fni->FileName, fni->FileNameLength / sizeof(WCHAR));
-                
-                std::filesystem::path changedPath = (isDir ? target : parentPath) / name;
+                String name = ToUtf8(fni->FileName, fni->FileNameLength / sizeof(WCHAR));
+
+                String changedPath = pathJoin(directory, name);
                 auto event = static_cast<FileWatcherEvent>(fni->Action);
 
-                if ((isDir || changedPath.filename() == target.filename()))
+                if ((isDir || pathFileName(changedPath) == pathFileName(target)))
                     callback(changedPath, event);
 
                 if (fni->NextEntryOffset == 0) 

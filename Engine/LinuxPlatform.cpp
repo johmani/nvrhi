@@ -1,6 +1,12 @@
 #include "Core/Core.h"
 
+#include <sys/stat.h>
 #include <sys/wait.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <dlfcn.h>
 
@@ -50,11 +56,16 @@ void Core::OS::RemoveEnvVar(const char* var)
     NOT_YET_IMPLEMENTED();
 }
 
-bool Core::FileSystem::Open(const std::filesystem::path& path)
+// descriptors are stored off by one so that 0 is not a null handle
+static void* ToHandle(int descriptor) { return descriptor < 0 ? nullptr : (void*)(uintptr)(descriptor + 1); }
+static int ToDescriptor(void* file) { return (int)(uintptr)file - 1; }
+
+bool Core::FileSystem::Open(StringView path)
 {
     CORE_PROFILE_FUNCTION();
 
-    const char* args[] { "xdg-open", path.c_str(), NULL };
+    String file(path);
+    const char* args[] { "xdg-open", file.c_str(), NULL };
     pid_t pid = fork();
     if (pid < 0)
         return false;
@@ -62,20 +73,222 @@ bool Core::FileSystem::Open(const std::filesystem::path& path)
     if (!pid)
     {
         execvp(args[0], const_cast<char **>(args));
-        exit(-1);
+        _exit(127);
     }
     else
     {
         int status;
         waitpid(pid, &status, 0);
-        return WEXITSTATUS(status) == 0;
+        return WIFEXITED(status) && WEXITSTATUS(status) == 0;
     }
 }
 
-std::filesystem::path Core::FileSystem::GetAppDataPath(const std::string& appName, AppDataType type)
+Core::FileSystem::PathType Core::FileSystem::GetPathType(StringView path)
+{
+    String file(path);
+    struct stat info;
+    if (lstat(file.c_str(), &info) != 0)
+        return PathType_None;
+
+    if (S_ISLNK(info.st_mode))
+        return PathType_Link;
+
+    return S_ISDIR(info.st_mode) ? PathType_Directory : PathType_File;
+}
+
+bool Core::FileSystem::Exists(StringView path)
+{
+    String file(path);
+    struct stat info;
+    return stat(file.c_str(), &info) == 0;
+}
+
+bool Core::FileSystem::IsDirectory(StringView path)
+{
+    String file(path);
+    struct stat info;
+    return stat(file.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
+}
+
+bool Core::FileSystem::ListDirectory(StringView path, Array<String>& names)
+{
+    names.clear();
+
+    String directory(path);
+    DIR* stream = opendir(directory.c_str());
+    if (!stream)
+        return false;
+
+    errno = 0;
+    while (dirent* entry = readdir(stream))
+    {
+        String name(entry->d_name);
+        if (name != "." && name != "..")
+            names.push_back(move(name));
+    }
+
+    bool complete = errno == 0;
+    closedir(stream);
+    return complete;
+}
+
+bool Core::FileSystem::MakeDirectory(StringView path)
+{
+    String directory(path);
+    if (mkdir(directory.c_str(), 0777) == 0)
+        return true;
+
+    return errno == EEXIST && IsDirectory(path);
+}
+
+bool Core::FileSystem::RemovePath(StringView path)
+{
+    String file(path);
+    return remove(file.c_str()) == 0;
+}
+
+bool Core::FileSystem::CopySingleFile(StringView from, StringView to, bool overwrite)
+{
+    String source(from);
+    String destination(to);
+
+    int input = open(source.c_str(), O_RDONLY | O_CLOEXEC);
+    if (input < 0)
+        return false;
+
+    struct stat sourceInfo, destinationInfo;
+    bool result = fstat(input, &sourceInfo) == 0;
+
+    // truncating the destination would destroy the source if both are the same file
+    if (result && stat(destination.c_str(), &destinationInfo) == 0)
+    {
+        if (sourceInfo.st_dev == destinationInfo.st_dev && sourceInfo.st_ino == destinationInfo.st_ino)
+        {
+            errno = EINVAL;
+            result = false;
+        }
+    }
+
+    int output = -1;
+    if (result)
+    {
+        int flags = O_WRONLY | O_CREAT | O_CLOEXEC | (overwrite ? O_TRUNC : O_EXCL);
+        output = open(destination.c_str(), flags, sourceInfo.st_mode & 0777);
+        result = output >= 0;
+    }
+
+    char buffer[16384];
+    while (result)
+    {
+        ssize_t count = read(input, buffer, sizeof(buffer));
+        if (count == 0)
+            break;
+        result = count > 0 && WriteToFile(ToHandle(output), buffer, (size_t)count);
+    }
+
+    close(input);
+    if (output >= 0)
+        close(output);
+    return result;
+}
+
+bool Core::FileSystem::Rename(StringView oldPath, StringView newPath)
+{
+    String from(oldPath);
+    String to(newPath);
+    if (rename(from.c_str(), to.c_str()) == 0)
+        return true;
+
+    LOG_ERROR("Failed to rename %s to %s, error %u", from.c_str(), to.c_str(), LastError());
+    return false;
+}
+
+bool Core::FileSystem::SetWorkingDirectory(StringView path)
+{
+    String directory(path);
+    if (chdir(directory.c_str()) == 0)
+        return true;
+
+    LOG_ERROR("Failed to set working directory %s, error %u", directory.c_str(), LastError());
+    return false;
+}
+
+void* Core::FileSystem::OpenForRead(StringView path)
+{
+    String file(path);
+    return ToHandle(open(file.c_str(), O_RDONLY | O_CLOEXEC));
+}
+
+void* Core::FileSystem::OpenForWrite(StringView path)
+{
+    String file(path);
+    return ToHandle(open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666));
+}
+
+void* Core::FileSystem::StandardOutput()
+{
+    return ToHandle(STDOUT_FILENO);
+}
+
+bool Core::FileSystem::GetOpenFileSize(void* file, uint64& size)
+{
+    struct stat info;
+    if (fstat(ToDescriptor(file), &info) != 0 || !S_ISREG(info.st_mode))
+        return false;
+
+    size = (uint64)info.st_size;
+    return true;
+}
+
+bool Core::FileSystem::ReadFromFile(void* file, void* data, size_t size)
+{
+    char* bytes = (char*)data;
+    while (size)
+    {
+        ssize_t done = read(ToDescriptor(file), bytes, size);
+        if (done <= 0)
+            return false;
+        bytes += done;
+        size -= (size_t)done;
+    }
+    return true;
+}
+
+bool Core::FileSystem::WriteToFile(void* file, const void* data, size_t size)
+{
+    const char* bytes = (const char*)data;
+    while (size)
+    {
+        ssize_t done = write(ToDescriptor(file), bytes, size);
+        if (done <= 0)
+            return false;
+        bytes += done;
+        size -= (size_t)done;
+    }
+    return true;
+}
+
+void Core::FileSystem::CloseFile(void* file)
+{
+    close(ToDescriptor(file));
+}
+
+uint32 Core::FileSystem::LastError()
+{
+    return (uint32)errno;
+}
+
+String Core::FileSystem::GetAppDataPath(StringView appName, AppDataType type)
 {
     NOT_YET_IMPLEMENTED();
     return {};
+}
+
+String Core::FileSystem::ExecutablePath()
+{
+    char path[4096];
+    ssize_t length = readlink("/proc/self/exe", path, sizeof(path));
+    return length > 0 ? String(path, (size_t)length) : String();
 }
 
 Core::FileSystem::FileWatcher::~FileWatcher()
@@ -83,7 +296,7 @@ Core::FileSystem::FileWatcher::~FileWatcher()
     NOT_YET_IMPLEMENTED();
 }
 
-void Core::FileSystem::FileWatcher::Start(const std::filesystem::path& pTarget, bool pWatchSubtree, Callback pCallback)
+void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree, Callback pCallback)
 {
     NOT_YET_IMPLEMENTED();
 }
