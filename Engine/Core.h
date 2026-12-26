@@ -6,6 +6,7 @@
 #include <nvrhi/common/core.h>
 
 #include <bitset>
+#include <cstring>
 #include <format>
 #include <iostream>
 #include <random>
@@ -1094,15 +1095,15 @@ namespace Core {
 
         virtual ~SwapChain() = default;
 
-        CORE_API nvrhi::IFramebuffer* GetCurrentFramebuffer();
-        CORE_API nvrhi::IFramebuffer* GetFramebuffer(uint32_t index);
+        CORE_API nvrhi::Framebuffer* GetCurrentFramebuffer();
+        CORE_API nvrhi::Framebuffer* GetFramebuffer(uint32_t index);
         CORE_API void UpdateSize();
 
         CORE_API void ResetBackBuffers();
         CORE_API void ResizeBackBuffers();
 
-        virtual nvrhi::ITexture* GetCurrentBackBuffer() = 0;
-        virtual nvrhi::ITexture* GetBackBuffer(uint32_t index) = 0;
+        virtual nvrhi::Texture* GetCurrentBackBuffer() = 0;
+        virtual nvrhi::Texture* GetBackBuffer(uint32_t index) = 0;
         virtual uint32_t GetCurrentBackBufferIndex() = 0;
         virtual uint32_t GetBackBufferCount() = 0;
         virtual void ResizeSwapChain(uint32_t width, uint32_t height) = 0;
@@ -1227,12 +1228,7 @@ namespace Core {
             //void* adapter = nullptr;
         };
 
-        struct DefaultMessageCallback : public nvrhi::IMessageCallback
-        {
-            static DefaultMessageCallback& GetInstance();
-
-            void message(nvrhi::MessageSeverity severity, const char* messageText) override;
-        };
+        CORE_API void LogDeviceMessage(nvrhi::MessageSeverity severity, const char* messageText, void* userData);
 
         struct DeviceManager
         {
@@ -1245,7 +1241,7 @@ namespace Core {
             CORE_API bool CreateInstance(const DeviceInstanceDesc& desc);
             virtual SwapChain* CreateSwapChain(const SwapChainDesc& swapChainDesc, void* windowHandle) = 0;
             virtual bool EnumerateAdapters(std::vector<AdapterInfo>& outAdapters) = 0;
-            virtual nvrhi::IDevice* GetDevice() const = 0;
+            virtual nvrhi::Device* GetDevice() const = 0;
             virtual std::string_view GetRendererString() const = 0;
             virtual bool CreateInstanceInternal() = 0;
             virtual bool CreateDevice() = 0;
@@ -1290,8 +1286,8 @@ namespace Core {
             std::string_view definition;
         };
 
-        CORE_API nvrhi::ShaderHandle CreateStaticShader(nvrhi::IDevice* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc);
-        CORE_API nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::IDevice* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines);
+        CORE_API nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc);
+        CORE_API nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, const std::vector<ShaderMacro>* pDefines);
     }
 
 
@@ -1424,12 +1420,12 @@ namespace Core {
 
         struct GPUScope
         {
-            nvrhi::IDevice* device;
-            nvrhi::ICommandList* commandList;
+            nvrhi::Device* device;
+            nvrhi::CommandList* commandList;
             std::string_view name;
             int index = 0;
 
-            CORE_API GPUScope(nvrhi::IDevice* pDevice, nvrhi::ICommandList* pCommandList, std::string_view pName);
+            CORE_API GPUScope(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, std::string_view pName);
             CORE_API ~GPUScope();
         };
 
@@ -1437,7 +1433,7 @@ namespace Core {
         void EndFrame();
         CORE_API void CPUBegin(std::string_view pName);
         CORE_API void CPUEnd();
-        CORE_API void GPUBegin(nvrhi::IDevice* pDevice, nvrhi::ICommandList* pCommandList, std::string_view pName);
+        CORE_API void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, std::string_view pName);
         CORE_API void GPUEnd();
     }
 
@@ -1448,7 +1444,7 @@ namespace Core {
     struct FrameInfo
     {
         Timestep ts;
-        nvrhi::IFramebuffer* fb;
+        nvrhi::Framebuffer* fb;
     };
 
     struct Layer

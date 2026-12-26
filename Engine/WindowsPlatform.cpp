@@ -1,7 +1,9 @@
 #define NOMINMAX
 
 #include "Core/Core.h"
+#ifdef ENABLE_NVRHI_VALIDATION
 #include "nvrhi/validation.h"
+#endif // ENABLE_NVRHI_VALIDATION
 
 #if defined(NVRHI_HAS_D3D11) | defined(NVRHI_HAS_D3D12)
     #include <dxgidebug.h>
@@ -49,10 +51,10 @@
 
 struct DX11SwapChain : public Core::SwapChain
 {
-    nvrhi::RefCountPtr<IDXGISwapChain>  swapChain;
+    Microsoft::WRL::ComPtr<IDXGISwapChain>  swapChain;
     DXGI_SWAP_CHAIN_DESC                swapChainDesc{};
     nvrhi::TextureHandle                rhiBackBuffer;
-    nvrhi::RefCountPtr<ID3D11Texture2D> D3D11BackBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> D3D11BackBuffer;
 
     ~DX11SwapChain()
     {
@@ -70,8 +72,8 @@ struct DX11SwapChain : public Core::SwapChain
         swapChain = nullptr;
     }
 
-    nvrhi::ITexture* GetCurrentBackBuffer() override        { return rhiBackBuffer;                          }
-    nvrhi::ITexture* GetBackBuffer(uint32_t index) override { return (index == 0) ? rhiBackBuffer : nullptr; }
+    nvrhi::Texture* GetCurrentBackBuffer() override        { return rhiBackBuffer;                          }
+    nvrhi::Texture* GetBackBuffer(uint32_t index) override { return (index == 0) ? rhiBackBuffer : nullptr; }
     uint32_t GetCurrentBackBufferIndex() override           { return 0;                                      }
     uint32_t GetBackBufferCount() override                  { return 1;                                      }
     bool Present() override;
@@ -84,16 +86,16 @@ struct DX11SwapChain : public Core::SwapChain
 
 struct DX11DeviceManager : public Core::RHI::DeviceManager
 {
-    nvrhi::RefCountPtr<IDXGIFactory1>       dxgiFactory;
-    nvrhi::RefCountPtr<IDXGIAdapter>        dxgiAdapter;
-    nvrhi::RefCountPtr<ID3D11Device>        device;
-    nvrhi::RefCountPtr<ID3D11DeviceContext> immediateContext;
+    Microsoft::WRL::ComPtr<IDXGIFactory1>       dxgiFactory;
+    Microsoft::WRL::ComPtr<IDXGIAdapter>        dxgiAdapter;
+    Microsoft::WRL::ComPtr<ID3D11Device>        device;
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> immediateContext;
     nvrhi::DeviceHandle                     nvrhiDevice;
     std::string                             rendererString;
 
     ~DX11DeviceManager();
     std::string_view GetRendererString() const override { return rendererString; }
-    nvrhi::IDevice* GetDevice() const override { return nvrhiDevice; }
+    nvrhi::Device* GetDevice() const override { return nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
     void ReportLiveObjects() override;
     bool EnumerateAdapters(std::vector<Core::RHI::AdapterInfo>& outAdapters) override;
@@ -172,7 +174,7 @@ Core::SwapChain* DX11DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
         break;
     }
 
-    HRESULT hr = dxgiFactory->CreateSwapChain(device, &dx11SwapChain->swapChainDesc, &dx11SwapChain->swapChain);
+    HRESULT hr = dxgiFactory->CreateSwapChain(device.Get(), &dx11SwapChain->swapChainDesc, &dx11SwapChain->swapChain);
 
     if (FAILED(hr))
     {
@@ -196,7 +198,7 @@ void DX11DeviceManager::ReportLiveObjects()
 {
     CORE_PROFILE_FUNCTION();
 
-    nvrhi::RefCountPtr<IDXGIDebug> pDebug;
+    Microsoft::WRL::ComPtr<IDXGIDebug> pDebug;
     DXGIGetDebugInterface1(0, IID_PPV_ARGS(&pDebug));
 
     if (pDebug)
@@ -296,7 +298,7 @@ bool DX11DeviceManager::CreateDevice()
 
         D3D_FEATURE_LEVEL fl = (D3D_FEATURE_LEVEL)desc.featureLevel;
         const HRESULT hr = D3D11CreateDevice(
-            dxgiAdapter,             // pAdapter
+            dxgiAdapter.Get(),       // pAdapter
             D3D_DRIVER_TYPE_UNKNOWN, // DriverType
             nullptr,                 // Software
             createFlags,             // Flags
@@ -317,14 +319,18 @@ bool DX11DeviceManager::CreateDevice()
     }
 
     nvrhi::d3d11::DeviceDesc deviceDesc;
-    deviceDesc.messageCallback = &Core::RHI::DefaultMessageCallback::GetInstance();
-    deviceDesc.context = immediateContext;
+    deviceDesc.messageCallback.function = Core::RHI::LogDeviceMessage;
+    deviceDesc.context = immediateContext.Get();
 
     nvrhiDevice = nvrhi::d3d11::createDevice(deviceDesc);
 
     if (desc.enableNvrhiValidationLayer)
     {
+#ifdef ENABLE_NVRHI_VALIDATION
         nvrhiDevice = nvrhi::validation::createValidationLayer(nvrhiDevice);
+#else
+        LOG_WARN("The NVRHI validation layer is not ported yet");
+#endif // ENABLE_NVRHI_VALIDATION
     }
 
     return true;
@@ -352,7 +358,7 @@ bool DX11SwapChain::Present()
     CORE_PROFILE_FUNCTION();
 
     HRESULT result = swapChain->Present(desc.vsync ? 1 : 0, 0);
-    nvrhiDevice->runGarbageCollection();
+    nvrhi::runGarbageCollection(nvrhiDevice);
 
     return SUCCEEDED(result);
 }
@@ -435,7 +441,7 @@ bool DX11SwapChain::CreateRenderTarget(uint32_t width, uint32_t height)
     textureDesc.isRenderTarget = true;
     textureDesc.isUAV = false;
 
-    rhiBackBuffer = nvrhiDevice->createHandleForNativeTexture(nvrhi::ObjectTypes::D3D11_Resource, static_cast<ID3D11Resource*>(D3D11BackBuffer.Get()), textureDesc);
+    rhiBackBuffer = nvrhi::createHandleForNativeTexture(nvrhiDevice, nvrhi::ObjectTypes::D3D11_Resource, static_cast<ID3D11Resource*>(D3D11BackBuffer.Get()), textureDesc);
 
     if (FAILED(hr))
     {
