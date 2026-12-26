@@ -43,6 +43,8 @@
 #pragma comment(lib, "dwmapi.lib")
 
 #include <wrl/client.h>
+#include <bcrypt.h>
+#pragma comment(lib, "bcrypt.lib")
 
 #include <mmdeviceapi.h>
 #pragma comment(lib, "ole32.lib")
@@ -2055,6 +2057,12 @@ Core::OS::DateTime Core::OS::LocalTime(int64_t unixSeconds)
         return {};
 
     return { local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond, local.wDayOfWeek };
+}
+
+void Core::OS::FillRandom(void* data, size_t size)
+{
+    NTSTATUS status = BCryptGenRandom(nullptr, (PUCHAR)data, (ULONG)size, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+    CORE_VERIFY(status >= 0);
 }
 
 void Core::OS::SleepSeconds(double seconds)

@@ -690,6 +690,47 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// Random
+//////////////////////////////////////////////////////////////////////////
+
+// Not cryptographically secure
+// https://github.com/imneme/pcg-c-basic/blob/master/pcg_basic.c
+struct PCG32
+{
+    uint64 state = 0x853c49e6748fea9bull;
+    uint64 increment = 0xda3e39cb94b95bdbull;
+
+    PCG32() {}
+    PCG32(uint64 seed, uint64 sequence) : state(0), increment((sequence << 1) | 1)
+    {
+        Next();
+        state += seed;
+        Next();
+    }
+
+    uint32 Next()
+    {
+        uint64 old = state;
+        state = old * 6364136223846793005ull + increment;
+        uint32 xorShifted = (uint32)(((old >> 18) ^ old) >> 27);
+        uint32 rotation = (uint32)(old >> 59);
+        return (xorShifted >> rotation) | (xorShifted << ((32 - rotation) & 31));
+    }
+
+    // [0, bound), bound must not be 0
+    uint32 Next(uint32 bound)
+    {
+        uint32 threshold = (0u - bound) % bound;
+        for (;;)
+        {
+            uint32 r = Next();
+            if (r >= threshold)
+                return r % bound;
+        }
+    }
+};
+
+//////////////////////////////////////////////////////////////////////////
 // String and formatting
 //////////////////////////////////////////////////////////////////////////
 

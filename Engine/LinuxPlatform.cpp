@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <sys/random.h>
 #include <unistd.h>
 #include <dlfcn.h>
 
@@ -64,6 +65,26 @@ Core::OS::DateTime Core::OS::LocalTime(int64_t unixSeconds)
         return {};
 
     return { local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec, local.tm_wday };
+}
+
+void Core::OS::FillRandom(void* data, size_t size)
+{
+    uint8_t* bytes = (uint8_t*)data;
+    while (size)
+    {
+        ssize_t count = getrandom(bytes, size, 0);
+        if (count < 0)
+        {
+            if (errno == EINTR)
+                continue;
+
+            CORE_VERIFY(false);
+            return;
+        }
+
+        bytes += count;
+        size -= (size_t)count;
+    }
 }
 
 void Core::OS::SleepSeconds(double seconds)

@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -22,7 +21,6 @@
 #include <iterator>
 #include <limits>
 #include <memory>
-#include <random>
 #include <span>
 #include <string>
 #include <string_view>
@@ -234,19 +232,6 @@ namespace Core {
         return (size + alignment - 1) & ~(alignment - 1);
     }
 
-    struct Random64
-    {
-        uint64_t id;
-        inline Random64() : id(s_UniformDistribution(s_Engine)) {}
-        inline Random64(uint64_t id) : id(id) {}
-        Random64(const Random64&) = default;
-        inline operator uint64_t() const { return id; }
-
-        inline static std::random_device s_RandomDevice;
-        inline static std::mt19937_64 s_Engine{ s_RandomDevice() };
-        inline static std::uniform_int_distribution<uint64_t> s_UniformDistribution{};
-    };
-
     struct Timestep
     {
         float time;
@@ -271,79 +256,34 @@ namespace Core {
 
     struct Random
     {
-        static bool Bool()
-        {
-            static thread_local std::uniform_int_distribution<int> dist(0, 1);
-            return dist(GetGenerator()) == 1;
-        }
-
-        static int Int()
-        {
-            static thread_local std::uniform_int_distribution<int> dist(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
-            return dist(GetGenerator());
-        }
-
-        static int Int(int min, int max)
-        {
-            std::uniform_int_distribution<int> dist(min, max);
-            return dist(GetGenerator());
-        }
-
-        static uint32_t Uint()
-        {
-            static thread_local std::uniform_int_distribution<uint32_t> dist(std::numeric_limits<uint32_t>::min(), std::numeric_limits<uint32_t>::max());
-            return dist(GetGenerator());
-        }
-
-        static uint32_t Uint(uint32_t min, uint32_t max)
-        {
-            std::uniform_int_distribution<uint32_t> dist(min, max);
-            return dist(GetGenerator());
-        }
+        CORE_API static bool Bool();
+        CORE_API static int Int();
+        CORE_API static int Int(int min, int max);
+        CORE_API static uint32_t Uint();
+        CORE_API static uint32_t Uint(uint32_t min, uint32_t max);
+        CORE_API static uint64_t Uint64();
 
         // Float ranges (0.0f, 1.0)
-        static float Float()
-        {
-            static thread_local std::uniform_real_distribution<float> dist(0.0f, 1.0f);
-            return dist(GetGenerator());
-        }
-
-        static float Float(float min, float max)
-        {
-            std::uniform_real_distribution<float> dist(min, max);
-            return dist(GetGenerator());
-        }
+        CORE_API static float Float();
+        CORE_API static float Float(float min, float max);
 
         // Float ranges (0.0f, 1.0)
-        static double Double()
-        {
-            static thread_local std::uniform_real_distribution<double> dist(0.0, 1.0);
-            return dist(GetGenerator());
-        }
+        CORE_API static double Double();
+        CORE_API static double Double(double min, double max);
 
-        static double Double(double min, double max)
-        {
-            std::uniform_real_distribution<double> dist(min, max);
-            return dist(GetGenerator());
-        }
+        CORE_API static PCG32& GetGenerator();
+    };
 
-        CORE_API static std::mt19937& GetGenerator()
-        {
-            static thread_local std::mt19937 generator = CreateSeededGenerator();
-            return generator;
-        }
+    struct Random64
+    {
+        uint64_t id = 0;
 
-        static std::mt19937 CreateSeededGenerator()
-        {
-            std::random_device rd;
-            std::seed_seq seeds{
-                rd(),
-                rd(),
-                static_cast<unsigned>(std::chrono::system_clock::now().time_since_epoch().count()),
-                static_cast<unsigned>(reinterpret_cast<uintptr_t>(&seeds))
-            };
-            return std::mt19937(seeds);
-        }
+        CORE_API Random64();
+        inline Random64(uint64_t id) : id(id) {}
+        Random64(const Random64&) = default;
+        inline operator uint64_t() const { return id; }
+
+        friend size_t hashValue(const Random64& v) { return hashValue(v.id); }
     };
 
     // Non-owning raw buffer
@@ -1828,6 +1768,7 @@ namespace Core {
 
         CORE_API DateTime LocalTime(int64_t unixSeconds);
         CORE_API void SleepSeconds(double seconds);
+        CORE_API void FillRandom(void* data, size_t size);
     }
 }
 

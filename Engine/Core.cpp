@@ -430,6 +430,52 @@ namespace Core {
         }
     }
 
+    bool Random::Bool() { return GetGenerator().Next() >> 31; }
+    int Random::Int() { return (int)GetGenerator().Next(); }
+
+    int Random::Int(int min, int max)
+    {
+        uint32_t offset = Uint(0, (uint32_t)max - (uint32_t)min);
+        return (int)((uint32_t)min + offset);
+    }
+
+    uint32_t Random::Uint() { return GetGenerator().Next(); }
+
+    uint32_t Random::Uint(uint32_t min, uint32_t max)
+    {
+        uint32_t bound = max - min + 1; // 0 for the full range
+        PCG32& generator = GetGenerator();
+        return bound ? min + generator.Next(bound) : generator.Next();
+    }
+
+    uint64_t Random::Uint64()
+    {
+        PCG32& generator = GetGenerator();
+        uint64_t high = generator.Next();
+        uint64_t low = generator.Next();
+        return (high << 32) | low;
+    }
+
+    float Random::Float() { return (GetGenerator().Next() >> 8) * 0x1p-24f; }
+    float Random::Float(float min, float max) { return min + Float() * (max - min); }
+
+    double Random::Double() { return (Uint64() >> 11) * 0x1p-53; }
+    double Random::Double(double min, double max) { return min + Double() * (max - min); }
+
+    PCG32& Random::GetGenerator()
+    {
+        static thread_local PCG32 generator = []
+        {
+            uint64_t seeds[2] = {};
+            OS::FillRandom(seeds, sizeof(seeds));
+            return PCG32(seeds[0], seeds[1]);
+        }();
+
+        return generator;
+    }
+
+    Random64::Random64() { OS::FillRandom(&id, sizeof(id)); }
+
     void Timer::Reset() { start = Application::GetTime(); }
     float Timer::ElapsedSeconds() const { return float(Application::GetTime() - start); }
     float Timer::ElapsedMilliseconds() const { return float((Application::GetTime() - start) * 1e3); }
