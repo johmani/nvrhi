@@ -551,7 +551,7 @@ namespace Core {
             Disabled    // unlimited mouse movement,This will hide the cursor and lock it to the specified window
         };
 
-        Mode CursorMode;
+        Mode CursorMode = Mode::Normal;
     };
 
     enum class EventType
@@ -1051,6 +1051,20 @@ namespace Core {
         float deadZoon = 0.1f;
     };
 
+    // internal, sticks are in -1..1 with down positive
+    struct GamepadState
+    {
+        bool buttons[GamepadButton::Count] = {};
+        Math::float2 leftStick;
+        Math::float2 rightStick;
+    };
+
+    // implemented by the platform layer, together with Window, Application::GetTime and
+    // Input::IsKeyDown, IsMouseButtonDown, GetMousePosition and SetCursorMode
+    void PollWindowEvents();
+    void GetWindowClientSize(void* windowHandle, int& width, int& height);
+    bool GetGamepadState(JoystickCode id, GamepadState& state);
+
     struct SwapChain
     {
         SwapChainDesc desc;
@@ -1091,7 +1105,7 @@ namespace Core {
 #endif // ENABLE_WINDOW_EVENTS
         InputState inputData;
         bool isTitleBarHit = false;
-        int prevPosX = 0, prevPosY = 0, prevWidth = 0, prevHeight = 0;
+        void* platform = nullptr; // owned by the platform layer
         SwapChain* swapChain = nullptr;
 
         CORE_API void Destroy();

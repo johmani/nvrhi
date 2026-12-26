@@ -24,9 +24,17 @@
     #pragma comment(lib, "D3D12.lib")
 #endif
 
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3.h>
-#include <GLFW/glfw3native.h>
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
+
+#include <shellscalingapi.h>
+#pragma comment(lib, "shcore.lib")
+
+#include <xinput.h>
+#pragma comment(lib, "xinput.lib")
+
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "advapi32.lib")
 
 #include <dwrite.h>
 #pragma comment(lib, "Dwrite.lib")
@@ -130,7 +138,7 @@ Core::SwapChain* DX11DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
 {
     CORE_PROFILE_FUNCTION();
 
-    auto hWnd = glfwGetWin32Window((GLFWwindow*)windowHandle);
+    HWND hWnd = (HWND)windowHandle;
 
     RECT clientRect;
     GetClientRect(hWnd, &clientRect);
@@ -154,7 +162,7 @@ Core::SwapChain* DX11DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
     dx11SwapChain->swapChainDesc.OutputWindow = hWnd;
     dx11SwapChain->swapChainDesc.SampleDesc.Count = swapChainDesc.swapChainSampleCount;
     dx11SwapChain->swapChainDesc.SampleDesc.Quality = swapChainDesc.swapChainSampleQuality;
-    dx11SwapChain->swapChainDesc.Windowed = !glfwGetWindowMonitor((GLFWwindow*)windowHandle);
+    dx11SwapChain->swapChainDesc.Windowed = TRUE; // full screen is a borderless window
     dx11SwapChain->swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     dx11SwapChain->swapChainDesc.Flags = swapChainDesc.allowModeSwitch ? DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH : 0;
 
@@ -543,7 +551,7 @@ Core::SwapChain* DX12DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
 {
     CORE_PROFILE_FUNCTION();
 
-    auto hWnd = glfwGetWin32Window((GLFWwindow*)windowHandle);
+    HWND hWnd = (HWND)windowHandle;
 
     DX12SwapChain* dx12SwapChain = new DX12SwapChain();
 
@@ -565,7 +573,7 @@ Core::SwapChain* DX12DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
     dx12SwapChain->fullScreenDesc.RefreshRate.Denominator = 1;
     dx12SwapChain->fullScreenDesc.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER_PROGRESSIVE;
     dx12SwapChain->fullScreenDesc.Scaling = DXGI_MODE_SCALING_UNSPECIFIED;
-    dx12SwapChain->fullScreenDesc.Windowed = !glfwGetWindowMonitor((GLFWwindow*)windowHandle);
+    dx12SwapChain->fullScreenDesc.Windowed = TRUE; // full screen is a borderless window
 
     ZeroMemory(&dx12SwapChain->swapChainDesc, sizeof(dx12SwapChain->swapChainDesc));
     dx12SwapChain->swapChainDesc.Width = width;
@@ -2053,6 +2061,999 @@ std::tm Core::OS::LocalTime(std::time_t t)
 void Core::ErrorMessage(const char* s)
 {
     MessageBoxA(nullptr, s, "Error", MB_OK | MB_ICONERROR);
+}
+
+#pragma endregion
+
+//////////////////////////////////////////////////////////////////////////
+// Window and input (Win32)
+//////////////////////////////////////////////////////////////////////////
+#pragma region Window
+
+namespace Core {
+
+    constexpr const wchar_t* c_WindowClassName = L"CoreEngineWindow";
+    constexpr UINT_PTR c_ModalLoopTimer = 1;
+    constexpr DWORD c_ImmersiveDarkModeAttribute = 20;
+    constexpr uint32_t c_GamepadSlotCount = XUSER_MAX_COUNT;
+
+    struct WindowState
+    {
+        bool keys[Key::Count] = {};
+        bool mouseButtons[MouseKey::Count] = {};
+        WINDOWPLACEMENT placement = { sizeof(WINDOWPLACEMENT) };
+        DWORD windowedStyle = 0;
+        POINT virtualCursor = {};
+        POINT lastCursor = {};
+        POINT restoreCursor = {};
+        wchar_t highSurrogate = 0;
+        uint32_t accent = 0;
+        bool light = false;
+        bool ready = false;          // window creation finished
+        bool dispatch = false;       // events may be sent to the application
+        bool hovered = false;
+        bool showMaximized = false;
+    };
+
+    // Messages are pumped on their own fiber. Windows runs a modal loop while a window is moved or
+    // resized, and a timer switches back to the main fiber from inside it so that frames keep coming.
+    static void* g_MainFiber = nullptr;
+    static void* g_MessageFiber = nullptr;
+    static uint32_t g_WindowCount = 0;
+    static uint32_t g_GamepadMask = 0;
+    static bool g_GamepadsChanged = false;
+
+#ifdef ENABLE_WINDOW_EVENTS
+    #define WINDOW_EVENT(window, Type, ...)                                             \
+        do {                                                                            \
+            if (((WindowState*)(window).platform)->dispatch && (window).eventCallback)  \
+            {                                                                           \
+                Type event{ __VA_ARGS__ };                                              \
+                (window).eventCallback(event);                                          \
+            }                                                                           \
+        } while (0)
+#else
+    #define WINDOW_EVENT(window, Type, ...) ((void)0)
+#endif // ENABLE_WINDOW_EVENTS
+
+    // indexed by the 9 bit scan code, so that keys are independent of the keyboard layout
+    static KeyCode ScanCodeToKey(int scanCode)
+    {
+        static const struct { uint16_t scanCode; KeyCode key; } c_Keys[] = {
+            { 0x00B, Key::D0 }, { 0x002, Key::D1 }, { 0x003, Key::D2 }, { 0x004, Key::D3 }, { 0x005, Key::D4 },
+            { 0x006, Key::D5 }, { 0x007, Key::D6 }, { 0x008, Key::D7 }, { 0x009, Key::D8 }, { 0x00A, Key::D9 },
+            { 0x01E, Key::A }, { 0x030, Key::B }, { 0x02E, Key::C }, { 0x020, Key::D }, { 0x012, Key::E },
+            { 0x021, Key::F }, { 0x022, Key::G }, { 0x023, Key::H }, { 0x017, Key::I }, { 0x024, Key::J },
+            { 0x025, Key::K }, { 0x026, Key::L }, { 0x032, Key::M }, { 0x031, Key::N }, { 0x018, Key::O },
+            { 0x019, Key::P }, { 0x010, Key::Q }, { 0x013, Key::R }, { 0x01F, Key::S }, { 0x014, Key::T },
+            { 0x016, Key::U }, { 0x02F, Key::V }, { 0x011, Key::W }, { 0x02D, Key::X }, { 0x015, Key::Y },
+            { 0x02C, Key::Z },
+            { 0x028, Key::Apostrophe }, { 0x02B, Key::Backslash }, { 0x033, Key::Comma }, { 0x00D, Key::Equal },
+            { 0x029, Key::GraveAccent }, { 0x01A, Key::LeftBracket }, { 0x00C, Key::Minus }, { 0x034, Key::Period },
+            { 0x01B, Key::RightBracket }, { 0x027, Key::Semicolon }, { 0x035, Key::Slash }, { 0x056, Key::World2 },
+            { 0x00E, Key::Backspace }, { 0x153, Key::Delete }, { 0x14F, Key::End }, { 0x01C, Key::Enter },
+            { 0x001, Key::Escape }, { 0x147, Key::Home }, { 0x152, Key::Insert }, { 0x15D, Key::Menu },
+            { 0x151, Key::PageDown }, { 0x149, Key::PageUp }, { 0x045, Key::Pause }, { 0x039, Key::Space },
+            { 0x00F, Key::Tab }, { 0x03A, Key::CapsLock }, { 0x145, Key::NumLock }, { 0x046, Key::ScrollLock },
+            { 0x03B, Key::F1 }, { 0x03C, Key::F2 }, { 0x03D, Key::F3 }, { 0x03E, Key::F4 }, { 0x03F, Key::F5 },
+            { 0x040, Key::F6 }, { 0x041, Key::F7 }, { 0x042, Key::F8 }, { 0x043, Key::F9 }, { 0x044, Key::F10 },
+            { 0x057, Key::F11 }, { 0x058, Key::F12 }, { 0x064, Key::F13 }, { 0x065, Key::F14 }, { 0x066, Key::F15 },
+            { 0x067, Key::F16 }, { 0x068, Key::F17 }, { 0x069, Key::F18 }, { 0x06A, Key::F19 }, { 0x06B, Key::F20 },
+            { 0x06C, Key::F21 }, { 0x06D, Key::F22 }, { 0x06E, Key::F23 }, { 0x076, Key::F24 },
+            { 0x038, Key::LeftAlt }, { 0x01D, Key::LeftControl }, { 0x02A, Key::LeftShift }, { 0x15B, Key::LeftSuper },
+            { 0x137, Key::PrintScreen }, { 0x138, Key::RightAlt }, { 0x11D, Key::RightControl },
+            { 0x036, Key::RightShift }, { 0x15C, Key::RightSuper },
+            { 0x150, Key::Down }, { 0x14B, Key::Left }, { 0x14D, Key::Right }, { 0x148, Key::Up },
+            { 0x052, Key::KP0 }, { 0x04F, Key::KP1 }, { 0x050, Key::KP2 }, { 0x051, Key::KP3 }, { 0x04B, Key::KP4 },
+            { 0x04C, Key::KP5 }, { 0x04D, Key::KP6 }, { 0x047, Key::KP7 }, { 0x048, Key::KP8 }, { 0x049, Key::KP9 },
+            { 0x04E, Key::KPAdd }, { 0x053, Key::KPDecimal }, { 0x135, Key::KPDivide }, { 0x11C, Key::KPEnter },
+            { 0x059, Key::KPEqual }, { 0x037, Key::KPMultiply }, { 0x04A, Key::KPSubtract },
+        };
+
+        for (const auto& entry : c_Keys)
+        {
+            if (entry.scanCode == scanCode)
+                return entry.key;
+        }
+
+        return Key::None;
+    }
+
+    static void SetKey(Window& window, KeyCode key, bool down)
+    {
+        WindowState& state = *(WindowState*)window.platform;
+        if (key == Key::None || (!down && !state.keys[key]))
+            return;
+
+        [[maybe_unused]] bool repeat = down && state.keys[key];
+        state.keys[key] = down;
+
+        if (down)
+            WINDOW_EVENT(window, KeyPressedEvent, key, repeat);
+        else
+            WINDOW_EVENT(window, KeyReleasedEvent, key);
+    }
+
+    static bool AnyMouseButtonDown(const WindowState& state)
+    {
+        for (bool down : state.mouseButtons)
+        {
+            if (down)
+                return true;
+        }
+
+        return false;
+    }
+
+    static void SetMouseButton(Window& window, MouseCode button, bool down)
+    {
+        WindowState& state = *(WindowState*)window.platform;
+        if (!down && !state.mouseButtons[button])
+            return;
+
+        // capture, so that the release arrives even when the cursor has left the window
+        if (down && !AnyMouseButtonDown(state))
+            SetCapture((HWND)window.handle);
+
+        state.mouseButtons[button] = down;
+
+        if (!down && !AnyMouseButtonDown(state))
+            ReleaseCapture();
+
+        if (down)
+            WINDOW_EVENT(window, MouseButtonPressedEvent, button);
+        else
+            WINDOW_EVENT(window, MouseButtonReleasedEvent, button);
+    }
+
+    // clips and centers the cursor while it is disabled and the window is active
+    static void ApplyCursorClip(Window& window)
+    {
+        WindowState& state = *(WindowState*)window.platform;
+        HWND hWnd = (HWND)window.handle;
+
+        if (window.inputData.cursor.CursorMode != Cursor::Mode::Disabled || GetActiveWindow() != hWnd)
+        {
+            ClipCursor(nullptr);
+            return;
+        }
+
+        RECT rect;
+        GetClientRect(hWnd, &rect);
+        POINT center = { rect.right / 2, rect.bottom / 2 };
+        state.lastCursor = center;
+        ClientToScreen(hWnd, &center);
+        ClientToScreen(hWnd, (POINT*)&rect.left);
+        ClientToScreen(hWnd, (POINT*)&rect.right);
+        ClipCursor(&rect);
+        SetCursorPos(center.x, center.y);
+    }
+
+    static UINT GetMonitorDpi(HMONITOR monitor)
+    {
+        UINT dpiX = USER_DEFAULT_SCREEN_DPI, dpiY = USER_DEFAULT_SCREEN_DPI;
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
+        return dpiX;
+    }
+
+    static DWORD GetStyle(const WindowDesc& desc)
+    {
+        DWORD style = WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+
+        if (desc.decorated)
+        {
+            style |= WS_OVERLAPPEDWINDOW;
+            if (!desc.resizeable)
+                style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+        }
+        else
+        {
+            style |= WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX;
+            if (desc.resizeable)
+                style |= WS_MAXIMIZEBOX;
+        }
+
+        return style;
+    }
+
+    static void ClientToWindowSize(const WindowDesc& desc, UINT dpi, int& width, int& height)
+    {
+        RECT rect = { 0, 0, width, height };
+        DWORD style = GetStyle(desc);
+        AdjustWindowRectExForDpi(&rect, style, FALSE, WS_EX_APPWINDOW, dpi);
+
+        // a custom title bar has no caption and no frame above the client area
+        if (desc.customTitlebar && desc.decorated)
+            rect.top = 0;
+
+        width = rect.right - rect.left;
+        height = rect.bottom - rect.top;
+    }
+
+    static int GetResizeBorder(HWND hWnd)
+    {
+        UINT dpi = GetDpiForWindow(hWnd);
+        int frame = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi);
+        int padding = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+        return frame + padding;
+    }
+
+    static void ReadTheme(bool& light, uint32_t& accent)
+    {
+        DWORD value = 1;
+        DWORD size = sizeof(value);
+        RegGetValueW(HKEY_CURRENT_USER, LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)",
+            L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size);
+        light = value != 0;
+
+        DWORD color = 0;
+        BOOL opaque = FALSE;
+        DwmGetColorizationColor(&color, &opaque);
+        accent = color;
+    }
+
+    static void UpdateTheme(Window& window)
+    {
+        WindowState& state = *(WindowState*)window.platform;
+
+        bool light;
+        uint32_t accent;
+        ReadTheme(light, accent);
+
+        BOOL dark = !light;
+        DwmSetWindowAttribute((HWND)window.handle, c_ImmersiveDarkModeAttribute, &dark, sizeof(dark));
+
+        if (light == state.light && accent == state.accent)
+            return;
+
+        state.light = light;
+        state.accent = accent;
+        WINDOW_EVENT(window, WindowThemeChangeEvent, light, accent);
+    }
+
+    static void SetFullScreen(Window& window, bool fullScreen)
+    {
+        WindowState& state = *(WindowState*)window.platform;
+        HWND hWnd = (HWND)window.handle;
+        DWORD visible = (DWORD)GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_VISIBLE;
+
+        // set before the window changes, the message handlers read it
+        window.desc.fullScreen = fullScreen;
+
+        if (fullScreen)
+        {
+            state.windowedStyle = (DWORD)GetWindowLongPtrW(hWnd, GWL_STYLE);
+            GetWindowPlacement(hWnd, &state.placement);
+
+            HMONITOR monitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTOPRIMARY);
+            MONITORINFO info = { sizeof(info) };
+            GetMonitorInfoW(monitor, &info);
+            RECT rect = info.rcMonitor;
+
+            SetWindowLongPtrW(hWnd, GWL_STYLE, WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | visible);
+            SetWindowPos(hWnd, HWND_TOP, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, SWP_FRAMECHANGED);
+        }
+        else
+        {
+            DWORD style = (state.windowedStyle & ~WS_VISIBLE) | visible;
+            SetWindowLongPtrW(hWnd, GWL_STYLE, style);
+            if (!visible)
+                state.placement.showCmd = SW_HIDE;
+            SetWindowPlacement(hWnd, &state.placement);
+            SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+        }
+    }
+
+    static void RefreshGamepads(Window* window)
+    {
+        g_GamepadsChanged = false;
+
+        for (uint32_t i = 0; i < c_GamepadSlotCount; i++)
+        {
+            XINPUT_STATE state;
+            bool connected = XInputGetState(i, &state) == ERROR_SUCCESS;
+            bool wasConnected = (g_GamepadMask >> i) & 1u;
+            if (connected == wasConnected)
+                continue;
+
+            g_GamepadMask ^= 1u << i;
+            if (window && window->desc.setJoystickCallback)
+                WINDOW_EVENT(*window, GamepadConnectedEvent, (JoystickCode)(Joystick::Joystick0 + i), connected);
+        }
+    }
+
+    static void HandleKey(Window& window, WPARAM wParam, LPARAM lParam)
+    {
+        if (wParam == VK_PROCESSKEY)
+            return;
+
+        int scanCode = HIWORD(lParam) & (KF_EXTENDED | 0xff);
+        if (!scanCode)
+            scanCode = (int)MapVirtualKeyW((UINT)wParam, MAPVK_VK_TO_VSC);
+
+        // codes that differ from the physical key
+        if (scanCode == 0x54)  scanCode = 0x137; // Alt + PrintScreen
+        if (scanCode == 0x146) scanCode = 0x45;  // Ctrl + Pause
+        if (scanCode == 0x136) scanCode = 0x36;  // right shift with some input methods
+
+        // AltGr sends a left control followed by a right alt, only the alt is a real key
+        if (wParam == VK_CONTROL && !(HIWORD(lParam) & KF_EXTENDED))
+        {
+            MSG next;
+            LONG time = GetMessageTime();
+            if (PeekMessageW(&next, nullptr, 0, 0, PM_NOREMOVE) &&
+                (next.message == WM_KEYDOWN || next.message == WM_SYSKEYDOWN || next.message == WM_KEYUP || next.message == WM_SYSKEYUP) &&
+                next.wParam == VK_MENU && (HIWORD(next.lParam) & KF_EXTENDED) && next.time == (DWORD)time)
+            {
+                return;
+            }
+        }
+
+        KeyCode key = ScanCodeToKey(scanCode);
+
+        // PrintScreen only sends a release
+        if (wParam == VK_SNAPSHOT)
+        {
+            SetKey(window, key, true);
+            SetKey(window, key, false);
+            return;
+        }
+
+        SetKey(window, key, !(HIWORD(lParam) & KF_UP));
+    }
+
+    static void HandleDrop(Window& window, HDROP drop)
+    {
+        UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+
+        Array<String> paths;
+        paths.resize(count);
+        for (UINT i = 0; i < count; i++)
+        {
+            UINT length = DragQueryFileW(drop, i, nullptr, 0);
+            Array<wchar_t> buffer((size_t)length + 1);
+            DragQueryFileW(drop, i, buffer.data(), length + 1);
+            paths[i] = ToUtf8(buffer.data(), length);
+        }
+        DragFinish(drop);
+
+        Array<const char*> pointers;
+        for (const String& path : paths)
+            pointers.push_back(path.c_str());
+
+        WINDOW_EVENT(window, WindowDropEvent, pointers.data(), (int)pointers.size());
+    }
+
+    static LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        if (message == WM_NCCREATE)
+        {
+            Window* created = (Window*)((CREATESTRUCTW*)lParam)->lpCreateParams;
+            created->handle = hWnd;
+            SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR)created);
+        }
+
+        Window* pointer = (Window*)GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+        if (!pointer || !pointer->platform)
+            return DefWindowProcW(hWnd, message, wParam, lParam);
+
+        Window& window = *pointer;
+        WindowState& state = *(WindowState*)window.platform;
+        bool customTitlebar = window.desc.customTitlebar && window.desc.decorated && !window.desc.fullScreen;
+
+        switch (message)
+        {
+        case WM_NCCALCSIZE:
+        {
+            if (!wParam || !customTitlebar)
+                break;
+
+            // keep the side and bottom frame, give the caption area to the client
+            RECT& rect = ((NCCALCSIZE_PARAMS*)lParam)->rgrc[0];
+            LONG top = rect.top;
+            DefWindowProcW(hWnd, message, wParam, lParam);
+            rect.top = top;
+            if (IsZoomed(hWnd))
+                rect.top += GetResizeBorder(hWnd);
+            return 0;
+        }
+        case WM_NCHITTEST:
+        {
+            LRESULT hit = DefWindowProcW(hWnd, message, wParam, lParam);
+            if (!customTitlebar || hit != HTCLIENT)
+                return hit;
+
+            POINT point = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+            ScreenToClient(hWnd, &point);
+
+            int border = GetResizeBorder(hWnd);
+            if (window.desc.resizeable && !IsZoomed(hWnd) && point.y < border)
+            {
+                RECT rect;
+                GetClientRect(hWnd, &rect);
+                if (point.x < border)               return HTTOPLEFT;
+                if (point.x >= rect.right - border) return HTTOPRIGHT;
+                return HTTOP;
+            }
+
+            return window.isTitleBarHit ? HTCAPTION : HTCLIENT;
+        }
+        case WM_GETMINMAXINFO:
+        {
+            if (window.desc.fullScreen)
+                break;
+
+            MINMAXINFO& info = *(MINMAXINFO*)lParam;
+            UINT dpi = GetDpiForWindow(hWnd);
+
+            int frameWidth = 0, frameHeight = 0;
+            ClientToWindowSize(window.desc, dpi, frameWidth, frameHeight);
+
+            if (window.desc.minWidth >= 0)  info.ptMinTrackSize.x = window.desc.minWidth + frameWidth;
+            if (window.desc.minHeight >= 0) info.ptMinTrackSize.y = window.desc.minHeight + frameHeight;
+            if (window.desc.maxWidth >= 0)  info.ptMaxTrackSize.x = window.desc.maxWidth + frameWidth;
+            if (window.desc.maxHeight >= 0) info.ptMaxTrackSize.y = window.desc.maxHeight + frameHeight;
+            return 0;
+        }
+        case WM_ENTERSIZEMOVE:
+        case WM_ENTERMENULOOP:
+            SetTimer(hWnd, c_ModalLoopTimer, USER_TIMER_MINIMUM, nullptr);
+            break;
+        case WM_EXITSIZEMOVE:
+        case WM_EXITMENULOOP:
+            KillTimer(hWnd, c_ModalLoopTimer);
+            ApplyCursorClip(window);
+            break;
+        case WM_TIMER:
+            if (wParam == c_ModalLoopTimer && GetCurrentFiber() == g_MessageFiber)
+                SwitchToFiber(g_MainFiber);
+            break;
+        case WM_CLOSE:
+            if (window.desc.setCallbacks)
+            {
+#ifdef ENABLE_WINDOW_EVENTS
+                WINDOW_EVENT(window, WindowCloseEvent);
+#else
+                Application::Shutdown();
+#endif // ENABLE_WINDOW_EVENTS
+            }
+            return 0; // the window is destroyed by Window::Destroy
+        case WM_SIZE:
+        {
+            if (!state.ready)
+                break;
+
+            uint32_t width = LOWORD(lParam);
+            uint32_t height = HIWORD(lParam);
+            bool minimized = wParam == SIZE_MINIMIZED;
+            bool wasMinimized = window.desc.width == 0 && window.desc.height == 0;
+            bool maximized = wParam == SIZE_MAXIMIZED;
+
+            window.desc.width = width;
+            window.desc.height = height;
+            WINDOW_EVENT(window, WindowResizeEvent, width, height);
+
+            if (minimized != wasMinimized)
+                WINDOW_EVENT(window, WindowMinimizeEvent, minimized);
+
+            if (!minimized && maximized != window.desc.maximized)
+            {
+                window.desc.maximized = maximized;
+                WINDOW_EVENT(window, WindowMaximizeEvent, maximized);
+            }
+
+            ApplyCursorClip(window);
+            return 0;
+        }
+        case WM_MOVE:
+            ApplyCursorClip(window);
+            break;
+        case WM_DPICHANGED:
+        {
+            if (window.desc.scaleToMonitor && !window.desc.fullScreen)
+            {
+                const RECT& rect = *(const RECT*)lParam;
+                SetWindowPos(hWnd, nullptr, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+
+            [[maybe_unused]] float scale = LOWORD(wParam) / (float)USER_DEFAULT_SCREEN_DPI;
+            WINDOW_EVENT(window, WindowContentScaleEvent, scale, scale);
+            return 0;
+        }
+        case WM_SETFOCUS:
+            ApplyCursorClip(window);
+            WINDOW_EVENT(window, WindowFocusEvent, true);
+            return 0;
+        case WM_KILLFOCUS:
+        {
+            ClipCursor(nullptr);
+
+            // releases are not delivered to an inactive window
+            for (KeyCode key = 0; key < Key::Count; key++)
+                SetKey(window, key, false);
+            for (MouseCode button = 0; button < MouseKey::Count; button++)
+                SetMouseButton(window, button, false);
+
+            WINDOW_EVENT(window, WindowFocusEvent, false);
+            return 0;
+        }
+        case WM_SYSCOMMAND:
+            // a single Alt press must not enter the window menu
+            if ((wParam & 0xfff0) == SC_KEYMENU)
+                return 0;
+            break;
+        case WM_KEYDOWN:
+        case WM_KEYUP:
+            HandleKey(window, wParam, lParam);
+            return 0;
+        case WM_SYSKEYDOWN:
+        case WM_SYSKEYUP:
+            HandleKey(window, wParam, lParam);
+            break; // keeps Alt + F4 working
+        case WM_CHAR:
+        case WM_SYSCHAR:
+        {
+            wchar_t unit = (wchar_t)wParam;
+            if (IS_HIGH_SURROGATE(unit))
+            {
+                state.highSurrogate = unit;
+                return 0;
+            }
+
+            uint32_t codePoint = unit;
+            if (IS_LOW_SURROGATE(unit))
+            {
+                if (!state.highSurrogate)
+                    return 0;
+                codePoint = 0x10000 + ((state.highSurrogate - 0xD800) << 10) + (unit - 0xDC00);
+            }
+            state.highSurrogate = 0;
+
+            if (codePoint >= 32 && (codePoint < 127 || codePoint > 159))
+                WINDOW_EVENT(window, KeyTypedEvent, codePoint);
+
+            if (message == WM_SYSCHAR)
+                break;
+            return 0;
+        }
+        case WM_LBUTTONDOWN: SetMouseButton(window, MouseKey::Left, true);    return 0;
+        case WM_LBUTTONUP:   SetMouseButton(window, MouseKey::Left, false);   return 0;
+        case WM_RBUTTONDOWN: SetMouseButton(window, MouseKey::Right, true);   return 0;
+        case WM_RBUTTONUP:   SetMouseButton(window, MouseKey::Right, false);  return 0;
+        case WM_MBUTTONDOWN: SetMouseButton(window, MouseKey::Middle, true);  return 0;
+        case WM_MBUTTONUP:   SetMouseButton(window, MouseKey::Middle, false); return 0;
+        case WM_XBUTTONDOWN:
+        case WM_XBUTTONUP:
+        {
+            MouseCode button = GET_XBUTTON_WPARAM(wParam) == XBUTTON1 ? MouseKey::Button3 : MouseKey::Button4;
+            SetMouseButton(window, button, message == WM_XBUTTONDOWN);
+            return TRUE;
+        }
+        case WM_MOUSEMOVE:
+        {
+            POINT point = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+
+            if (!state.hovered)
+            {
+                TRACKMOUSEEVENT track = { sizeof(track), TME_LEAVE, hWnd, 0 };
+                TrackMouseEvent(&track);
+                state.hovered = true;
+                WINDOW_EVENT(window, MouseEnterEvent, true);
+            }
+
+            if (window.inputData.cursor.CursorMode == Cursor::Mode::Disabled)
+            {
+                state.virtualCursor.x += point.x - state.lastCursor.x;
+                state.virtualCursor.y += point.y - state.lastCursor.y;
+                state.lastCursor = point;
+                point = state.virtualCursor;
+            }
+
+            WINDOW_EVENT(window, MouseMovedEvent, (float)point.x, (float)point.y);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            state.hovered = false;
+            WINDOW_EVENT(window, MouseEnterEvent, false);
+            return 0;
+        case WM_MOUSEWHEEL:
+            WINDOW_EVENT(window, MouseScrolledEvent, 0.0f, GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA);
+            return 0;
+        case WM_MOUSEHWHEEL:
+            // positive is to the left, as for the vertical axis being up
+            WINDOW_EVENT(window, MouseScrolledEvent, -GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA, 0.0f);
+            return 0;
+        case WM_SETCURSOR:
+            if (LOWORD(lParam) == HTCLIENT && window.inputData.cursor.CursorMode != Cursor::Mode::Normal)
+            {
+                SetCursor(nullptr);
+                return TRUE;
+            }
+            break;
+        case WM_SETTINGCHANGE:
+            if (lParam && wcscmp((const wchar_t*)lParam, L"ImmersiveColorSet") == 0)
+                UpdateTheme(window);
+            break;
+        case WM_DWMCOLORIZATIONCOLORCHANGED:
+            UpdateTheme(window);
+            break;
+        case WM_DEVICECHANGE:
+            g_GamepadsChanged = true;
+            break;
+        case WM_DROPFILES:
+            HandleDrop(window, (HDROP)wParam);
+            return 0;
+        }
+
+        return DefWindowProcW(hWnd, message, wParam, lParam);
+    }
+
+    static void CALLBACK MessageFiberMain(void*)
+    {
+        for (;;)
+        {
+            MSG message;
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+            {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+
+            SwitchToFiber(g_MainFiber);
+        }
+    }
+
+    void Window::Init(const WindowDesc& windowDesc)
+    {
+        CORE_PROFILE_FUNCTION();
+
+        desc = windowDesc;
+
+        SetProcessDpiAwarenessContext(desc.perMonitorDPIAware ? DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 : DPI_AWARENESS_CONTEXT_UNAWARE);
+
+        HINSTANCE instance = GetModuleHandleW(nullptr);
+
+        if (g_WindowCount == 0)
+        {
+            WNDCLASSEXW windowClass = { sizeof(windowClass) };
+            windowClass.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
+            windowClass.lpfnWndProc = WindowProc;
+            windowClass.hInstance = instance;
+            windowClass.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
+            windowClass.hIcon = LoadIconW(instance, L"ENGINE_ICON");
+            if (!windowClass.hIcon)
+                windowClass.hIcon = LoadIconW(nullptr, (LPCWSTR)IDI_APPLICATION);
+            windowClass.lpszClassName = c_WindowClassName;
+
+            ATOM atom = RegisterClassExW(&windowClass);
+            CORE_VERIFY(atom);
+
+            g_MainFiber = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(nullptr);
+            g_MessageFiber = CreateFiber(0, MessageFiberMain, nullptr);
+            CORE_VERIFY(g_MainFiber && g_MessageFiber);
+
+            RefreshGamepads(nullptr);
+        }
+
+        WindowState* state = new WindowState();
+        platform = state;
+
+        POINT origin = { 0, 0 };
+        HMONITOR monitor = MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
+        MONITORINFO monitorInfo = { sizeof(monitorInfo) };
+        GetMonitorInfoW(monitor, &monitorInfo);
+        RECT area = monitorInfo.rcMonitor;
+        int monitorWidth = area.right - area.left;
+        int monitorHeight = area.bottom - area.top;
+
+        UINT dpi = GetMonitorDpi(monitor);
+        float scale = dpi / (float)USER_DEFAULT_SCREEN_DPI;
+
+        if (desc.width == 0 || desc.height == 0)
+        {
+            desc.width = int(monitorWidth * desc.sizeRatio / scale);
+            desc.height = int(monitorHeight * desc.sizeRatio / scale);
+        }
+
+        float sizeScale = desc.scaleToMonitor ? scale : 1.0f;
+        int width = int(desc.width * sizeScale);
+        int height = int(desc.height * sizeScale);
+        ClientToWindowSize(desc, dpi, width, height);
+
+        int x = desc.centered ? area.left + (monitorWidth - width) / 2 : CW_USEDEFAULT;
+        int y = desc.centered ? area.top + (monitorHeight - height) / 2 : CW_USEDEFAULT;
+
+        Array<wchar_t> title;
+        ToWide(StringView(desc.title.data(), desc.title.size()), title);
+
+        DWORD style = GetStyle(desc);
+        HWND hWnd = CreateWindowExW(WS_EX_APPWINDOW, c_WindowClassName, title.data(), style, x, y, width, height, nullptr, nullptr, instance, this);
+        CORE_VERIFY(hWnd);
+        ++g_WindowCount;
+
+        // recalculate the frame, the first WM_NCCALCSIZE does not remove the caption
+        SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        UpdateTheme(*this);
+
+        if (desc.fullScreen)
+            SetFullScreen(*this, true);
+
+        state->ready = true;
+        state->showMaximized = desc.maximized && !desc.fullScreen;
+
+        if (desc.startVisible)
+            Show();
+
+        int clientWidth, clientHeight;
+        GetWindowClientSize(hWnd, clientWidth, clientHeight);
+        desc.width = clientWidth;
+        desc.height = clientHeight;
+        desc.swapChainDesc.backBufferWidth = clientWidth;
+        desc.swapChainDesc.backBufferHeight = clientHeight;
+
+        // events start after creation, the application sets its callback after Init returns
+        state->dispatch = desc.setCallbacks;
+        if (desc.setCallbacks)
+            DragAcceptFiles(hWnd, TRUE);
+    }
+
+    void Window::Destroy()
+    {
+        CORE_PROFILE_FUNCTION();
+
+        delete swapChain;
+        swapChain = nullptr;
+
+        if (!handle)
+            return;
+
+        WindowState* state = (WindowState*)platform;
+        platform = nullptr; // no more handling of messages for this window
+
+        ClipCursor(nullptr);
+        DestroyWindow((HWND)handle);
+        handle = nullptr;
+        delete state;
+
+        if (--g_WindowCount == 0)
+        {
+            DeleteFiber(g_MessageFiber);
+            g_MessageFiber = nullptr;
+
+            HINSTANCE instance = GetModuleHandleW(nullptr);
+            UnregisterClassW(c_WindowClassName, instance);
+        }
+    }
+
+    void Window::SetTitle(const std::string_view& title)
+    {
+        if (desc.title == title)
+            return;
+
+        desc.title = title;
+
+        Array<wchar_t> wide;
+        ToWide(StringView(title.data(), title.size()), wide);
+        SetWindowTextW((HWND)handle, wide.data());
+    }
+
+    void* Window::GetNativeHandle() { return handle; }
+
+    void Window::Maximize()
+    {
+        CORE_PROFILE_FUNCTION();
+        ShowWindow((HWND)handle, SW_MAXIMIZE);
+    }
+
+    void Window::Minimize()
+    {
+        CORE_PROFILE_FUNCTION();
+        ShowWindow((HWND)handle, SW_MINIMIZE);
+    }
+
+    void Window::Restore()
+    {
+        CORE_PROFILE_FUNCTION();
+        ShowWindow((HWND)handle, SW_RESTORE);
+    }
+
+    bool Window::IsMaximize() { return IsZoomed((HWND)handle); }
+    bool Window::IsMinimized() { return IsIconic((HWND)handle); }
+    bool Window::IsFullScreen() { return desc.fullScreen; }
+    bool Window::IsFocused() { return GetActiveWindow() == (HWND)handle; }
+
+    bool Window::ToggleScreenState()
+    {
+        CORE_PROFILE_FUNCTION();
+        SetFullScreen(*this, !desc.fullScreen);
+        return true;
+    }
+
+    void Window::Focus()
+    {
+        CORE_PROFILE_FUNCTION();
+        BringWindowToTop((HWND)handle);
+        SetForegroundWindow((HWND)handle);
+        SetFocus((HWND)handle);
+    }
+
+    void Window::Show()
+    {
+        CORE_PROFILE_FUNCTION();
+
+        WindowState& state = *(WindowState*)platform;
+        ShowWindow((HWND)handle, state.showMaximized ? SW_SHOWMAXIMIZED : SW_SHOW);
+        state.showMaximized = false;
+    }
+
+    void Window::Hide()
+    {
+        CORE_PROFILE_FUNCTION();
+        ShowWindow((HWND)handle, SW_HIDE);
+    }
+
+    std::pair<float, float> Window::GetWindowContentScale()
+    {
+        CORE_PROFILE_FUNCTION();
+
+        float scale = GetDpiForWindow((HWND)handle) / (float)USER_DEFAULT_SCREEN_DPI;
+        return { scale, scale };
+    }
+
+    void GetWindowClientSize(void* windowHandle, int& width, int& height)
+    {
+        RECT rect = {};
+        GetClientRect((HWND)windowHandle, &rect);
+        width = rect.right - rect.left;
+        height = rect.bottom - rect.top;
+    }
+
+    void PollWindowEvents()
+    {
+        SwitchToFiber(g_MessageFiber);
+
+        HWND active = GetActiveWindow();
+        Window& window = GetAppContext().mainWindow;
+
+        if (g_GamepadsChanged)
+            RefreshGamepads(window.platform ? &window : nullptr);
+
+        if (!window.handle || active != (HWND)window.handle)
+            return;
+
+        // only one release is sent when both shift or super keys are held
+        static const struct { KeyCode key; int virtualKey; } c_Keys[] = {
+            { Key::LeftShift, VK_LSHIFT }, { Key::RightShift, VK_RSHIFT },
+            { Key::LeftSuper, VK_LWIN }, { Key::RightSuper, VK_RWIN },
+        };
+
+        WindowState& state = *(WindowState*)window.platform;
+        for (const auto& entry : c_Keys)
+        {
+            bool down = GetKeyState(entry.virtualKey) & 0x8000;
+            if (state.keys[entry.key] && !down)
+                SetKey(window, entry.key, false);
+        }
+
+        // keep a disabled cursor away from the edges
+        if (window.inputData.cursor.CursorMode == Cursor::Mode::Disabled)
+        {
+            POINT point;
+            GetCursorPos(&point);
+            ScreenToClient(active, &point);
+
+            int width, height;
+            GetWindowClientSize(active, width, height);
+            if (point.x != width / 2 || point.y != height / 2)
+                ApplyCursorClip(window);
+        }
+    }
+
+    double Application::GetTime()
+    {
+        static LARGE_INTEGER s_Frequency = {};
+        static LARGE_INTEGER s_Start = {};
+        if (!s_Frequency.QuadPart)
+        {
+            QueryPerformanceFrequency(&s_Frequency);
+            QueryPerformanceCounter(&s_Start);
+        }
+
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        return double(now.QuadPart - s_Start.QuadPart) / double(s_Frequency.QuadPart);
+    }
+
+    bool Input::IsKeyDown(const KeyCode key)
+    {
+        WindowState* state = (WindowState*)GetAppContext().mainWindow.platform;
+        return state && key < Key::Count && state->keys[key];
+    }
+
+    bool Input::IsMouseButtonDown(const MouseCode button)
+    {
+        WindowState* state = (WindowState*)GetAppContext().mainWindow.platform;
+        return state && button < MouseKey::Count && state->mouseButtons[button];
+    }
+
+    std::pair<float, float> Input::GetMousePosition()
+    {
+        Window& window = GetAppContext().mainWindow;
+        WindowState& state = *(WindowState*)window.platform;
+
+        POINT point = state.virtualCursor;
+        if (window.inputData.cursor.CursorMode != Cursor::Mode::Disabled)
+        {
+            GetCursorPos(&point);
+            ScreenToClient((HWND)window.handle, &point);
+        }
+
+        return { float(point.x), float(point.y) };
+    }
+
+    void Input::SetCursorMode(Cursor::Mode mode)
+    {
+        Window& window = GetAppContext().mainWindow;
+        WindowState& state = *(WindowState*)window.platform;
+        Cursor::Mode previous = window.inputData.cursor.CursorMode;
+        if (mode == previous)
+            return;
+
+        if (mode == Cursor::Mode::Disabled)
+        {
+            GetCursorPos(&state.restoreCursor);
+            state.virtualCursor = state.restoreCursor;
+            ScreenToClient((HWND)window.handle, &state.virtualCursor);
+        }
+
+        window.inputData.cursor.CursorMode = mode;
+        ApplyCursorClip(window);
+
+        if (previous == Cursor::Mode::Disabled)
+            SetCursorPos(state.restoreCursor.x, state.restoreCursor.y);
+
+        if (state.hovered)
+        {
+            HCURSOR cursor = mode == Cursor::Mode::Normal ? LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW) : nullptr;
+            SetCursor(cursor);
+        }
+    }
+
+    bool GetGamepadState(JoystickCode id, GamepadState& result)
+    {
+        // in the order of GamepadButton, XInput does not report the guide button
+        static const WORD c_Buttons[GamepadButton::Count] = {
+            0,
+            XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
+            XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_BACK,
+            XINPUT_GAMEPAD_START, 0, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB,
+            XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_RIGHT, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT,
+        };
+
+        uint32_t slot = (uint32_t)id - Joystick::Joystick0;
+        if (slot >= c_GamepadSlotCount || !((g_GamepadMask >> slot) & 1u))
+            return false;
+
+        XINPUT_STATE state;
+        if (XInputGetState(slot, &state) != ERROR_SUCCESS)
+        {
+            g_GamepadsChanged = true;
+            return false;
+        }
+
+        const XINPUT_GAMEPAD& pad = state.Gamepad;
+        for (uint32_t i = 0; i < GamepadButton::Count; i++)
+            result.buttons[i] = (pad.wButtons & c_Buttons[i]) != 0;
+
+        auto normalize = [](SHORT value) { return value < -32767 ? -1.0f : value / 32767.0f; };
+
+        // down is positive
+        result.leftStick = Math::float2(normalize(pad.sThumbLX), -normalize(pad.sThumbLY));
+        result.rightStick = Math::float2(normalize(pad.sThumbRX), -normalize(pad.sThumbRY));
+        return true;
+    }
+
+    #undef WINDOW_EVENT
 }
 
 #pragma endregion

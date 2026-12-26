@@ -31,22 +31,18 @@ project "Core"
     defines {
 
         --"CORE_FORCE_DISCRETE_GPU",
-        "GLFW_INCLUDE_NONE",
         "_CRT_SECURE_NO_WARNINGS",
         "_SILENCE_STDEXT_ARR_ITERS_DEPRECATION_WARNING",
     }
 
     filter "options:nvrhi-kind=SharedLib"
         defines { "NVRHI_SHARED_LIBRARY_INCLUDE" }
-    filter "options:glfw-kind=SharedLib"
-        defines { "GLFW_DLL" }
     filter {}
 
 
     includedirs {
 
         "Public",
-        "%{IncludeDir.glfw}",
         "%{IncludeDir.taskflow}",
         "%{IncludeDir.nvrhi}",
         "%{IncludeDir.Vulkan_Headers}",
@@ -72,7 +68,6 @@ project "Core"
 
     links {
 
-        "glfw",
         "nvrhi",
         "ShaderMakeBlob",
     }
