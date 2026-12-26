@@ -1,5 +1,7 @@
 #pragma once
 
+#include <nvrhi/utils.h>
+
 //////////////////////////////////////////////////////////////////////////
 // PlatformDetection
 //////////////////////////////////////////////////////////////////////////
@@ -149,6 +151,9 @@
 #define CORE_INTERNAL_ASSERT_NO_MSG(check) CORE_INTERNAL_ASSERT_IMPL(check, "Check '{}' failed at {}:{}", CORE_STRINGIFY_MACRO(check), std::filesystem::path(__FILE__).filename().string(), __LINE__)
 #define CORE_INTERNAL_ASSERT_GET_MACRO_NAME(arg1, arg2, macro, ...) macro
 #define CORE_INTERNAL_ASSERT_GET_MACRO(...) CORE_EXPAND_MACRO( CORE_INTERNAL_ASSERT_GET_MACRO_NAME(__VA_ARGS__, CORE_INTERNAL_ASSERT_WITH_MSG, CORE_INTERNAL_ASSERT_NO_MSG) )
+
+// CORE_ASSERT in NVRHI has no message support. The NVRHI headers are included above, so only code after this point changes
+#undef CORE_ASSERT
 
 #ifdef CORE_ENABLE_ASSERTS
 #   define CORE_ASSERT(...) CORE_EXPAND_MACRO( CORE_INTERNAL_ASSERT_GET_MACRO(__VA_ARGS__)(__VA_ARGS__) )
