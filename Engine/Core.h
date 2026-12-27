@@ -5,7 +5,6 @@
 #include <nvrhi/utils.h>
 #include <nvrhi/common/core.h>
 
-#include <initializer_list>
 
 #if NVRHI_HAS_VULKAN
 #include <string>
