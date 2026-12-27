@@ -43,7 +43,6 @@
 #pragma comment(lib, "dwmapi.lib")
 
 #include <wrl/client.h>
-#include <time.h> // _tzset
 #include <bcrypt.h>
 #include <shobjidl.h>
 #pragma comment(lib, "ole32.lib")
@@ -2044,13 +2043,6 @@ float Core::OS::FontSizeForXHeight(const FontInfo& fontInfo, float targetXHeight
     return xHeightRatio > 0.f ? targetXHeightPx / xHeightRatio : targetXHeightPx;
 }
 
-void Core::OS::RefreshTimeZone()
-{
-    CORE_PROFILE_FUNCTION();
-
-    _tzset();
-}
-
 Core::OS::DateTime Core::OS::LocalTime(int64_t unixSeconds)
 {
     // FILETIME counts 100 ns ticks since 1601
@@ -2069,6 +2061,8 @@ void Core::OS::FillRandom(void* data, size_t size)
     NTSTATUS status = BCryptGenRandom(nullptr, (PUCHAR)data, (ULONG)size, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
     CORE_VERIFY(status >= 0);
 }
+
+void Core::OS::Exit(int code) { ExitProcess((UINT)code); }
 
 void Core::OS::SleepSeconds(double seconds)
 {

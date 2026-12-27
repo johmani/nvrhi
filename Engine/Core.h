@@ -7,13 +7,13 @@
 
 #include <stdint.h>
 #include <initializer_list>
-#include <functional> // std::hash<Core::Random64>
 
 #if NVRHI_HAS_VULKAN
 #include <string>
 #include <vector>
 #endif
 #ifdef ENABLE_JOPES
+#include <functional>
 #include <future>
 #include <taskflow/taskflow.hpp>
 #endif
@@ -1589,7 +1589,6 @@ namespace Core {
         CORE_API void SetEnvVar(const char* var, const char* value);
         CORE_API void RemoveEnvVar(const char* var);
 
-        CORE_API void RefreshTimeZone();
         struct DateTime
         {
             int year, month, day;       // month and day start at 1
@@ -1599,18 +1598,7 @@ namespace Core {
 
         CORE_API DateTime LocalTime(int64_t unixSeconds);
         CORE_API void SleepSeconds(double seconds);
+        CORE_API void Exit(int code);
         CORE_API void FillRandom(void* data, size_t size);
     }
-}
-
-namespace std
-{
-    template<>
-    struct hash<Core::Random64>
-    {
-        std::size_t operator()(const Core::Random64& uuid) const noexcept
-        {
-            return std::hash<uint64_t>{}(uuid.id);
-        }
-    };
 }

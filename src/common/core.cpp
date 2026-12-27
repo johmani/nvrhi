@@ -71,8 +71,10 @@ extern "C"
     float sinf(float);
     float cosf(float);
     float tanf(float);
+    float atan2f(float, float);
+    float fabsf(float);
 }
-#pragma function(memcpy, memmove, memset, memcmp, strlen, strcmp, floorf, ceilf, sqrtf, sinf, cosf, tanf)
+#pragma function(memcpy, memmove, memset, memcmp, strlen, strcmp, floorf, ceilf, sqrtf, sinf, cosf, tanf, atan2f)
 #define CORE_NO_IDIOM
 #else
 #if defined(__GNUC__) && !defined(__clang__)
@@ -157,7 +159,7 @@ extern "C"
     }
 
     //////////////////////////////////////////////////////////////////////////
-    // Math: floor, ceil, sqrt, sin, cos, tan
+    // Math: floor, ceil, fabs, sqrt, sin, cos, tan, atan2
     //////////////////////////////////////////////////////////////////////////
 
     CORE_NO_IDIOM float floorf(float x)
@@ -177,6 +179,13 @@ extern "C"
         return (r == 0.0f && x < 0.0f) ? -0.0f : r;
     }
 
+    CORE_NO_IDIOM float fabsf(float x)
+    {
+        union { float f; unsigned u; } v = { x };
+        v.u &= 0x7fffffffu;
+        return v.f;
+    }
+
     float sqrtf(float x)
     {
 #if defined(_M_X64) || defined(_M_IX86) || defined(__x86_64__) || defined(__i386__)
@@ -193,7 +202,7 @@ extern "C"
 
 namespace
 {
-    double coreKernelSin(double x)
+    double coreSinPoly(double x)
     {
         const double S1 = -1.66666666416265235595e-01;
         const double S2 = 8.33333293858894631756e-03;
@@ -206,7 +215,7 @@ namespace
         return (x + s * (S1 + z * S2)) + s * w * r;
     }
 
-    double coreKernelCos(double x)
+    double coreCosPoly(double x)
     {
         const double C0 = -4.99999997251031003120e-01;
         const double C1 = 4.16666233237390631894e-02;
@@ -218,7 +227,7 @@ namespace
         return ((1.0 + z * C0) + w * C1) + (w * z) * r;
     }
 
-    bool coreReduce(float x, int* n, double* r)
+    bool coreReduceAngle(float x, int* n, double* r)
     {
         if (!(x > -1048576.0f && x < 1048576.0f))
             return false;
@@ -233,6 +242,51 @@ namespace
         union { unsigned u; float f; } v = { 0x7fc00000u };
         return v.f;
     }
+
+    // https://git.musl-libc.org/cgit/musl/tree/src/math/atanf.c
+    float coreAtan(float x)
+    {
+        const float high[] = { 4.6364760399e-01f, 7.8539812565e-01f, 9.8279368877e-01f, 1.5707962513e+00f };
+        const float low[] = { 5.0121582440e-09f, 3.7748947079e-08f, 3.4473217170e-08f, 7.5497894159e-08f };
+        const float a[] = { 3.3333328366e-01f, -1.9999158382e-01f, 1.4253635705e-01f, -1.0648017377e-01f, 6.1687607318e-02f };
+
+        union { float f; unsigned u; } v = { x };
+        unsigned sign = v.u >> 31;
+        unsigned ix = v.u & 0x7fffffffu;
+        int id = -1;
+
+        if (ix >= 0x4c800000u) // |x| >= 2^26
+        {
+            if (x != x)
+                return x;
+            return sign ? -high[3] : high[3];
+        }
+
+        if (ix < 0x3ee00000u) // |x| < 0.4375
+        {
+            if (ix < 0x39800000u) // |x| < 2^-12
+                return x;
+        }
+        else
+        {
+            v.u = ix;
+            x = v.f;
+            if (ix < 0x3f300000u)      { id = 0; x = (2.0f * x - 1.0f) / (2.0f + x); }
+            else if (ix < 0x3f980000u) { id = 1; x = (x - 1.0f) / (x + 1.0f); }
+            else if (ix < 0x401c0000u) { id = 2; x = (x - 1.5f) / (1.0f + 1.5f * x); }
+            else                       { id = 3; x = -1.0f / x; }
+        }
+
+        float z = x * x;
+        float w = z * z;
+        float s1 = z * (a[0] + w * (a[2] + w * a[4]));
+        float s2 = w * (a[1] + w * a[3]);
+        if (id < 0)
+            return x - x * (s1 + s2);
+
+        z = high[id] - ((x * (s1 + s2) - low[id]) - x);
+        return sign ? -z : z;
+    }
 }
 
 extern "C"
@@ -243,14 +297,14 @@ extern "C"
         double r;
         if (x == 0.0f)
             return x;
-        if (!coreReduce(x, &n, &r))
+        if (!coreReduceAngle(x, &n, &r))
             return coreNaN();
         switch (n & 3)
         {
-        case 0: return (float)coreKernelSin(r);
-        case 1: return (float)coreKernelCos(r);
-        case 2: return (float)-coreKernelSin(r);
-        default: return (float)-coreKernelCos(r);
+        case 0: return (float)coreSinPoly(r);
+        case 1: return (float)coreCosPoly(r);
+        case 2: return (float)-coreSinPoly(r);
+        default: return (float)-coreCosPoly(r);
         }
     }
 
@@ -258,14 +312,67 @@ extern "C"
     {
         int n;
         double r;
-        if (!coreReduce(x, &n, &r))
+        if (!coreReduceAngle(x, &n, &r))
             return coreNaN();
         switch (n & 3)
         {
-        case 0: return (float)coreKernelCos(r);
-        case 1: return (float)-coreKernelSin(r);
-        case 2: return (float)-coreKernelCos(r);
-        default: return (float)coreKernelSin(r);
+        case 0: return (float)coreCosPoly(r);
+        case 1: return (float)-coreSinPoly(r);
+        case 2: return (float)-coreCosPoly(r);
+        default: return (float)coreSinPoly(r);
+        }
+    }
+
+    // https://git.musl-libc.org/cgit/musl/tree/src/math/atan2f.c
+    float atan2f(float y, float x)
+    {
+        const float pi = 3.1415927410e+00f;
+        const float piLow = -8.7422776573e-08f;
+
+        if (x != x || y != y)
+            return x + y;
+
+        union { float f; unsigned u; } vx = { x }, vy = { y };
+        unsigned ix = vx.u;
+        unsigned iy = vy.u;
+        if (ix == 0x3f800000u) // x = 1
+            return coreAtan(y);
+
+        unsigned m = ((iy >> 31) & 1) | ((ix >> 30) & 2); // 2 * sign(x) + sign(y)
+        ix &= 0x7fffffffu;
+        iy &= 0x7fffffffu;
+
+        if (iy == 0)
+            return m < 2 ? y : (m == 2 ? pi : -pi);
+
+        if (ix == 0)
+            return (m & 1) ? -pi / 2 : pi / 2;
+
+        if (ix == 0x7f800000u)
+        {
+            if (iy == 0x7f800000u)
+            {
+                float z = (m & 2) ? 3 * pi / 4 : pi / 4;
+                return (m & 1) ? -z : z;
+            }
+
+            float z = (m & 2) ? pi : 0.0f;
+            return (m & 1) ? -z : z;
+        }
+
+        if (ix + (26u << 23) < iy || iy == 0x7f800000u) // |y / x| > 2^26
+            return (m & 1) ? -pi / 2 : pi / 2;
+
+        float z = 0.0f;
+        if (!((m & 2) && iy + (26u << 23) < ix))
+            z = coreAtan(fabsf(y / x));
+
+        switch (m)
+        {
+        case 0: return z;
+        case 1: return -z;
+        case 2: return pi - (z - piLow);
+        default: return (z - piLow) - pi;
         }
     }
 
@@ -275,10 +382,10 @@ extern "C"
         double r;
         if (x == 0.0f)
             return x;
-        if (!coreReduce(x, &n, &r))
+        if (!coreReduceAngle(x, &n, &r))
             return coreNaN();
-        double s = coreKernelSin(r);
-        double c = coreKernelCos(r);
+        double s = coreSinPoly(r);
+        double c = coreCosPoly(r);
         return (float)((n & 1) ? -c / s : s / c);
     }
 }

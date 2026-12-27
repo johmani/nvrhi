@@ -87,6 +87,8 @@ void Core::OS::FillRandom(void* data, size_t size)
     }
 }
 
+void Core::OS::Exit(int code) { _exit(code); }
+
 void Core::OS::SleepSeconds(double seconds)
 {
     if (seconds <= 0.0)

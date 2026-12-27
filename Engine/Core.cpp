@@ -5,7 +5,6 @@
 
 #include <ShaderMake/ShaderBlob.h>
 
-#include <stdlib.h>
 #include <string> // ShaderMake messages
 
 #ifdef CORE_ENABLE_IMAGE_API
@@ -770,7 +769,7 @@ namespace Core {
             if (!dm)
             {
                 LOG_CRITICAL("No graphics backend could be initialized!");
-                exit(1);
+                OS::Exit(1);
             }
         }
 
