@@ -391,3 +391,590 @@ extern "C"
 }
 
 #endif
+
+//////////////////////////////////////////////////////////////////////////
+// String
+//////////////////////////////////////////////////////////////////////////
+
+size_t StringView::find(char c, size_t pos) const
+{
+    for (size_t i = pos; i < m_size; i++)
+        if (m_data[i] == c)
+            return i;
+    return npos;
+}
+
+size_t StringView::find(StringView v, size_t pos) const
+{
+    if (pos > m_size || v.m_size > m_size - pos)
+        return npos;
+    if (!v.m_size)
+        return pos;
+    for (size_t i = pos; i <= m_size - v.m_size; i++)
+        if (memcmp(m_data + i, v.m_data, v.m_size) == 0)
+            return i;
+    return npos;
+}
+
+size_t StringView::rfind(char c) const
+{
+    for (size_t i = m_size; i > 0; i--)
+        if (m_data[i - 1] == c)
+            return i - 1;
+    return npos;
+}
+
+void String::assign(const char* s, size_t n)
+{
+    if (s == m_data && n == m_size)
+        return;
+    char* p = nullptr;
+    if (n)
+    {
+        p = (char*)memAlloc(n + 1);
+        memcpy(p, s, n);
+        p[n] = 0;
+    }
+    memFree(m_data);
+    m_data = p;
+    m_size = n;
+}
+
+void String::append(const char* s, size_t n)
+{
+    if (!n)
+        return;
+    char* p = (char*)memAlloc(m_size + n + 1);
+    if (m_size)
+        memcpy(p, m_data, m_size);
+    memcpy(p + m_size, s, n);
+    p[m_size + n] = 0;
+    memFree(m_data);
+    m_data = p;
+    m_size += n;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Formatting
+//////////////////////////////////////////////////////////////////////////
+
+namespace
+{
+
+struct FormatOut
+{
+    char* buf;
+    size_t cap;
+    size_t len;
+
+    void put(char c)
+    {
+        if (len + 1 < cap)
+            buf[len] = c;
+        len++;
+    }
+
+    void fill(char c, size_t count)
+    {
+        while (count--)
+            put(c);
+    }
+
+    void write(const char* s, size_t n)
+    {
+        for (size_t i = 0; i < n; i++)
+            put(s[i]);
+    }
+};
+
+// Writes |value| in "%.*f" form from its exact binary value, rounding half to even.
+// text needs c_MaxFloatText chars, prec is at most c_MaxFloatPrec. Returns the length
+constexpr int c_MaxFloatPrec = 64;
+constexpr size_t c_MaxFloatText = 310 + 1 + c_MaxFloatPrec;
+
+size_t formatFloatDigits(char* text, double value, int prec)
+{
+    uint64 bits;
+    memcpy(&bits, &value, sizeof(bits));
+    uint64 mantissa = bits & 0x000FFFFFFFFFFFFFull;
+    int exponent = (int)((bits >> 52) & 0x7FF);
+
+    if (exponent == 0x7FF)
+    {
+        memcpy(text, mantissa ? "nan" : "inf", 3);
+        return 3;
+    }
+
+    if (exponent)
+        mantissa |= 1ull << 52;
+    else
+        exponent = 1;
+    exponent -= 1075; // value = mantissa * 2^exponent
+
+    // fixed point number: the low fractionBits bits are the fraction
+    uint32 big[36] = {};
+    int fractionBits = exponent < 0 ? -exponent : 0;
+    int shift = exponent > 0 ? exponent : 0;
+    for (int i = 0; i < 53; i++)
+    {
+        if (mantissa & (1ull << i))
+            big[(i + shift) / 32] |= 1u << ((i + shift) % 32);
+    }
+
+    // split off the integer part, big keeps the fraction
+    uint32 integer[36] = {};
+    int wordShift = fractionBits / 32;
+    int bitShift = fractionBits % 32;
+    for (int i = 0; i + wordShift < 36; i++)
+    {
+        uint64 pair = big[i + wordShift];
+        if (i + wordShift + 1 < 36)
+            pair |= (uint64)big[i + wordShift + 1] << 32;
+        integer[i] = (uint32)(pair >> bitShift);
+    }
+    if (wordShift < 36)
+        big[wordShift] &= (1u << bitShift) - 1;
+    for (int i = wordShift + 1; i < 36; i++)
+        big[i] = 0;
+
+    // integer digits, written backwards then reversed
+    size_t length = 0;
+    bool more = true;
+    while (more)
+    {
+        uint64 rest = 0;
+        more = false;
+        for (int i = 35; i >= 0; i--)
+        {
+            uint64 current = (rest << 32) | integer[i];
+            integer[i] = (uint32)(current / 10);
+            rest = current % 10;
+            more |= integer[i] != 0;
+        }
+        text[length++] = (char)('0' + rest);
+    }
+    for (size_t i = 0; i < length / 2; i++)
+        ::swap(text[i], text[length - 1 - i]);
+
+    if (prec > 0)
+        text[length++] = '.';
+
+    // fraction digits: every multiplication by 10 moves the next digit above the binary point
+    auto NextDigit = [&]() -> uint32
+    {
+        uint64 carry = 0;
+        for (int i = 0; i < 36; i++)
+        {
+            uint64 current = (uint64)big[i] * 10 + carry;
+            big[i] = (uint32)current;
+            carry = current >> 32;
+        }
+        uint32 digit = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            int bit = fractionBits + i;
+            if (bit < 36 * 32 && (big[bit / 32] & (1u << (bit % 32))))
+            {
+                digit |= 1u << i;
+                big[bit / 32] &= ~(1u << (bit % 32));
+            }
+        }
+        return digit;
+    };
+
+    for (int i = 0; i < prec; i++)
+    {
+        uint32 digit = NextDigit();
+        text[length++] = (char)('0' + digit);
+    }
+
+    // round using the next digit and whatever is left after it
+    uint32 next = NextDigit();
+    bool rest = false;
+    for (int i = 0; i < 36; i++)
+        rest |= big[i] != 0;
+
+    bool odd = (text[length - 1] - '0') & 1;
+    if (next > 5 || (next == 5 && (rest || odd)))
+    {
+        size_t i = length;
+        for (; i > 0; i--)
+        {
+            if (text[i - 1] == '.')
+                continue;
+            if (text[i - 1] != '9')
+            {
+                text[i - 1]++;
+                break;
+            }
+            text[i - 1] = '0';
+        }
+        if (i == 0)
+        {
+            memmove(text + 1, text, length);
+            text[0] = '1';
+            length++;
+        }
+    }
+
+    return length;
+}
+
+size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
+{
+    FormatOut out = { buf, cap, 0 };
+
+    for (const char* p = fmt; *p; p++)
+    {
+        if (*p != '%')
+        {
+            out.put(*p);
+            continue;
+        }
+
+        p++;
+
+        bool left = false;
+        bool zero = false;
+        for (;; p++)
+        {
+            if (*p == '-')
+                left = true;
+            else if (*p == '0')
+                zero = true;
+            else
+                break;
+        }
+
+        int width = 0;
+        if (*p == '*')
+        {
+            width = va_arg(args, int);
+            if (width < 0)
+            {
+                left = true;
+                width = -width;
+            }
+            p++;
+        }
+        else
+        {
+            while (*p >= '0' && *p <= '9')
+                width = width * 10 + (*p++ - '0');
+        }
+
+        int prec = -1;
+        if (*p == '.')
+        {
+            p++;
+            prec = 0;
+            if (*p == '*')
+            {
+                prec = va_arg(args, int);
+                p++;
+            }
+            else
+            {
+                while (*p >= '0' && *p <= '9')
+                    prec = prec * 10 + (*p++ - '0');
+            }
+        }
+
+        int size = 0;
+        if (*p == 'l')
+        {
+            p++;
+            size = 1;
+            if (*p == 'l')
+            {
+                p++;
+                size = 2;
+            }
+        }
+        else if (*p == 'z')
+        {
+            p++;
+            size = 3;
+        }
+        else if (*p == 'h')
+        {
+            p++;
+            size = -1;
+            if (*p == 'h')
+            {
+                p++;
+                size = -2;
+            }
+        }
+
+        char spec = *p;
+        if (!spec)
+        {
+            out.put('%');
+            break;
+        }
+
+        if (spec == 'd' || spec == 'i' || spec == 'u' || spec == 'x' || spec == 'X')
+        {
+            unsigned long long v;
+            bool neg = false;
+
+            if (spec == 'd' || spec == 'i')
+            {
+                long long sv;
+                if (size == 2) sv = va_arg(args, long long);
+                else if (size == 1) sv = va_arg(args, long);
+                else if (size == 3) sv = va_arg(args, ptrdiff_t);
+                else if (size == -1) sv = (short)va_arg(args, int);
+                else if (size == -2) sv = (signed char)va_arg(args, int);
+                else sv = va_arg(args, int);
+
+                neg = sv < 0;
+                v = neg ? 0ull - (unsigned long long)sv : (unsigned long long)sv;
+            }
+            else
+            {
+                if (size == 2) v = va_arg(args, unsigned long long);
+                else if (size == 1) v = va_arg(args, unsigned long);
+                else if (size == 3) v = va_arg(args, size_t);
+                else if (size == -1) v = (unsigned short)va_arg(args, unsigned int);
+                else if (size == -2) v = (unsigned char)va_arg(args, unsigned int);
+                else v = va_arg(args, unsigned int);
+            }
+
+            const unsigned long long base = (spec == 'x' || spec == 'X') ? 16 : 10;
+            const char* digits = spec == 'X' ? "0123456789ABCDEF" : "0123456789abcdef";
+
+            char tmp[24];
+            size_t i = sizeof(tmp);
+            do
+            {
+                tmp[--i] = digits[v % base];
+                v /= base;
+            } while (v);
+
+            size_t n = sizeof(tmp) - i;
+            if (prec == 0 && n == 1 && tmp[i] == '0')
+                n = 0;
+
+            size_t zeros = (prec >= 0 && (size_t)prec > n) ? (size_t)prec - n : 0;
+            size_t total = n + zeros + (neg ? 1 : 0);
+            if (zero && !left && prec < 0 && width > 0 && (size_t)width > total)
+                zeros += (size_t)width - total;
+
+            total = n + zeros + (neg ? 1 : 0);
+            size_t spaces = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0;
+
+            if (!left)
+                out.fill(' ', spaces);
+            if (neg)
+                out.put('-');
+            out.fill('0', zeros);
+            out.write(tmp + i, n);
+            if (left)
+                out.fill(' ', spaces);
+        }
+        else if (spec == 's' || spec == 'c')
+        {
+            char ch;
+            const char* str;
+            size_t n = 0;
+
+            if (spec == 'c')
+            {
+                ch = (char)va_arg(args, int);
+                str = &ch;
+                n = 1;
+            }
+            else
+            {
+                str = va_arg(args, const char*);
+                if (!str)
+                    str = "(null)";
+                while (str[n] && (prec < 0 || n < (size_t)prec))
+                    n++;
+            }
+
+            size_t spaces = (width > 0 && (size_t)width > n) ? (size_t)width - n : 0;
+            if (!left)
+                out.fill(' ', spaces);
+            out.write(str, n);
+            if (left)
+                out.fill(' ', spaces);
+        }
+        else if (spec == 'f')
+        {
+            double value = va_arg(args, double);
+            int digits = prec < 0 ? 6 : (prec < c_MaxFloatPrec ? prec : c_MaxFloatPrec);
+
+            uint64 bits;
+            memcpy(&bits, &value, sizeof(bits));
+            bool neg = (bits >> 63) != 0;
+            bool finite = ((bits >> 52) & 0x7FF) != 0x7FF;
+
+            char text[c_MaxFloatText];
+            size_t n = formatFloatDigits(text, value, digits);
+
+            size_t total = n + (neg ? 1 : 0);
+            size_t pad = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0;
+            bool zeros = zero && !left && finite;
+
+            if (!left && !zeros)
+                out.fill(' ', pad);
+            if (neg)
+                out.put('-');
+            if (zeros)
+                out.fill('0', pad);
+            out.write(text, n);
+            if (left)
+                out.fill(' ', pad);
+        }
+        else if (spec == '%')
+        {
+            out.put('%');
+        }
+        else
+        {
+            CORE_ASSERT(!"formatString: unsupported conversion");
+            out.put('%');
+            out.put(spec);
+        }
+    }
+
+    if (cap)
+        buf[out.len < cap ? out.len : cap - 1] = 0;
+
+    return out.len;
+}
+
+}
+
+String formatString(const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    va_list copy;
+    va_copy(copy, args);
+    size_t len = formatBuffer(nullptr, 0, fmt, copy);
+    va_end(copy);
+
+    String result;
+    if (len)
+    {
+        char* p = (char*)memAlloc(len + 1);
+        formatBuffer(p, len + 1, fmt, args);
+        result = String(p, len);
+        memFree(p);
+    }
+    va_end(args);
+    return result;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Paths
+//////////////////////////////////////////////////////////////////////////
+
+bool isPathSeparator(char c)
+{
+#ifdef _WIN32
+    return c == '/' || c == '\\';
+#else
+    return c == '/';
+#endif
+}
+
+size_t pathRootLength(StringView path)
+{
+#ifdef _WIN32
+    if (path.size() >= 2 && path[1] == ':')
+        return path.size() > 2 && isPathSeparator(path[2]) ? 3 : 2;
+#endif
+    return !path.empty() && isPathSeparator(path[0]) ? 1 : 0;
+}
+
+StringView pathFileName(StringView path)
+{
+    size_t start = path.size();
+    size_t root = pathRootLength(path);
+    while (start > root && !isPathSeparator(path[start - 1]))
+        start--;
+    return path.substr(start);
+}
+
+StringView pathExtension(StringView path)
+{
+    StringView name = pathFileName(path);
+    size_t dot = name.rfind('.');
+    if (dot == StringView::npos || dot == 0 || name == "..")
+        return name.substr(name.size());
+    return name.substr(dot);
+}
+
+StringView pathStem(StringView path)
+{
+    StringView name = pathFileName(path);
+    StringView extension = pathExtension(path);
+    return name.substr(0, name.size() - extension.size());
+}
+
+StringView pathParent(StringView path)
+{
+    size_t root = pathRootLength(path);
+    size_t end = path.size();
+    while (end > root && !isPathSeparator(path[end - 1]))
+        end--;
+    while (end > root && isPathSeparator(path[end - 1]))
+        end--;
+    return path.substr(0, end);
+}
+
+String pathJoin(StringView parent, StringView child)
+{
+    if (parent.empty() || pathRootLength(child))
+        return String(child);
+
+    String result(parent);
+    bool drive = pathRootLength(parent) == 2 && parent.size() == 2;
+    if (!drive && !isPathSeparator(parent.back()))
+        result += "/";
+    result += child;
+    return result;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Hashing
+//////////////////////////////////////////////////////////////////////////
+
+// FNV-1a. String and StringView hash the same
+size_t hashValue(StringView v)
+{
+    uint64 h = 0xCBF29CE484222325ull;
+    for (char c : v)
+    {
+        h ^= (uint8)c;
+        h *= 0x100000001B3ull;
+    }
+    return hashMix(h);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Random
+//////////////////////////////////////////////////////////////////////////
+
+PCG32::PCG32(uint64 seed, uint64 sequence) : state(0), increment((sequence << 1) | 1)
+{
+    Next();
+    state += seed;
+    Next();
+}
+
+uint32 PCG32::Next(uint32 bound)
+{
+    uint32 threshold = (0u - bound) % bound;
+    for (;;)
+    {
+        uint32 r = Next();
+        if (r >= threshold)
+            return r % bound;
+    }
+}
