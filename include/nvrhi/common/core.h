@@ -131,6 +131,15 @@ inline void atomicStore(volatile int32* ptr, int32 value)
 #endif
 }
 
+inline int32 atomicLoad(const volatile int32* ptr)
+{
+#if defined(_MSC_VER)
+    return *ptr;
+#else
+    return __atomic_load_n(ptr, __ATOMIC_SEQ_CST);
+#endif
+}
+
 inline void cpuPause()
 {
 #if defined(_MSC_VER)

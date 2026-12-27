@@ -43,6 +43,7 @@
 #pragma comment(lib, "dwmapi.lib")
 
 #include <wrl/client.h>
+#include <time.h> // _tzset
 #include <bcrypt.h>
 #pragma comment(lib, "bcrypt.lib")
 
@@ -1214,7 +1215,7 @@ struct HttpHandle
     explicit operator bool() const { return handle != nullptr; }
 };
 
-Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, StringView headers, String& body, uint64_t maxSize, const std::atomic<bool>* cancel)
+Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, StringView headers, String& body, uint64_t maxSize, const volatile int32* cancel)
 {
     body = "";
 
@@ -1222,7 +1223,7 @@ Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, Str
     if (!Widen(host, hostW) || !Widen(path, pathW) || (!headers.empty() && !Widen(headers, headersW)))
         return HttpResult::InvalidArgument;
 
-    const bool cancelledBeforeStart = cancel && cancel->load();
+    const bool cancelledBeforeStart = cancel && atomicLoad(cancel);
     if (cancelledBeforeStart)
         return HttpResult::Cancelled;
 
@@ -1275,7 +1276,7 @@ Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, Str
     while (true)
     {
         // Checked once per chunk, so a cancelled download stops within one read
-        const bool cancelledWhileReading = cancel && cancel->load();
+        const bool cancelledWhileReading = cancel && atomicLoad(cancel);
         if (cancelledWhileReading)
         {
             return HttpResult::Cancelled;

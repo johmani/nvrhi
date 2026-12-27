@@ -5,41 +5,25 @@
 #include <nvrhi/utils.h>
 #include <nvrhi/common/core.h>
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <format>
-#include <functional>
-#include <future>
+#include <stdint.h>
 #include <initializer_list>
-#include <iostream>
-#include <iterator>
-#include <limits>
-#include <memory>
-#include <span>
+#include <functional> // std::hash<Core::Random64>
+
+#if NVRHI_HAS_VULKAN
 #include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
 #include <vector>
+#endif
 #ifdef ENABLE_JOPES
+#include <future>
 #include <taskflow/taskflow.hpp>
 #endif
 // only the image, zip and file dialog APIs still use std::filesystem
 #if defined(CORE_ENABLE_IMAGE_API) || defined(CORE_ENABLE_ZIP_API) || defined(CORE_ENABLE_FILE_DIALOG_API)
+#include <array>
 #include <filesystem>
+#include <string_view>
+#include <utility>
 #endif
-
-using std::uint8_t;
-using std::uint16_t;
-using std::uint32_t;
-using std::uint64_t;
-using std::size_t;
 
 namespace Math
 {
@@ -208,15 +192,15 @@ namespace Core {
     template <typename EnumType>
     constexpr bool HasFlags(EnumType value, EnumType group)
     {
-        using UnderlyingType = typename std::underlying_type<EnumType>::type;
+        using UnderlyingType = __underlying_type(EnumType);
         return (static_cast<UnderlyingType>(value) & static_cast<UnderlyingType>(group)) != 0;
     }
 
     template <typename... Args>
-    constexpr size_t Hash(const Args&... args)
+    inline size_t Hash(const Args&... args)
     {
         size_t seed = 0;
-        (..., (seed ^= std::hash<std::decay_t<Args>>{}(args)+0x9e3779b9 + (seed << 6) + (seed >> 2)));
+        (..., hash_combine(seed, args));
         return seed;
     }
 
@@ -224,7 +208,6 @@ namespace Core {
     template<typename T>
     constexpr T AlignUp(T size, T alignment)
     {
-        static_assert(std::is_integral<T>::value, "AlignUp() requires an integral type");
         CORE_ASSERT(size >= 0, "'size' must be non-negative");
         CORE_ASSERT(alignment != 0 && (alignment & (alignment - 1)) == 0, "Alignment must be a power of two");
 
@@ -300,20 +283,20 @@ namespace Core {
         static Buffer Copy(Buffer other)
         {
             Buffer result(other.size);
-            std::memcpy(result.data, other.data, other.size);
+            memcpy(result.data, other.data, other.size);
             return result;
         }
 
         inline void Allocate(uint64_t pSize)
         {
             Release();
-            data = (uint8_t*)std::malloc(pSize);
+            data = (uint8_t*)memAlloc(pSize);
             size = pSize;
         }
 
         inline void Release()
         {
-            free(data);
+            memFree(data);
             data = nullptr;
             size = 0;
         }
@@ -1235,7 +1218,7 @@ namespace Core {
             SharedLib& operator=(const SharedLib&) = delete;
 
             SharedLib(SharedLib&& other) noexcept : handle(other.handle) { other.handle = nullptr; }
-            SharedLib& operator=(SharedLib&& other) noexcept { if (this != &other) std::swap(handle, other.handle); return *this; }
+            SharedLib& operator=(SharedLib&& other) noexcept { if (this != &other) ::swap(handle, other.handle); return *this; }
 
             explicit SharedLib(StringView filePath, bool decorations = false)
             {
@@ -1608,7 +1591,7 @@ namespace Core {
             StringView headers, 
             String& body, 
             uint64_t maxSize = ~uint64_t(0), 
-            const std::atomic<bool>* cancel = nullptr
+            const volatile int32* cancel = nullptr // set with atomicStore
         );
     }
 

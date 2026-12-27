@@ -1,4 +1,13 @@
 #include "Core/Core.h"
+#include <algorithm>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <queue>
+#include <sstream>
+#include <string>
+#include <unordered_set>
+#include <vector>
 #include "nvrhi/vulkan.h"
 #include "nvrhi/validation.h"
 

@@ -5,7 +5,9 @@
 
 #include <ShaderMake/ShaderBlob.h>
 
-#include <sstream>
+#include <math.h>
+#include <stdlib.h>
+#include <string> // ShaderMake messages
 
 #ifdef CORE_ENABLE_FILE_DIALOG_API
 #include <nfd.hpp>
@@ -51,14 +53,14 @@ extern "C"
 
 namespace Math
 {
-    float abs(float v) { return std::fabs(v); }
-    float sin(float v) { return std::sin(v); }
-    float cos(float v) { return std::cos(v); }
-    float atan2(float y, float x) { return std::atan2(y, x); }
+    float abs(float v) { return fabsf(v); }
+    float sin(float v) { return sinf(v); }
+    float cos(float v) { return cosf(v); }
+    float atan2(float y, float x) { return atan2f(y, x); }
 
-    float length(float2 v) { return std::sqrt(v.x * v.x + v.y * v.y); }
+    float length(float2 v) { return sqrtf(v.x * v.x + v.y * v.y); }
 
-    float length(float3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+    float length(float3 v) { return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z); }
 
     float2 normalize(float2 v)
     {
@@ -802,7 +804,7 @@ namespace Core {
             if (!dm)
             {
                 LOG_CRITICAL("No graphics backend could be initialized!");
-                std::exit(1);
+                exit(1);
             }
         }
 

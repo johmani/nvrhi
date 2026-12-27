@@ -79,7 +79,7 @@
 
 #define CORE_EXPAND_MACRO(x) x
 #define CORE_STRINGIFY_MACRO(x) #x
-#define CORE_BIND_EVENT_FN(fn) [this](auto&&... args) -> decltype(auto) { return this->fn(std::forward<decltype(args)>(args)...); }
+#define CORE_BIND_EVENT_FN(fn) [this](auto&&... args) -> decltype(auto) { return this->fn(::forward<decltype(args)>(args)...); }
 
 #define ENUM_CLASS_FLAG_OPERATORS(T)                                        \
     inline T operator | (T a, T b) { return T(uint32_t(a) | uint32_t(b)); } \
@@ -232,17 +232,17 @@
 //////////////////////////////////////////////////////////////////////////
 
 #ifdef NVRHI_HAS_D3D11
-#   define STATIC_SHADER_D3D11(NAME) Core::Buffer{g_##NAME##_dxbc, std::size(g_##NAME##_dxbc)}
+#   define STATIC_SHADER_D3D11(NAME) Core::Buffer{g_##NAME##_dxbc, sizeof(g_##NAME##_dxbc)}
 #else
 #   define STATIC_SHADER_D3D11(NAME) Core::Buffer()
 #endif
 #ifdef NVRHI_HAS_D3D12
-#   define STATIC_SHADER_D3D12(NAME) Core::Buffer{ g_##NAME##_dxil, std::size(g_##NAME##_dxil) }
+#   define STATIC_SHADER_D3D12(NAME) Core::Buffer{ g_##NAME##_dxil, sizeof(g_##NAME##_dxil) }
 #else
 #   define STATIC_SHADER_D3D12(NAME) Core::Buffer()
 #endif
 #ifdef NVRHI_HAS_VULKAN
-#   define STATIC_SHADER_SPIRV(NAME) Core::Buffer{ g_##NAME##_spirv, std::size(g_##NAME##_spirv) }
+#   define STATIC_SHADER_SPIRV(NAME) Core::Buffer{ g_##NAME##_spirv, sizeof(g_##NAME##_spirv) }
 #else
 #   define STATIC_SHADER_SPIRV(NAME) Core::Buffer()
 #endif
