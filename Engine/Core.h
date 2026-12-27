@@ -353,13 +353,13 @@ namespace Core {
         CORE_API float GetMouseX();
         CORE_API float GetMouseY();
 
-        CORE_API bool IsGamepadButtonPressed(Joystick code, GamepadButton key);
-        CORE_API bool IsGamepadButtonReleased(Joystick code, GamepadButton key);
-        CORE_API bool IsGamepadButtonDown(Joystick code, GamepadButton key);
-        CORE_API bool IsGamepadButtonUp(Joystick code, GamepadButton key);
-        CORE_API Math::float2 GetGamepadLeftAxis(Joystick code);
-        CORE_API Math::float2 GetGamepadRightAxis(Joystick code);
-        CORE_API void SetDeadZoon(float value);
+        CORE_API bool IsGamepadButtonPressed(Joystick id, GamepadButton button);
+        CORE_API bool IsGamepadButtonReleased(Joystick id, GamepadButton button);
+        CORE_API bool IsGamepadButtonDown(Joystick id, GamepadButton button);
+        CORE_API bool IsGamepadButtonUp(Joystick id, GamepadButton button);
+        CORE_API Math::float2 GetGamepadLeftAxis(Joystick id);
+        CORE_API Math::float2 GetGamepadRightAxis(Joystick id);
+        CORE_API void SetDeadZone(float value);
 
         CORE_API void SetCursorMode(Cursor::Mode mode);
         CORE_API Cursor::Mode GetCursorMode();
@@ -443,7 +443,7 @@ namespace Core {
         bool gamepadEventButtonDownPrevFrame[Joystick_Count][GamepadButton_Count] = {};
         bool gamepadEventButtonUpPrevFrame[Joystick_Count][GamepadButton_Count] = {};
 
-        float deadZoon = 0.1f;
+        float deadZone = 0.1f;
     };
 
     // internal, sticks are in -1..1 with down positive

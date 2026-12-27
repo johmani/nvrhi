@@ -1043,7 +1043,7 @@ namespace Core {
 
                 auto sendAxis = [this, id](GamepadAxis axis, Math::float2 value) {
 
-                    value = ApplyDeadZone(value, inputData.deadZoon);
+                    value = ApplyDeadZone(value, inputData.deadZone);
                     if (Math::length(value) > 0)
                     {
                         Event event = { EventType_GamepadAxisMoved };
@@ -1117,70 +1117,70 @@ namespace Core {
     float Input::GetMouseX() { return GetMousePosition().x; }
     float Input::GetMouseY() { return GetMousePosition().y; }
 
-    bool Input::IsGamepadButtonDown(Joystick id, GamepadButton code)
+    bool Input::IsGamepadButtonDown(Joystick id, GamepadButton button)
     {
         GamepadState state;
-        return GetGamepadState(id, state) && state.buttons[code];
+        return GetGamepadState(id, state) && state.buttons[button];
     }
 
-    bool Input::IsGamepadButtonUp(Joystick id, GamepadButton code)
+    bool Input::IsGamepadButtonUp(Joystick id, GamepadButton button)
     {
         GamepadState state;
-        return GetGamepadState(id, state) && !state.buttons[code];
+        return GetGamepadState(id, state) && !state.buttons[button];
     }
 
-    bool Input::IsGamepadButtonPressed(Joystick id, GamepadButton code)
+    bool Input::IsGamepadButtonPressed(Joystick id, GamepadButton button)
     {
         GamepadState state;
         if (!GetGamepadState(id, state))
             return false;
 
         auto& w = GetAppContext().mainWindow;
-        bool down = state.buttons[code];
-        bool pressed = down && !w.inputData.gamepadButtonDownPrevFrame[id][code];
-        w.inputData.gamepadButtonDownPrevFrame[id][code] = down;
+        bool down = state.buttons[button];
+        bool pressed = down && !w.inputData.gamepadButtonDownPrevFrame[id][button];
+        w.inputData.gamepadButtonDownPrevFrame[id][button] = down;
 
         return pressed;
     }
 
-    bool Input::IsGamepadButtonReleased(Joystick id, GamepadButton code)
+    bool Input::IsGamepadButtonReleased(Joystick id, GamepadButton button)
     {
         GamepadState state;
         if (!GetGamepadState(id, state))
             return false;
 
         auto& w = GetAppContext().mainWindow;
-        bool up = !state.buttons[code];
-        bool released = up && !w.inputData.gamepadButtonUpPrevFrame[id][code];
-        w.inputData.gamepadButtonUpPrevFrame[id][code] = up;
+        bool up = !state.buttons[button];
+        bool released = up && !w.inputData.gamepadButtonUpPrevFrame[id][button];
+        w.inputData.gamepadButtonUpPrevFrame[id][button] = up;
 
         return released;
     }
 
-    Math::float2 Input::GetGamepadLeftAxis(Joystick code)
+    Math::float2 Input::GetGamepadLeftAxis(Joystick id)
     {
         GamepadState state;
-        if (!GetGamepadState(code, state))
+        if (!GetGamepadState(id, state))
             return {};
 
         auto& c = GetAppContext();
-        return ApplyDeadZone(state.leftStick, c.mainWindow.inputData.deadZoon);
+        return ApplyDeadZone(state.leftStick, c.mainWindow.inputData.deadZone);
     }
 
-    Math::float2 Input::GetGamepadRightAxis(Joystick code)
+    Math::float2 Input::GetGamepadRightAxis(Joystick id)
     {
         GamepadState state;
-        if (!GetGamepadState(code, state))
+        if (!GetGamepadState(id, state))
             return {};
 
         auto& c = GetAppContext();
-        return ApplyDeadZone(state.rightStick, c.mainWindow.inputData.deadZoon);
+        return ApplyDeadZone(state.rightStick, c.mainWindow.inputData.deadZone);
     }
 
-    void Input::SetDeadZoon(float value)
+    void Input::SetDeadZone(float value)
     {
         auto& w = GetAppContext().mainWindow;
-        w.inputData.deadZoon = value;
+        w.inputData.deadZone = value;
     }
 
     Cursor::Mode Input::GetCursorMode()
