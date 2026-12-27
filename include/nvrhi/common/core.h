@@ -207,8 +207,14 @@ extern "C"
     int memcmp(const void*, const void*, size_t);
     size_t strlen(const char*);
     int strcmp(const char*, const char*);
+    float sqrtf(float);
+    float sinf(float);
+    float cosf(float);
+    float atan2f(float, float);
+    float fabsf(float);
 }
 #else
+#include <math.h>
 #include <string.h>
 #endif
 
@@ -715,6 +721,160 @@ private:
     T m_data[N] = {};
     size_type current_size = 0;
 };
+
+//////////////////////////////////////////////////////////////////////////
+// Math
+//////////////////////////////////////////////////////////////////////////
+
+namespace Math
+{
+    constexpr float pi = 3.14159265358979323846f;
+    constexpr float two_pi = 6.28318530717958647692f;
+
+    struct float2
+    {
+        float x = 0.0f;
+        float y = 0.0f;
+
+        constexpr float2() = default;
+        constexpr float2(float v) : x(v), y(v) {}
+        constexpr float2(float x, float y) : x(x), y(y) {}
+    };
+
+    struct float3
+    {
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+
+        constexpr float3() = default;
+        constexpr float3(float v) : x(v), y(v), z(v) {}
+        constexpr float3(float x, float y, float z) : x(x), y(y), z(z) {}
+    };
+
+    struct float4
+    {
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+        float w = 0.0f;
+
+        constexpr float4() = default;
+        constexpr float4(float v) : x(v), y(v), z(v), w(v) {}
+        constexpr float4(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
+    };
+
+    struct int2
+    {
+        int x = 0;
+        int y = 0;
+
+        constexpr int2() = default;
+        constexpr int2(int v) : x(v), y(v) {}
+        constexpr int2(int x, int y) : x(x), y(y) {}
+    };
+
+    struct int3
+    {
+        int x = 0;
+        int y = 0;
+        int z = 0;
+
+        constexpr int3() = default;
+        constexpr int3(int v) : x(v), y(v), z(v) {}
+        constexpr int3(int x, int y, int z) : x(x), y(y), z(z) {}
+    };
+
+    struct int4
+    {
+        int x = 0;
+        int y = 0;
+        int z = 0;
+        int w = 0;
+
+        constexpr int4() = default;
+        constexpr int4(int v) : x(v), y(v), z(v), w(v) {}
+        constexpr int4(int x, int y, int z, int w) : x(x), y(y), z(z), w(w) {}
+    };
+
+    struct bool2
+    {
+        bool x = false;
+        bool y = false;
+
+        constexpr bool2() = default;
+        constexpr bool2(bool v) : x(v), y(v) {}
+        constexpr bool2(bool x, bool y) : x(x), y(y) {}
+    };
+
+    struct bool3
+    {
+        bool x = false;
+        bool y = false;
+        bool z = false;
+
+        constexpr bool3() = default;
+        constexpr bool3(bool v) : x(v), y(v), z(v) {}
+        constexpr bool3(bool x, bool y, bool z) : x(x), y(y), z(z) {}
+    };
+
+    struct bool4
+    {
+        bool x = false;
+        bool y = false;
+        bool z = false;
+        bool w = false;
+
+        constexpr bool4() = default;
+        constexpr bool4(bool v) : x(v), y(v), z(v), w(v) {}
+        constexpr bool4(bool x, bool y, bool z, bool w) : x(x), y(y), z(z), w(w) {}
+    };
+
+    constexpr float2 operator+(float2 a, float2 b) { return { a.x + b.x, a.y + b.y }; }
+    constexpr float2 operator-(float2 a, float2 b) { return { a.x - b.x, a.y - b.y }; }
+    constexpr float2 operator*(float2 a, float s) { return { a.x * s, a.y * s }; }
+    constexpr float2 operator*(float s, float2 a) { return { a.x * s, a.y * s }; }
+    constexpr float2 operator/(float2 a, float s) { return { a.x / s, a.y / s }; }
+    constexpr float3 operator+(float3 a, float3 b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
+    constexpr float3 operator-(float3 a, float3 b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
+    constexpr float3 operator*(float3 a, float s) { return { a.x * s, a.y * s, a.z * s }; }
+    constexpr float3 operator*(float s, float3 a) { return { a.x * s, a.y * s, a.z * s }; }
+    constexpr float3 operator/(float3 a, float s) { return { a.x / s, a.y / s, a.z / s }; }
+    constexpr float3& operator*=(float3& a, float s) { a.x *= s; a.y *= s; a.z *= s; return a; }
+    constexpr float2& operator*=(float2& a, float s) { a.x *= s; a.y *= s; return a; }
+
+    using ::min;
+    using ::max;
+
+    constexpr float clamp(float v, float lo, float hi) { return v < lo ? lo : (hi < v ? hi : v); }
+    constexpr float2 clamp(float2 v, float2 lo, float2 hi) { return { clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y) }; }
+    constexpr float3 clamp(float3 v, float3 lo, float3 hi) { return { clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y), clamp(v.z, lo.z, hi.z) }; }
+    constexpr float lerp(float a, float b, float t) { return a + (b - a) * t; }
+
+    constexpr float dot(float2 a, float2 b) { return a.x * b.x + a.y * b.y; }
+    constexpr float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+    constexpr float3 cross(float3 a, float3 b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
+    inline float abs(float v) { return fabsf(v); }
+    inline float sin(float v) { return sinf(v); }
+    inline float cos(float v) { return cosf(v); }
+    inline float atan2(float y, float x) { return atan2f(y, x); }
+
+    inline float length(float2 v) { return sqrtf(v.x * v.x + v.y * v.y); }
+
+    inline float length(float3 v) { return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z); }
+
+    inline float2 normalize(float2 v)
+    {
+        float len = length(v);
+        return len > 0.0f ? float2{ v.x / len, v.y / len } : float2{};
+    }
+
+    inline float3 normalize(float3 v)
+    {
+        float len = length(v);
+        return len > 0.0f ? float3{ v.x / len, v.y / len, v.z / len } : float3{};
+    }
+}
 
 //////////////////////////////////////////////////////////////////////////
 // Random

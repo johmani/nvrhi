@@ -5,7 +5,6 @@
 
 #include <ShaderMake/ShaderBlob.h>
 
-#include <math.h>
 #include <stdlib.h>
 #include <string> // ShaderMake messages
 
@@ -41,30 +40,6 @@ extern "C"
     __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = 1;
 }
 #endif
-
-namespace Math
-{
-    float abs(float v) { return fabsf(v); }
-    float sin(float v) { return sinf(v); }
-    float cos(float v) { return cosf(v); }
-    float atan2(float y, float x) { return atan2f(y, x); }
-
-    float length(float2 v) { return sqrtf(v.x * v.x + v.y * v.y); }
-
-    float length(float3 v) { return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z); }
-
-    float2 normalize(float2 v)
-    {
-        float len = length(v);
-        return len > 0.0f ? float2{ v.x / len, v.y / len } : float2{};
-    }
-
-    float3 normalize(float3 v)
-    {
-        float len = length(v);
-        return len > 0.0f ? float3{ v.x / len, v.y / len, v.z / len } : float3{};
-    }
-}
 
 namespace Core {
 
