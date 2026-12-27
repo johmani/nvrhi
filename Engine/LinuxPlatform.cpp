@@ -350,7 +350,7 @@ Core::FileSystem::FileWatcher::~FileWatcher()
     NOT_YET_IMPLEMENTED();
 }
 
-void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree, Callback pCallback)
+void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree, Callback pCallback, void* pUserData)
 {
     NOT_YET_IMPLEMENTED();
 }

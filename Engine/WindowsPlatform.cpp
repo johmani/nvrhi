@@ -1788,9 +1788,21 @@ void Core::FileSystem::FileWatcher::Watch()
             break;
         }
 
+        DWORD error = ERROR_SUCCESS;
         if (!GetOverlappedResult(dirHandle, &overlapped, &bytesReturned, FALSE))
+            error = GetLastError();
+
+        // too many changes for the buffer: it holds nothing to read
+        if (error == ERROR_NOTIFY_ENUM_DIR || (error == ERROR_SUCCESS && bytesReturned == 0))
         {
-            LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: %lu", GetLastError());
+            LOG_WARN("FileWatcher : changes lost for: %s", target.c_str());
+            callback(target, FileWatcherEvent::Overflow, userData);
+            continue;
+        }
+
+        if (error != ERROR_SUCCESS)
+        {
+            LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: %lu", error);
             break;
         }
 

@@ -1460,6 +1460,7 @@ namespace Core {
             Modified,
             RenamedOldName,
             RenamedNewName,
+            Overflow, // changes were lost, file is the watched target: rescan it
         };
 
         struct FileWatcher
