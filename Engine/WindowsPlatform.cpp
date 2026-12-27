@@ -107,14 +107,14 @@ struct DX11SwapChain : public Core::SwapChain
     }
 
     nvrhi::Texture* GetCurrentBackBuffer() override        { return rhiBackBuffer;                          }
-    nvrhi::Texture* GetBackBuffer(uint32_t index) override { return (index == 0) ? rhiBackBuffer : nullptr; }
-    uint32_t GetCurrentBackBufferIndex() override           { return 0;                                      }
-    uint32_t GetBackBufferCount() override                  { return 1;                                      }
+    nvrhi::Texture* GetBackBuffer(uint32 index) override { return (index == 0) ? rhiBackBuffer : nullptr; }
+    uint32 GetCurrentBackBufferIndex() override           { return 0;                                      }
+    uint32 GetBackBufferCount() override                  { return 1;                                      }
     bool Present() override;
-    void ResizeSwapChain(uint32_t width, uint32_t height) override;
+    void ResizeSwapChain(uint32 width, uint32 height) override;
     bool BeginFrame() override;
 
-    bool CreateRenderTarget(uint32_t width, uint32_t height);
+    bool CreateRenderTarget(uint32 width, uint32 height);
     void ReleaseRenderTarget();
 };
 
@@ -251,7 +251,7 @@ bool DX11DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdap
     while (true)
     {
         IDXGIAdapter* adapter;
-        HRESULT hr = dxgiFactory->EnumAdapters(uint32_t(outAdapters.size()), &adapter);
+        HRESULT hr = dxgiFactory->EnumAdapters(uint32(outAdapters.size()), &adapter);
         if (FAILED(hr))
             return true;
 
@@ -348,7 +348,7 @@ bool DX11DeviceManager::CreateDevice()
             return false;
         }
 
-        desc.featureLevel  = (uint32_t)fl;
+        desc.featureLevel  = (uint32)fl;
     }
 
     nvrhi::d3d11::DeviceDesc deviceDesc;
@@ -391,7 +391,7 @@ bool DX11SwapChain::Present()
     return SUCCEEDED(result);
 }
 
-void DX11SwapChain::ResizeSwapChain(uint32_t width, uint32_t height)
+void DX11SwapChain::ResizeSwapChain(uint32 width, uint32 height)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -447,7 +447,7 @@ bool DX11SwapChain::BeginFrame()
     return true;
 }
 
-bool DX11SwapChain::CreateRenderTarget(uint32_t width, uint32_t height)
+bool DX11SwapChain::CreateRenderTarget(uint32 width, uint32 height)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -532,13 +532,13 @@ struct DX12SwapChain : public Core::SwapChain
 
     ~DX12SwapChain();
     nvrhi::ITexture* GetCurrentBackBuffer() override { return rhiSwapChainBuffers[swapChain->GetCurrentBackBufferIndex()]; }
-    uint32_t GetCurrentBackBufferIndex() override { return swapChain->GetCurrentBackBufferIndex(); }
-    uint32_t GetBackBufferCount() override { return swapChainDesc.BufferCount; }
-    void ResizeSwapChain(uint32_t width, uint32_t height) override;
-    nvrhi::ITexture* GetBackBuffer(uint32_t index) override;
+    uint32 GetCurrentBackBufferIndex() override { return swapChain->GetCurrentBackBufferIndex(); }
+    uint32 GetBackBufferCount() override { return swapChainDesc.BufferCount; }
+    void ResizeSwapChain(uint32 width, uint32 height) override;
+    nvrhi::ITexture* GetBackBuffer(uint32 index) override;
     bool BeginFrame() override;
     bool Present() override;
-    bool CreateRenderTargets(uint32_t width, uint32_t height);
+    bool CreateRenderTargets(uint32 width, uint32 height);
     void ReleaseRenderTargets();
 };
 
@@ -706,7 +706,7 @@ bool DX12DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdap
     while (true)
     {
         IDXGIAdapter* adapter;
-        HRESULT hr = dxgiFactory2->EnumAdapters(uint32_t(outAdapters.size()), &adapter);
+        HRESULT hr = dxgiFactory2->EnumAdapters(uint32(outAdapters.size()), &adapter);
         if (FAILED(hr))
             return true;
 
@@ -938,7 +938,7 @@ DX12SwapChain::~DX12SwapChain()
     swapChain = nullptr;
 }
 
-void DX12SwapChain::ResizeSwapChain(uint32_t width, uint32_t height)
+void DX12SwapChain::ResizeSwapChain(uint32 width, uint32 height)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -980,7 +980,7 @@ void DX12SwapChain::ResizeSwapChain(uint32_t width, uint32_t height)
     ResizeBackBuffers();
 }
 
-nvrhi::ITexture* DX12SwapChain::GetBackBuffer(uint32_t index)
+nvrhi::ITexture* DX12SwapChain::GetBackBuffer(uint32 index)
 {
     if (index < rhiSwapChainBuffers.size())
         return rhiSwapChainBuffers[index];
@@ -1032,7 +1032,7 @@ bool DX12SwapChain::Present()
     return SUCCEEDED(result);
 }
 
-bool DX12SwapChain::CreateRenderTargets(uint32_t width, uint32_t height)
+bool DX12SwapChain::CreateRenderTargets(uint32 width, uint32 height)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -1216,7 +1216,7 @@ struct HttpHandle
     explicit operator bool() const { return handle != nullptr; }
 };
 
-Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, StringView headers, String& body, uint64_t maxSize, const volatile int32* cancel)
+Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, StringView headers, String& body, uint64 maxSize, const volatile int32* cancel)
 {
     body = "";
 
@@ -1631,7 +1631,7 @@ bool Core::FileSystem::IsValidExecutable(StringView data)
     if (bytes[0] != 'M' || bytes[1] != 'Z')
         return false;
 
-    uint32_t peOffset = 0;
+    uint32 peOffset = 0;
     memcpy(&peOffset, bytes + c_PeOffsetPosition, sizeof(peOffset));
     if (peOffset > data.size() - 4)
         return false;
@@ -1894,7 +1894,7 @@ void Core::OS::RemoveEnvVar(const char* var)
     }
 }
 
-void Core::OS::QueryTheme(bool& light, uint32_t& accent)
+void Core::OS::QueryTheme(bool& light, uint32& accent)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -1914,7 +1914,7 @@ Core::OS::AccentPalette Core::OS::QueryAccentPalette()
 
     // Default blue ramp, used when the registry value is unavailable.
     // Order: Light3, Light2, Light1, Accent, Dark1, Dark2, Dark3 (0xAABBGGRR)
-    const uint32_t defaultColors[] = {
+    const uint32 defaultColors[] = {
 
         0xFFFFEB99, 0xFFFFC24C, 0xFFDD963A, 0xFFD47800, 0xFF9E5A00, 0xFF754200, 0xFF4D2A00,
     };
@@ -2043,10 +2043,10 @@ float Core::OS::FontSizeForXHeight(const FontInfo& fontInfo, float targetXHeight
     return xHeightRatio > 0.f ? targetXHeightPx / xHeightRatio : targetXHeightPx;
 }
 
-Core::OS::DateTime Core::OS::LocalTime(int64_t unixSeconds)
+Core::OS::DateTime Core::OS::LocalTime(int64 unixSeconds)
 {
     // FILETIME counts 100 ns ticks since 1601
-    const uint64_t ticks = (uint64_t)(unixSeconds + 11644473600ll) * 10000000ull;
+    const uint64 ticks = (uint64)(unixSeconds + 11644473600ll) * 10000000ull;
     const FILETIME file = { (DWORD)ticks, (DWORD)(ticks >> 32) };
 
     SYSTEMTIME utc, local;
@@ -2094,7 +2094,7 @@ namespace Core {
     constexpr const wchar_t* c_WindowClassName = L"CoreEngineWindow";
     constexpr UINT_PTR c_ModalLoopTimer = 1;
     constexpr DWORD c_ImmersiveDarkModeAttribute = 20;
-    constexpr uint32_t c_GamepadSlotCount = XUSER_MAX_COUNT;
+    constexpr uint32 c_GamepadSlotCount = XUSER_MAX_COUNT;
 
     struct WindowState
     {
@@ -2106,7 +2106,7 @@ namespace Core {
         POINT lastCursor = {};
         POINT restoreCursor = {};
         wchar_t highSurrogate = 0;
-        uint32_t accent = 0;
+        uint32 accent = 0;
         bool light = false;
         bool ready = false;          // window creation finished
         bool dispatch = false;       // events may be sent to the application
@@ -2118,8 +2118,8 @@ namespace Core {
     // resized, and a timer switches back to the main fiber from inside it so that frames keep coming.
     static void* g_MainFiber = nullptr;
     static void* g_MessageFiber = nullptr;
-    static uint32_t g_WindowCount = 0;
-    static uint32_t g_GamepadMask = 0;
+    static uint32 g_WindowCount = 0;
+    static uint32 g_GamepadMask = 0;
     static bool g_GamepadsChanged = false;
 
 #ifdef ENABLE_WINDOW_EVENTS
@@ -2138,7 +2138,7 @@ namespace Core {
     // indexed by the 9 bit scan code, so that keys are independent of the keyboard layout
     static KeyCode ScanCodeToKey(int scanCode)
     {
-        static const struct { uint16_t scanCode; KeyCode key; } c_Keys[] = {
+        static const struct { uint16 scanCode; KeyCode key; } c_Keys[] = {
             { 0x00B, Key::D0 }, { 0x002, Key::D1 }, { 0x003, Key::D2 }, { 0x004, Key::D3 }, { 0x005, Key::D4 },
             { 0x006, Key::D5 }, { 0x007, Key::D6 }, { 0x008, Key::D7 }, { 0x009, Key::D8 }, { 0x00A, Key::D9 },
             { 0x01E, Key::A }, { 0x030, Key::B }, { 0x02E, Key::C }, { 0x020, Key::D }, { 0x012, Key::E },
@@ -2297,7 +2297,7 @@ namespace Core {
         return frame + padding;
     }
 
-    static void ReadTheme(bool& light, uint32_t& accent)
+    static void ReadTheme(bool& light, uint32& accent)
     {
         DWORD value = 1;
         DWORD size = sizeof(value);
@@ -2316,7 +2316,7 @@ namespace Core {
         WindowState& state = *(WindowState*)window.platform;
 
         bool light;
-        uint32_t accent;
+        uint32 accent;
         ReadTheme(light, accent);
 
         BOOL dark = !light;
@@ -2367,7 +2367,7 @@ namespace Core {
     {
         g_GamepadsChanged = false;
 
-        for (uint32_t i = 0; i < c_GamepadSlotCount; i++)
+        for (uint32 i = 0; i < c_GamepadSlotCount; i++)
         {
             XINPUT_STATE state;
             bool connected = XInputGetState(i, &state) == ERROR_SUCCESS;
@@ -2542,8 +2542,8 @@ namespace Core {
             if (!state.ready)
                 break;
 
-            uint32_t width = LOWORD(lParam);
-            uint32_t height = HIWORD(lParam);
+            uint32 width = LOWORD(lParam);
+            uint32 height = HIWORD(lParam);
             bool minimized = wParam == SIZE_MINIMIZED;
             bool wasMinimized = window.desc.width == 0 && window.desc.height == 0;
             bool maximized = wParam == SIZE_MAXIMIZED;
@@ -2619,7 +2619,7 @@ namespace Core {
                 return 0;
             }
 
-            uint32_t codePoint = unit;
+            uint32 codePoint = unit;
             if (IS_LOW_SURROGATE(unit))
             {
                 if (!state.highSurrogate)
@@ -3048,7 +3048,7 @@ namespace Core {
             XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_RIGHT, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT,
         };
 
-        uint32_t slot = (uint32_t)id - Joystick::Joystick0;
+        uint32 slot = (uint32)id - Joystick::Joystick0;
         if (slot >= c_GamepadSlotCount || !((g_GamepadMask >> slot) & 1u))
             return false;
 
@@ -3060,7 +3060,7 @@ namespace Core {
         }
 
         const XINPUT_GAMEPAD& pad = state.Gamepad;
-        for (uint32_t i = 0; i < GamepadButton::Count; i++)
+        for (uint32 i = 0; i < GamepadButton::Count; i++)
             result.buttons[i] = (pad.wButtons & c_Buttons[i]) != 0;
 
         auto normalize = [](SHORT value) { return value < -32767 ? -1.0f : value / 32767.0f; };

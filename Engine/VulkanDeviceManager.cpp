@@ -146,7 +146,7 @@ struct VKDeviceManager : public Core::RHI::DeviceManager
     bool CreateDeviceImp();
 
     static std::vector<const char*> stringSetToVector(const std::unordered_set<std::string>& set);
-    static VKAPI_ATTR VkBool32 VKAPI_CALL vulkanDebugCallback(vk::DebugReportFlagsEXT flags, vk::DebugReportObjectTypeEXT objType, uint64_t obj, size_t location, int32_t code, const char* layerPrefix, const char* msg, void* userData);
+    static VKAPI_ATTR VkBool32 VKAPI_CALL vulkanDebugCallback(vk::DebugReportFlagsEXT flags, vk::DebugReportObjectTypeEXT objType, uint64 obj, size_t location, int32 code, const char* layerPrefix, const char* msg, void* userData);
 };
 
 struct VKSwapChain : public Core::SwapChain
@@ -155,25 +155,25 @@ struct VKSwapChain : public Core::SwapChain
     vk::SurfaceFormatKHR swapChainFormat;
     vk::SwapchainKHR swapChain;
     std::vector<SwapChainImage> swapChainImages;
-    uint32_t swapChainIndex = uint32_t(-1);
+    uint32 swapChainIndex = uint32(-1);
     std::vector<vk::Semaphore> acquireSemaphores;
     std::vector<vk::Semaphore> presentSemaphores;
-    uint32_t acquireSemaphoreIndex = 0;
+    uint32 acquireSemaphoreIndex = 0;
     std::queue<nvrhi::EventQueryHandle> framesInFlight;
     std::vector<nvrhi::EventQueryHandle> queryPool;
     VKDeviceManager* vkDeviceManager = nullptr;
 
     ~VKSwapChain();
     bool CreateWindowSurface();
-    bool CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, uint32_t width, uint32_t height);
+    bool CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, uint32 width, uint32 height);
     void Reset();
-    void ResizeSwapChain(uint32_t width, uint32_t height) override;
+    void ResizeSwapChain(uint32 width, uint32 height) override;
     bool BeginFrame() override;
     bool Present() override;
     nvrhi::ITexture* GetCurrentBackBuffer() override { return swapChainImages[swapChainIndex].rhiHandle; }
-    nvrhi::ITexture* GetBackBuffer(uint32_t index) override { return (index < swapChainImages.size()) ? swapChainImages[index].rhiHandle : nullptr; }
-    uint32_t GetCurrentBackBufferIndex() override { return swapChainIndex; }
-    uint32_t GetBackBufferCount() override { return uint32_t(swapChainImages.size()); }
+    nvrhi::ITexture* GetBackBuffer(uint32 index) override { return (index < swapChainImages.size()) ? swapChainImages[index].rhiHandle : nullptr; }
+    uint32 GetCurrentBackBufferIndex() override { return swapChainIndex; }
+    uint32 GetBackBufferCount() override { return uint32(swapChainImages.size()); }
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -234,7 +234,7 @@ Core::SwapChain* VKDeviceManager::CreateSwapChain(const Core::SwapChainDesc& swa
 
     size_t const numPresentSemaphores = vkSwapChain->swapChainImages.size();
     vkSwapChain->presentSemaphores.reserve(numPresentSemaphores);
-    for (uint32_t i = 0; i < numPresentSemaphores; ++i)
+    for (uint32 i = 0; i < numPresentSemaphores; ++i)
     {
         vkSwapChain->presentSemaphores.push_back(device.createSemaphore(vk::SemaphoreCreateInfo()));
     }
@@ -242,7 +242,7 @@ Core::SwapChain* VKDeviceManager::CreateSwapChain(const Core::SwapChainDesc& swa
     size_t const numAcquireSemaphores = std::max(size_t(vkSwapChain->desc.maxFramesInFlight), vkSwapChain->swapChainImages.size());
 
     vkSwapChain->acquireSemaphores.reserve(numAcquireSemaphores);
-    for (uint32_t i = 0; i < numAcquireSemaphores; ++i)
+    for (uint32 i = 0; i < numAcquireSemaphores; ++i)
     {
         vkSwapChain->acquireSemaphores.push_back(device.createSemaphore(vk::SemaphoreCreateInfo()));
     }
@@ -252,7 +252,7 @@ Core::SwapChain* VKDeviceManager::CreateSwapChain(const Core::SwapChainDesc& swa
     return vkSwapChain;
 }
 
-VKAPI_ATTR VkBool32 VKAPI_CALL VKDeviceManager::vulkanDebugCallback(vk::DebugReportFlagsEXT flags, vk::DebugReportObjectTypeEXT objType, uint64_t obj, size_t location, int32_t code, const char* layerPrefix, const char* msg, void* userData)
+VKAPI_ATTR VkBool32 VKAPI_CALL VKDeviceManager::vulkanDebugCallback(vk::DebugReportFlagsEXT flags, vk::DebugReportObjectTypeEXT objType, uint64 obj, size_t location, int32 code, const char* layerPrefix, const char* msg, void* userData)
 {
     const VKDeviceManager* manager = static_cast<const VKDeviceManager*>(userData);
 
@@ -326,7 +326,7 @@ bool VKDeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapte
 
         // Go through the memory types to figure out the amount of VRAM on this physical device.
         vk::PhysicalDeviceMemoryProperties memoryProperties = physicalDevice.getMemoryProperties();
-        for (uint32_t heapIndex = 0; heapIndex < memoryProperties.memoryHeapCount; ++heapIndex)
+        for (uint32 heapIndex = 0; heapIndex < memoryProperties.memoryHeapCount; ++heapIndex)
         {
             vk::MemoryHeap const& heap = memoryProperties.memoryHeaps[heapIndex];
             if (heap.flags & vk::MemoryHeapFlagBits::eDeviceLocal)
@@ -354,11 +354,11 @@ bool VKDeviceManager::CreateInstance()
         }
 
         // add any extensions required by GLFW
-        uint32_t glfwExtCount;
+        uint32 glfwExtCount;
         const char** glfwExt = glfwGetRequiredInstanceExtensions(&glfwExtCount);
         CORE_ASSERT(glfwExt);
 
-        for (uint32_t i = 0; i < glfwExtCount; i++)
+        for (uint32 i = 0; i < glfwExtCount; i++)
         {
             enabledExtensions.instance.insert(std::string(glfwExt[i]));
         }
@@ -459,7 +459,7 @@ bool VKDeviceManager::CreateInstance()
         return false;
     }
 
-    const uint32_t minimumVulkanVersion = VK_MAKE_API_VERSION(0, 1, 3, 0);
+    const uint32 minimumVulkanVersion = VK_MAKE_API_VERSION(0, 1, 3, 0);
 
     // Check if the Vulkan API version is sufficient.
     if (applicationInfo.apiVersion < minimumVulkanVersion)
@@ -479,9 +479,9 @@ bool VKDeviceManager::CreateInstance()
 
     // Create the vulkan instance
     vk::InstanceCreateInfo info = vk::InstanceCreateInfo()
-        .setEnabledLayerCount(uint32_t(layerVec.size()))
+        .setEnabledLayerCount(uint32(layerVec.size()))
         .setPpEnabledLayerNames(layerVec.data())
-        .setEnabledExtensionCount(uint32_t(instanceExtVec.size()))
+        .setEnabledExtensionCount(uint32(instanceExtVec.size()))
         .setPpEnabledExtensionNames(instanceExtVec.data())
         .setPApplicationInfo(&applicationInfo);
 
@@ -791,7 +791,7 @@ bool VKDeviceManager::PickPhysicalDevice()
             }
 
             // check that we can present from the graphics queue
-            uint32_t canPresent = dev.getSurfaceSupportKHR(graphicsQueueFamily, windowSurface);
+            uint32 canPresent = dev.getSurfaceSupportKHR(graphicsQueueFamily, windowSurface);
             if (!canPresent)
             {
                 errorStream << std::endl << "  - cannot present";
@@ -1097,11 +1097,11 @@ bool VKDeviceManager::CreateDeviceImp()
 
     auto deviceDesc = vk::DeviceCreateInfo()
         .setPQueueCreateInfos(queueDesc.data())
-        .setQueueCreateInfoCount(uint32_t(queueDesc.size()))
+        .setQueueCreateInfoCount(uint32(queueDesc.size()))
         .setPEnabledFeatures(&deviceFeatures)
-        .setEnabledExtensionCount(uint32_t(extVec.size()))
+        .setEnabledExtensionCount(uint32(extVec.size()))
         .setPpEnabledExtensionNames(extVec.data())
-        .setEnabledLayerCount(uint32_t(layerVec.size()))
+        .setEnabledLayerCount(uint32(layerVec.size()))
         .setPpEnabledLayerNames(layerVec.data())
         .setPNext(&vulkan12features);
 
@@ -1194,7 +1194,7 @@ bool VKSwapChain::CreateWindowSurface()
     return true;
 }
 
-bool VKSwapChain::CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, uint32_t width, uint32_t height)
+bool VKSwapChain::CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, uint32 width, uint32 height)
 {
     swapChainFormat = {
         vk::Format(nvrhi::vulkan::convertFormat(swapChainDesc.swapChainFormat)),
@@ -1203,8 +1203,8 @@ bool VKSwapChain::CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, uint
 
     vk::Extent2D extent = vk::Extent2D(width, height);
 
-    std::unordered_set<uint32_t> uniqueQueues = { uint32_t(vkDeviceManager->graphicsQueueFamily), uint32_t(vkDeviceManager->presentQueueFamily) };
-    std::vector<uint32_t> queues = setToVector(uniqueQueues);
+    std::unordered_set<uint32> uniqueQueues = { uint32(vkDeviceManager->graphicsQueueFamily), uint32(vkDeviceManager->presentQueueFamily) };
+    std::vector<uint32> queues = setToVector(uniqueQueues);
 
     const bool enableSwapChainSharing = queues.size() > 1;
 
@@ -1218,7 +1218,7 @@ bool VKSwapChain::CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, uint
         .setImageUsage(vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled)
         .setImageSharingMode(enableSwapChainSharing ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive)
         .setFlags(vkDeviceManager->swapChainMutableFormatSupported ? vk::SwapchainCreateFlagBitsKHR::eMutableFormat : vk::SwapchainCreateFlagBitsKHR(0))
-        .setQueueFamilyIndexCount(enableSwapChainSharing ? uint32_t(queues.size()) : 0)
+        .setQueueFamilyIndexCount(enableSwapChainSharing ? uint32(queues.size()) : 0)
         .setPQueueFamilyIndices(enableSwapChainSharing ? queues.data() : nullptr)
         .setPreTransform(vk::SurfaceTransformFlagBitsKHR::eIdentity)
         .setCompositeAlpha(vk::CompositeAlphaFlagBitsKHR::eOpaque)
@@ -1314,7 +1314,7 @@ void VKSwapChain::Reset()
     swapChainImages.clear();
 }
 
-void VKSwapChain::ResizeSwapChain(uint32_t width, uint32_t height)
+void VKSwapChain::ResizeSwapChain(uint32 width, uint32 height)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -1338,7 +1338,7 @@ bool VKSwapChain::BeginFrame()
     int const maxAttempts = 3;
     for (int attempt = 0; attempt < maxAttempts; ++attempt)
     {
-        res = vkDeviceManager->device.acquireNextImageKHR(swapChain, std::numeric_limits<uint64_t>::max()/*timeout*/, semaphore, vk::Fence(), &swapChainIndex);
+        res = vkDeviceManager->device.acquireNextImageKHR(swapChain, std::numeric_limits<uint64>::max()/*timeout*/, semaphore, vk::Fence(), &swapChainIndex);
 
         if ((res == vk::Result::eErrorOutOfDateKHR || res == vk::Result::eSuboptimalKHR) && attempt < maxAttempts)
         {

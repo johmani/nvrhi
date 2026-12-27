@@ -82,16 +82,16 @@
 #define CORE_BIND_EVENT_FN(fn) [this](auto&&... args) -> decltype(auto) { return this->fn(::forward<decltype(args)>(args)...); }
 
 #define ENUM_CLASS_FLAG_OPERATORS(T)                                        \
-    inline T operator | (T a, T b) { return T(uint32_t(a) | uint32_t(b)); } \
-    inline T operator & (T a, T b) { return T(uint32_t(a) & uint32_t(b)); } \
-    inline T operator ^ (T a, T b) { return T(uint32_t(a) ^ uint32_t(b)); } \
-    inline T operator ~ (T a) { return T(~uint32_t(a)); }                   \
+    inline T operator | (T a, T b) { return T(uint32(a) | uint32(b)); } \
+    inline T operator & (T a, T b) { return T(uint32(a) & uint32(b)); } \
+    inline T operator ^ (T a, T b) { return T(uint32(a) ^ uint32(b)); } \
+    inline T operator ~ (T a) { return T(~uint32(a)); }                   \
     inline T& operator |= (T& a, T b) { a = a | b; return a; }              \
     inline T& operator &= (T& a, T b) { a = a & b; return a; }              \
     inline T& operator ^= (T& a, T b) { a = a ^ b; return a; }              \
-    inline bool operator !(T a) { return uint32_t(a) == 0; }                \
-    inline bool operator ==(T a, uint32_t b) { return uint32_t(a) == b; }   \
-    inline bool operator !=(T a, uint32_t b) { return uint32_t(a) != b; }
+    inline bool operator !(T a) { return uint32(a) == 0; }                \
+    inline bool operator ==(T a, uint32 b) { return uint32(a) == b; }   \
+    inline bool operator !=(T a, uint32 b) { return uint32(a) != b; }
 
 #define NOT_YET_IMPLEMENTED() LOG_ERROR("%s, %d, %s not implemented yet\n", __FILE__, __LINE__, __func__); CORE_VERIFY(false)
 

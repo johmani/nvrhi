@@ -404,24 +404,24 @@ namespace Core {
 
     int Random::Int(int min, int max)
     {
-        uint32_t offset = Uint(0, (uint32_t)max - (uint32_t)min);
-        return (int)((uint32_t)min + offset);
+        uint32 offset = Uint(0, (uint32)max - (uint32)min);
+        return (int)((uint32)min + offset);
     }
 
-    uint32_t Random::Uint() { return GetGenerator().Next(); }
+    uint32 Random::Uint() { return GetGenerator().Next(); }
 
-    uint32_t Random::Uint(uint32_t min, uint32_t max)
+    uint32 Random::Uint(uint32 min, uint32 max)
     {
-        uint32_t bound = max - min + 1; // 0 for the full range
+        uint32 bound = max - min + 1; // 0 for the full range
         PCG32& generator = GetGenerator();
         return bound ? min + generator.Next(bound) : generator.Next();
     }
 
-    uint64_t Random::Uint64()
+    uint64 Random::Uint64()
     {
         PCG32& generator = GetGenerator();
-        uint64_t high = generator.Next();
-        uint64_t low = generator.Next();
+        uint64 high = generator.Next();
+        uint64 low = generator.Next();
         return (high << 32) | low;
     }
 
@@ -433,7 +433,7 @@ namespace Core {
 
     static PCG32 SeededGenerator()
     {
-        uint64_t seeds[2] = {};
+        uint64 seeds[2] = {};
         OS::FillRandom(seeds, sizeof(seeds));
         return PCG32(seeds[0], seeds[1]);
     }
@@ -612,7 +612,7 @@ namespace Core {
         void WaitForAll() { GetAppContext().executor.wait_for_all(); }
 #endif // ENABLE_JOPES
        
-        void SetMainThreadMaxJobsPerFrame(uint32_t max) { GetAppContext().mainThreadMaxJobsPerFrame = max; }
+        void SetMainThreadMaxJobsPerFrame(uint32 max) { GetAppContext().mainThreadMaxJobsPerFrame = max; }
 
         void SubmitToMainThread(JobFunction function, void* userData)
         {
@@ -638,9 +638,9 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
-        uint32_t backBufferCount = GetBackBufferCount();
+        uint32 backBufferCount = GetBackBufferCount();
         swapChainFramebuffers.resize(backBufferCount);
-        for (uint32_t index = 0; index < backBufferCount; index++)
+        for (uint32 index = 0; index < backBufferCount; index++)
         {
             nvrhi::Texture* texture = GetBackBuffer(index);
             nvrhi::FramebufferAttachment attachment;
@@ -674,7 +674,7 @@ namespace Core {
         return GetFramebuffer(GetCurrentBackBufferIndex());
     }
 
-    nvrhi::Framebuffer* SwapChain::GetFramebuffer(uint32_t index)
+    nvrhi::Framebuffer* SwapChain::GetFramebuffer(uint32 index)
     {
         if (index < swapChainFramebuffers.size())
             return swapChainFramebuffers[index];
@@ -738,7 +738,7 @@ namespace Core {
             return dm;
         }
 
-        DeviceManager* GetDeviceManager(uint32_t index)
+        DeviceManager* GetDeviceManager(uint32 index)
         {
             auto& managers = GetAppContext().managers;
 
@@ -748,7 +748,7 @@ namespace Core {
             return nullptr;
         }
 
-        nvrhi::DeviceHandle GetDevice(uint32_t index)
+        nvrhi::DeviceHandle GetDevice(uint32 index)
         {
             auto& managers = GetAppContext().managers;
 
@@ -820,9 +820,9 @@ namespace Core {
                 for (const ShaderMacro& define : *pDefines)
                     constants.push_back({ define.name, define.definition });
 
-                if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
+                if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32(constants.size()), &permutationBytecode, &permutationSize))
                 {
-                    const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()));
+                    const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32(constants.size()));
                     LOG_ERROR("CreateStaticShader : %s", message.c_str());
                 }
             }
@@ -856,9 +856,9 @@ namespace Core {
                 for (const ShaderMacro& define : *pDefines)
                     constants.push_back({ define.name, define.definition });
 
-                if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
+                if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32(constants.size()), &permutationBytecode, &permutationSize))
                 {
-                    const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()));
+                    const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32(constants.size()));
                     LOG_ERROR("CreateStaticShader : %s", message.c_str());
                 }
             }
@@ -1255,7 +1255,7 @@ namespace Core {
                 return;
             }
 
-            data = (uint8_t*)stbi_loadf(file.c_str(), &width, &height, &channels, 0);
+            data = (uint8*)stbi_loadf(file.c_str(), &width, &height, &channels, 0);
         }
         else
         {
@@ -1279,7 +1279,7 @@ namespace Core {
         }
     }
 
-    Image::Image(int pWidth, int pHeight, int pChannels, uint8_t* pData)
+    Image::Image(int pWidth, int pHeight, int pChannels, uint8* pData)
         : width(pWidth)
         , height(pHeight)
         , channels(pChannels)
@@ -1344,7 +1344,7 @@ namespace Core {
         return stbi_write_bmp(String(filePath).c_str(), width, height, channels, data);
     }
 
-    void Image::SetData(uint8_t* pData)
+    void Image::SetData(uint8* pData)
     {
         if (data)
         {
@@ -1353,9 +1353,9 @@ namespace Core {
         data = pData;
     }
 
-    uint8_t* Image::ExtractData()
+    uint8* Image::ExtractData()
     {
-        uint8_t* extracted = data;
+        uint8* extracted = data;
         data = nullptr;
         return extracted;
     }
@@ -1429,7 +1429,7 @@ namespace Core {
             auto& record = ctx.gpuProfilerRecords[index];
             nvrhi::endTimerQuery(commandList, record.tq[record.tqIndex]);
 
-            uint32_t prevIndex = 1 - record.tqIndex;
+            uint32 prevIndex = 1 - record.tqIndex;
             if (nvrhi::pollTimerQuery(device, record.tq[prevIndex]))
             {
                 record.delta = nvrhi::getTimerQueryTime(device, record.tq[prevIndex]) * 1000.0f;

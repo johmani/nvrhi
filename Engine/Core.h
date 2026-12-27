@@ -5,7 +5,6 @@
 #include <nvrhi/utils.h>
 #include <nvrhi/common/core.h>
 
-#include <stdint.h>
 #include <initializer_list>
 
 #if NVRHI_HAS_VULKAN
@@ -94,9 +93,9 @@ namespace Core {
         CORE_API static bool Bool();
         CORE_API static int Int();
         CORE_API static int Int(int min, int max);
-        CORE_API static uint32_t Uint();
-        CORE_API static uint32_t Uint(uint32_t min, uint32_t max);
-        CORE_API static uint64_t Uint64();
+        CORE_API static uint32 Uint();
+        CORE_API static uint32 Uint(uint32 min, uint32 max);
+        CORE_API static uint64 Uint64();
 
         // Float ranges (0.0f, 1.0)
         CORE_API static float Float();
@@ -111,12 +110,12 @@ namespace Core {
 
     struct Random64
     {
-        uint64_t id = 0;
+        uint64 id = 0;
 
         CORE_API Random64();
-        inline Random64(uint64_t id) : id(id) {}
+        inline Random64(uint64 id) : id(id) {}
         Random64(const Random64&) = default;
-        inline operator uint64_t() const { return id; }
+        inline operator uint64() const { return id; }
 
         friend size_t hashValue(const Random64& v) { return hashValue(v.id); }
     };
@@ -124,13 +123,13 @@ namespace Core {
     // Non-owning raw buffer
     struct Buffer
     {
-        uint8_t* data = nullptr;
-        uint64_t size = 0;
+        uint8* data = nullptr;
+        uint64 size = 0;
 
         Buffer() = default;
 
-        inline Buffer(uint64_t size) { Allocate(size); }
-        inline Buffer(const void* data, uint64_t pSize) : data((uint8_t*)data), size(pSize) {}
+        inline Buffer(uint64 size) { Allocate(size); }
+        inline Buffer(const void* data, uint64 pSize) : data((uint8*)data), size(pSize) {}
         Buffer(const Buffer&) = default;
 
         static Buffer Copy(Buffer other)
@@ -140,10 +139,10 @@ namespace Core {
             return result;
         }
 
-        inline void Allocate(uint64_t pSize)
+        inline void Allocate(uint64 pSize)
         {
             Release();
-            data = (uint8_t*)memAlloc(pSize);
+            data = (uint8*)memAlloc(pSize);
             size = pSize;
         }
 
@@ -161,11 +160,11 @@ namespace Core {
     struct ScopedBuffer
     {
         ScopedBuffer(Buffer buffer) : buffer(buffer) {}
-        ScopedBuffer(uint64_t size) : buffer(size) {}
+        ScopedBuffer(uint64 size) : buffer(size) {}
         ~ScopedBuffer() { buffer.Release(); }
 
-        uint8_t* Data() { return buffer.data; }
-        uint64_t Size() { return buffer.size; }
+        uint8* Data() { return buffer.data; }
+        uint64 Size() { return buffer.size; }
 
         template<typename T> T* As() { return buffer.As<T>(); }
         operator bool() const { return buffer; }
@@ -178,7 +177,7 @@ namespace Core {
     {
         Image(StringView filename, int desiredChannels = 4, bool flipVertically = false);
         Image(Buffer buffer, int desiredChannels = 4, bool flipVertically = false);
-        Image(int width, int height, int channels, uint8_t* data);
+        Image(int width, int height, int channels, uint8* data);
         ~Image();
 
         Image(const Image&) = delete;
@@ -197,10 +196,10 @@ namespace Core {
         int GetHeight() const { return height; }
         int GetChannels() const { return channels; }
         unsigned char* GetData() const { return data; }
-        void SetData(uint8_t* data);
-        uint8_t* ExtractData();
+        void SetData(uint8* data);
+        uint8* ExtractData();
 
-        uint8_t* data = nullptr;
+        uint8* data = nullptr;
         int width = 0;
         int height = 0;
         int channels = 0;
@@ -213,7 +212,7 @@ namespace Core {
     //////////////////////////////////////////////////////////////////////////
 
 
-    using MouseCode = uint16_t;
+    using MouseCode = uint16;
     namespace MouseKey
     {
         enum Code : MouseCode
@@ -230,7 +229,7 @@ namespace Core {
 
     }
 
-    using JoystickCode = uint16_t;
+    using JoystickCode = uint16;
     namespace Joystick
     {
         enum Code : JoystickCode
@@ -245,7 +244,7 @@ namespace Core {
 
     }
 
-    using GamepadCode = uint16_t;
+    using GamepadCode = uint16;
     namespace GamepadButton
     {
         enum Code : GamepadCode
@@ -263,7 +262,7 @@ namespace Core {
 
     }
 
-    using GamepadAxisCode = uint16_t;
+    using GamepadAxisCode = uint16;
     namespace GamepadAxis
     {
         enum Code : GamepadAxisCode
@@ -276,7 +275,7 @@ namespace Core {
 
     }
 
-    using KeyCode = uint16_t;
+    using KeyCode = uint16;
     namespace Key
     {
         enum Code : KeyCode
@@ -299,7 +298,7 @@ namespace Core {
 
     }
 
-    using ModifierCode = uint8_t;
+    using ModifierCode = uint8;
     namespace Modifier
     {
         enum Code : ModifierCode
@@ -315,7 +314,7 @@ namespace Core {
 
     struct Cursor
     {
-        enum class Mode : uint8_t
+        enum class Mode : uint8
         {
             Normal,     // the regular arrow cursor
             Hidden,     // the cursor to become hidden when it is over a window but still want it to behave normally,
@@ -382,9 +381,9 @@ namespace Core {
 
     struct WindowResizeEvent : public Event
     {
-        uint32_t width, height;
+        uint32 width, height;
 
-        WindowResizeEvent(uint32_t pWidth, uint32_t pHeight) : width(pWidth), height(pHeight) {}
+        WindowResizeEvent(uint32 pWidth, uint32 pHeight) : width(pWidth), height(pHeight) {}
 
         String ToString() const override
         {
@@ -488,9 +487,9 @@ namespace Core {
     struct WindowThemeChangeEvent : public Event
     {
         bool light;
-        uint32_t accent;
+        uint32 accent;
 
-        WindowThemeChangeEvent(bool light, uint32_t accent)
+        WindowThemeChangeEvent(bool light, uint32 accent)
             : light(light)
             , accent(accent) 
         {
@@ -542,9 +541,9 @@ namespace Core {
 
     struct KeyTypedEvent : public Event
     {
-        uint32_t codePoint;
+        uint32 codePoint;
 
-        KeyTypedEvent(const uint32_t pCodePoint) : codePoint(pCodePoint) {}
+        KeyTypedEvent(const uint32 pCodePoint) : codePoint(pCodePoint) {}
 
         String ToString() const override
         {
@@ -759,18 +758,18 @@ namespace Core {
     struct SwapChainDesc
     {
         nvrhi::Format swapChainFormat = nvrhi::Format::RGBA8_UNORM;
-        uint32_t refreshRate = 0;
-        uint32_t swapChainBufferCount = 3;
-        uint32_t swapChainSampleCount = 1;
-        uint32_t swapChainSampleQuality = 0;
-        uint32_t maxFramesInFlight = 2;
-        uint32_t backBufferWidth = 0;
-        uint32_t backBufferHeight = 0;
+        uint32 refreshRate = 0;
+        uint32 swapChainBufferCount = 3;
+        uint32 swapChainSampleCount = 1;
+        uint32 swapChainSampleQuality = 0;
+        uint32 maxFramesInFlight = 2;
+        uint32 backBufferWidth = 0;
+        uint32 backBufferHeight = 0;
         bool allowModeSwitch = true;
         bool vsync = true;
 
 #if NVRHI_HAS_D3D11 || NVRHI_HAS_D3D12
-        uint32_t swapChainUsage = 0x00000010UL/* DXGI_USAGE_SHADER_INPUT */ | 0x00000020UL /* DXGI_USAGE_RENDER_TARGET_OUTPUT */;
+        uint32 swapChainUsage = 0x00000010UL/* DXGI_USAGE_SHADER_INPUT */ | 0x00000020UL /* DXGI_USAGE_RENDER_TARGET_OUTPUT */;
 #endif
     };
 
@@ -778,7 +777,7 @@ namespace Core {
     {
         String title = "Hydra Engine";
         String iconFilePath;
-        uint32_t width = 0, height = 0;
+        uint32 width = 0, height = 0;
         int minWidth = -1, minHeight = -1;
         int maxWidth = -1, maxHeight = -1;
         float sizeRatio = 0.7f;				    // Percentage of screen size to use when width/height is 0
@@ -855,17 +854,17 @@ namespace Core {
         virtual ~SwapChain() = default;
 
         CORE_API nvrhi::Framebuffer* GetCurrentFramebuffer();
-        CORE_API nvrhi::Framebuffer* GetFramebuffer(uint32_t index);
+        CORE_API nvrhi::Framebuffer* GetFramebuffer(uint32 index);
         CORE_API void UpdateSize();
 
         CORE_API void ResetBackBuffers();
         CORE_API void ResizeBackBuffers();
 
         virtual nvrhi::Texture* GetCurrentBackBuffer() = 0;
-        virtual nvrhi::Texture* GetBackBuffer(uint32_t index) = 0;
-        virtual uint32_t GetCurrentBackBufferIndex() = 0;
-        virtual uint32_t GetBackBufferCount() = 0;
-        virtual void ResizeSwapChain(uint32_t width, uint32_t height) = 0;
+        virtual nvrhi::Texture* GetBackBuffer(uint32 index) = 0;
+        virtual uint32 GetCurrentBackBufferIndex() = 0;
+        virtual uint32 GetBackBufferCount() = 0;
+        virtual void ResizeSwapChain(uint32 width, uint32 height) = 0;
         virtual bool Present() = 0;
         virtual bool BeginFrame() = 0;
     };
@@ -905,8 +904,8 @@ namespace Core {
         CORE_API void Hide();
         CORE_API Pair<float, float> GetWindowContentScale();
         CORE_API void UpdateEvent();
-        inline uint32_t GetWidth() const { return desc.width; }
-        inline uint32_t GetHeight() const { return desc.height; }
+        inline uint32 GetWidth() const { return desc.width; }
+        inline uint32 GetHeight() const { return desc.height; }
     };
 
     //////////////////////////////////////////////////////////////////////////
@@ -915,9 +914,9 @@ namespace Core {
 
     namespace RHI {
 
-        consteval uint8_t BackendCount()
+        consteval uint8 BackendCount()
         {
-            uint8_t backendCount = 0;
+            uint8 backendCount = 0;
 #if NVRHI_HAS_D3D11
             backendCount++;
 #endif
@@ -959,7 +958,7 @@ namespace Core {
             int adapterIndex = -1;
 
 #if NVRHI_HAS_D3D11 || NVRHI_HAS_D3D12
-            uint32_t featureLevel = 0xb100 /* D3D_FEATURE_LEVEL_11_1 */;
+            uint32 featureLevel = 0xb100 /* D3D_FEATURE_LEVEL_11_1 */;
 #endif
 
 #if NVRHI_HAS_VULKAN
@@ -974,13 +973,13 @@ namespace Core {
 
         struct AdapterInfo
         {
-            struct UUID { uint8_t bytes[16]; };
-            struct LUID { uint8_t bytes[8]; };
+            struct UUID { uint8 bytes[16]; };
+            struct LUID { uint8 bytes[8]; };
 
             String name;
-            uint32_t vendorID = 0;
-            uint32_t deviceID = 0;
-            uint64_t dedicatedVideoMemory = 0;
+            uint32 vendorID = 0;
+            uint32 deviceID = 0;
+            uint64 dedicatedVideoMemory = 0;
 
             UUID uuid = {};
             LUID luid = {};
@@ -1020,8 +1019,8 @@ namespace Core {
         };
 
         CORE_API DeviceManager* CreateDeviceManager(const DeviceDesc& desc);
-        CORE_API DeviceManager* GetDeviceManager(uint32_t index = 0);
-        CORE_API nvrhi::DeviceHandle GetDevice(uint32_t index = 0);
+        CORE_API DeviceManager* GetDeviceManager(uint32 index = 0);
+        CORE_API nvrhi::DeviceHandle GetDevice(uint32 index = 0);
         CORE_API void TryCreateDefaultDevice();
 
 #if NVRHI_HAS_D3D11
@@ -1126,17 +1125,17 @@ namespace Core {
             static String GetError() noexcept;
         };
 
-        using ModuleHandle = uint64_t;
+        using ModuleHandle = uint64;
 
         struct ModuleData
         {
             String name;
             SharedLib lib;
 
-            uint32_t loadOrder;
+            uint32 loadOrder;
             bool shutDown = false;
             bool shuttingDown = false;
-            inline static uint32_t currentLoadOrder = 0;
+            inline static uint32 currentLoadOrder = 0;
 
             ModuleData() = delete;
             ModuleData(StringView filePath) : name(pathStem(filePath)), lib(filePath), loadOrder(currentLoadOrder++) {}
@@ -1263,7 +1262,7 @@ namespace Core {
         Layer* const* end() const { return layers.end(); }
 
         Array<Layer*> layers;
-        uint32_t layerInsertIndex = 0;
+        uint32 layerInsertIndex = 0;
     };
 
     //////////////////////////////////////////////////////////////////////////
@@ -1289,14 +1288,14 @@ namespace Core {
         bool pauseOnFocusLoss = false;
         bool allowMultipleWindows = true;
         int frameRateLimit = 0;
-        uint32_t workersNumber = hardwareThreadCount() - 1;
+        uint32 workersNumber = hardwareThreadCount() - 1;
         String logFile = "Core";
     };
 
     struct Stats
     {
         float CPUMainTime = 0;
-        uint32_t FPS = 0;
+        uint32 FPS = 0;
         float startupTime = 0;
     };
 
@@ -1326,7 +1325,7 @@ namespace Core {
 #ifdef ENABLE_JOPES
         tf::Executor executor;
 #endif // ENABLE_JOPES
-        uint32_t mainThreadMaxJobsPerFrame = 1;
+        uint32 mainThreadMaxJobsPerFrame = 1;
         Queue<Jops::MainThreadJob> mainThreadQueue;
         Mutex mainThreadQueueMutex;
 
@@ -1407,7 +1406,7 @@ namespace Core {
         CORE_API Future RunTaskflow(Taskflow& taskflow);
         CORE_API void WaitForAll();
 #endif // ENABLE_JOPES
-        CORE_API void SetMainThreadMaxJobsPerFrame(uint32_t max);
+        CORE_API void SetMainThreadMaxJobsPerFrame(uint32 max);
         // userData must stay valid until the job runs. Jobs still queued at shutdown are dropped without running
         CORE_API void SubmitToMainThread(JobFunction function, void* userData);
     }
@@ -1443,7 +1442,7 @@ namespace Core {
             StringView path, 
             StringView headers, 
             String& body, 
-            uint64_t maxSize = ~uint64_t(0), 
+            uint64 maxSize = ~uint64(0), 
             const volatile int32* cancel = nullptr // set with atomicStore
         );
     }
@@ -1555,11 +1554,11 @@ namespace Core {
         struct FontInfo 
         {
             String filePath;
-            uint16_t xHeight = 0;
-            uint16_t designUnitsPerEm = 0;
+            uint16 xHeight = 0;
+            uint16 designUnitsPerEm = 0;
         };
 
-        enum class AccentShade : uint8_t 
+        enum class AccentShade : uint8 
         { 
             Light3, 
             Light2, 
@@ -1573,11 +1572,11 @@ namespace Core {
 
         struct AccentPalette
         {
-            uint32_t colors[(int)AccentShade::Count];
-            uint32_t operator[](AccentShade accentShade) const { return colors[(int)accentShade]; }
+            uint32 colors[(int)AccentShade::Count];
+            uint32 operator[](AccentShade accentShade) const { return colors[(int)accentShade]; }
         };
 
-        CORE_API void QueryTheme(bool& light, uint32_t& accent);
+        CORE_API void QueryTheme(bool& light, uint32& accent);
         CORE_API AccentPalette QueryAccentPalette();
 
         CORE_API String QuerySystemFontFamilyName();
@@ -1596,7 +1595,7 @@ namespace Core {
             int weekDay;                // 0 is Sunday
         };
 
-        CORE_API DateTime LocalTime(int64_t unixSeconds);
+        CORE_API DateTime LocalTime(int64 unixSeconds);
         CORE_API void SleepSeconds(double seconds);
         CORE_API void Exit(int code);
         CORE_API void FillRandom(void* data, size_t size);

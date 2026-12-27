@@ -22,7 +22,6 @@
 
 #pragma once
 
-#include <stdint.h>
 #include "nvrhi/common/core.h"
 
 namespace ShaderMake
@@ -36,15 +35,15 @@ struct ShaderConstant
 
 struct ShaderBlobEntry
 {
-    uint32_t permutationSize;
-    uint32_t dataSize;
+    uint32 permutationSize;
+    uint32 dataSize;
 };
 
 bool FindPermutationInBlob(
     const void* blob,
     size_t blobSize,
     const ShaderConstant* constants,
-    uint32_t numConstants,
+    uint32 numConstants,
     const void** pBinary,
     size_t* pSize
 );
@@ -59,7 +58,7 @@ String FormatShaderNotFoundMessage(
     const void* blob,
     size_t blobSize,
     const ShaderConstant* constants,
-    uint32_t numConstants
+    uint32 numConstants
 );
 
 typedef bool (*WriteFileCallback)(const void* data, size_t size, void* context);
@@ -87,7 +86,7 @@ namespace ShaderMake
 static const char* g_BlobSignature = "NVSP";
 static size_t g_BlobSignatureSize = 4;
 
-bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConstant* constants, uint32_t numConstants, const void** pBinary, size_t* pSize)
+bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConstant* constants, uint32 numConstants, const void** pBinary, size_t* pSize)
 {
     if (!blob || blobSize < g_BlobSignatureSize)
         return false;
@@ -112,7 +111,7 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
     blobSize -= g_BlobSignatureSize;
 
     String permutation;
-    for (uint32_t n = 0; n < numConstants; n++)
+    for (uint32 n = 0; n < numConstants; n++)
     {
         const ShaderConstant& constant = constants[n];
         permutation += constant.name;
@@ -188,14 +187,14 @@ void EnumeratePermutationsInBlob(const void* blob, size_t blobSize, Array<String
     }
 }
 
-String FormatShaderNotFoundMessage(const void* blob, size_t blobSize, const ShaderConstant* constants, uint32_t numConstants)
+String FormatShaderNotFoundMessage(const void* blob, size_t blobSize, const ShaderConstant* constants, uint32 numConstants)
 {
     String message = "Couldn't find the required shader permutation in the blob, or the blob is corrupted.\n";
     message += "Required permutation key: \n";
 
     if (numConstants)
     {
-        for (uint32_t n = 0; n < numConstants; n++)
+        for (uint32 n = 0; n < numConstants; n++)
         {
             const ShaderConstant& constant = constants[n];
             message += constant.name;
@@ -242,8 +241,8 @@ bool WritePermutation(
     size_t binarySize)
 {
     ShaderBlobEntry binaryEntry{};
-    binaryEntry.permutationSize = (uint32_t)permutationKey.size();
-    binaryEntry.dataSize = (uint32_t)binarySize;
+    binaryEntry.permutationSize = (uint32)permutationKey.size();
+    binaryEntry.dataSize = (uint32)binarySize;
 
     bool success;
     success = write(&binaryEntry, sizeof(binaryEntry), context);

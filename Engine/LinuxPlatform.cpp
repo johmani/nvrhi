@@ -57,7 +57,7 @@ double Core::Application::GetTime()
     return double(now.tv_sec - s_Start.tv_sec) + double(now.tv_nsec - s_Start.tv_nsec) * 1e-9;
 }
 
-Core::OS::DateTime Core::OS::LocalTime(int64_t unixSeconds)
+Core::OS::DateTime Core::OS::LocalTime(int64 unixSeconds)
 {
     const time_t seconds = (time_t)unixSeconds;
     tm local = {};
@@ -69,7 +69,7 @@ Core::OS::DateTime Core::OS::LocalTime(int64_t unixSeconds)
 
 void Core::OS::FillRandom(void* data, size_t size)
 {
-    uint8_t* bytes = (uint8_t*)data;
+    uint8* bytes = (uint8*)data;
     while (size)
     {
         ssize_t count = getrandom(bytes, size, 0);
