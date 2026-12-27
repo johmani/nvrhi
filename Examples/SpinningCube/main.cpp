@@ -313,7 +313,7 @@ struct CubeLayer : Core::Layer
     }
 
     // F11 toggles full screen, Escape quits
-    void OnUpdate(const Core::FrameInfo& info) override
+    void OnUpdate(Core::Timestep ts) override
     {
         Core::Window& window = Core::Application::GetWindow();
 
@@ -337,13 +337,14 @@ struct CubeLayer : Core::Layer
             titleTime = time;
         }
 
-        if (!info.fb)
+        nvrhi::Framebuffer* target = window.framebuffer;
+        if (!target)
             return;
 
-        const nvrhi::FramebufferInfoEx& backBufferInfo = nvrhi::getFramebufferInfo(info.fb);
+        const nvrhi::FramebufferInfoEx& backBufferInfo = nvrhi::getFramebufferInfo(target);
         const uint32 width = backBufferInfo.width;
         const uint32 height = backBufferInfo.height;
-        const nvrhi::FramebufferDesc& backBufferDesc = nvrhi::getDesc(info.fb);
+        const nvrhi::FramebufferDesc& backBufferDesc = nvrhi::getDesc(target);
         nvrhi::Texture* backBuffer = backBufferDesc.colorAttachments[0].texture;
 
         if (!fb || nvrhi::getFramebufferInfo(fb).width != width || nvrhi::getFramebufferInfo(fb).height != height)

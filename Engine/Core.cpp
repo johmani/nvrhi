@@ -316,7 +316,6 @@ namespace Core {
 
                 if (!shouldPause)
                 {
-                    nvrhi::Framebuffer* framebuffer = nullptr;
                     if (!headlessDevice)
                     {
                         auto sc = GetAppContext().mainWindow.swapChain;
@@ -326,19 +325,17 @@ namespace Core {
                             sc->UpdateSize();
                             if (sc->BeginFrame())
                             {
-                                framebuffer = sc->GetCurrentFramebuffer();
+                                mainWindow.framebuffer = sc->GetCurrentFramebuffer();
                             }
                         }
                     }
-
-                    FrameInfo info = { timestep, framebuffer };
 
                     {
                         CORE_PROFILE_SCOPE("LayerStack OnBegin");
                         BUILTIN_PROFILE_CPU("OnBegin");
 
                         for (Layer* layer : layerStack)
-                            layer->OnBegin(info);
+                            layer->OnBegin(timestep);
                     }
 
                     {
@@ -346,7 +343,7 @@ namespace Core {
                         BUILTIN_PROFILE_CPU("OnUpdate");
 
                         for (Layer* layer : layerStack)
-                            layer->OnUpdate(info);
+                            layer->OnUpdate(timestep);
                     }
 
                     {
@@ -354,8 +351,11 @@ namespace Core {
                         BUILTIN_PROFILE_CPU("OnEnd");
 
                         for (Layer* layer : layerStack)
-                            layer->OnEnd(info);
+                            layer->OnEnd(timestep);
                     }
+
+                    // Present and resizing change the back buffers
+                    mainWindow.framebuffer = nullptr;
 
                     if (!headlessDevice)
                     {
@@ -697,45 +697,31 @@ namespace Core {
 
             DeviceManager* dm = nullptr;
 
-            for (size_t i = 0; i < desc.api.size(); i++)
+            const char* apiName = nvrhi::utils::GraphicsAPIToString(desc.api);
+            LOG_INFO("Trying to create backend API: %s", apiName);
+
+            switch (desc.api)
             {
-                auto api = desc.api[i];
-
-                if (api == nvrhi::GraphicsAPI(-1))
-                    continue;
-
-                const char* apiName = nvrhi::utils::GraphicsAPIToString(api);
-                LOG_INFO("Trying to create backend API: %s", apiName);
-
-                switch (api)
-                {
 #if NVRHI_HAS_D3D11
-                case nvrhi::GraphicsAPI::D3D11:  dm = CreateD3D11(); break;
+            case nvrhi::GraphicsAPI::D3D11:  dm = CreateD3D11(); break;
 #endif
 #if NVRHI_HAS_D3D12
-                case nvrhi::GraphicsAPI::D3D12:  dm = CreateD3D12(); break;
+            case nvrhi::GraphicsAPI::D3D12:  dm = CreateD3D12(); break;
 #endif
 #if NVRHI_HAS_VULKAN
-                case nvrhi::GraphicsAPI::VULKAN: dm = CreateVULKAN(); break;
+            case nvrhi::GraphicsAPI::VULKAN: dm = CreateVULKAN(); break;
 #endif
-                }
-
-                if (dm)
-                {
-                    if (dm->CreateDevice(desc))
-                    {
-                        managers.push_back(dm);
-                        break;
-                    }
-
-                    delete dm;
-                }
-
-                const char* failedName = nvrhi::utils::GraphicsAPIToString(api);
-                LOG_ERROR("Failed to create backend API: %s", failedName);
             }
 
-            return dm;
+            if (dm && dm->CreateDevice(desc))
+            {
+                managers.push_back(dm);
+                return dm;
+            }
+
+            delete dm;
+            LOG_ERROR("Failed to create backend API: %s", apiName);
+            return nullptr;
         }
 
         DeviceManager* GetDeviceManager(uint32 index)
@@ -763,31 +749,7 @@ namespace Core {
             CORE_PROFILE_FUNCTION();
 
             auto& c = GetAppContext();
-
-            auto deviceDesc = c.applicationDesc.deviceDesc;
-            size_t apiCount = deviceDesc.api.size();
-
-            if (deviceDesc.api[0] == nvrhi::GraphicsAPI(-1))
-            {
-#ifdef CORE_PLATFORM_WINDOWS
-                deviceDesc.api = {
-            #if NVRHI_HAS_D3D11
-                    nvrhi::GraphicsAPI::D3D11,
-            #endif
-            #if NVRHI_HAS_D3D12
-                    nvrhi::GraphicsAPI::D3D12,
-            #endif
-            #if NVRHI_HAS_VULKAN
-                    nvrhi::GraphicsAPI::VULKAN
-            #endif
-                };
-#else
-                deviceDesc.api = { nvrhi::GraphicsAPI::VULKAN };
-#endif
-                apiCount = deviceDesc.api.size();
-            }
-
-            DeviceManager* dm = CreateDeviceManager(deviceDesc);
+            DeviceManager* dm = CreateDeviceManager(c.applicationDesc.deviceDesc);
 
             if (!dm)
             {
@@ -1048,7 +1010,7 @@ namespace Core {
         CORE_PROFILE_FUNCTION();
 
 #ifdef ENABLE_WINDOW_EVENTS
-        if (desc.setJoystickCallback)
+        if (desc.setJoystickCallback && eventCallback)
         {
             for (JoystickCode id = Joystick::Joystick0; id < Joystick::Count; id++)
             {
@@ -1149,8 +1111,8 @@ namespace Core {
         return released;
     }
 
-    float Input::GetMouseX() { return GetMousePosition().first; }
-    float Input::GetMouseY() { return GetMousePosition().second; }
+    float Input::GetMouseX() { return GetMousePosition().x; }
+    float Input::GetMouseY() { return GetMousePosition().y; }
 
     bool Input::IsGamepadButtonDown(JoystickCode id, GamepadCode code)
     {
@@ -1192,24 +1154,24 @@ namespace Core {
         return released;
     }
 
-    Pair<float, float> Input::GetGamepadLeftAxis(JoystickCode code)
+    Math::float2 Input::GetGamepadLeftAxis(JoystickCode code)
     {
         GamepadState state;
         if (!GetGamepadState(code, state))
-            return { 0.0f, 0.0f };
+            return {};
 
-        Math::float2 v = ApplyDeadZone(state.leftStick, GetAppContext().mainWindow.inputData.deadZoon);
-        return { v.x, v.y };
+        auto& c = GetAppContext();
+        return ApplyDeadZone(state.leftStick, c.mainWindow.inputData.deadZoon);
     }
 
-    Pair<float, float> Input::GetGamepadRightAxis(JoystickCode code)
+    Math::float2 Input::GetGamepadRightAxis(JoystickCode code)
     {
         GamepadState state;
         if (!GetGamepadState(code, state))
-            return { 0.0f, 0.0f };
+            return {};
 
-        Math::float2 v = ApplyDeadZone(state.rightStick, GetAppContext().mainWindow.inputData.deadZoon);
-        return { v.x, v.y };
+        auto& c = GetAppContext();
+        return ApplyDeadZone(state.rightStick, c.mainWindow.inputData.deadZoon);
     }
 
     void Input::SetDeadZoon(float value)

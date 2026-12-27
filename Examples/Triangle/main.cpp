@@ -32,7 +32,7 @@ struct TriangleLayer : Core::Layer
     }
 
     // F11 toggles full screen, Escape quits
-    void OnUpdate(const Core::FrameInfo& info) override
+    void OnUpdate(Core::Timestep ts) override
     {
         Core::Window& window = Core::Application::GetWindow();
 
@@ -51,10 +51,11 @@ struct TriangleLayer : Core::Layer
             window.SetTitle(title);
         }
 
-        if (!info.fb)
+        nvrhi::Framebuffer* target = window.framebuffer;
+        if (!target)
             return;
 
-        const nvrhi::FramebufferInfoEx& framebufferInfo = nvrhi::getFramebufferInfo(info.fb);
+        const nvrhi::FramebufferInfoEx& framebufferInfo = nvrhi::getFramebufferInfo(target);
         if (!pipeline)
         {
             nvrhi::GraphicsPipelineDesc pipelineDesc = {
@@ -75,7 +76,7 @@ struct TriangleLayer : Core::Layer
 
         nvrhi::GraphicsState state = {
             .pipeline = pipeline,
-            .framebuffer = info.fb,
+            .framebuffer = target,
             .viewport = {
                 .viewports = { nvrhi::Viewport((float)framebufferInfo.width, (float)framebufferInfo.height) },
                 .scissorRects = { nvrhi::Rect(framebufferInfo.width, framebufferInfo.height) }
@@ -86,7 +87,7 @@ struct TriangleLayer : Core::Layer
             .vertexCount = 3,
         };
 
-        const nvrhi::FramebufferDesc& framebufferDesc = nvrhi::getDesc(info.fb);
+        const nvrhi::FramebufferDesc& framebufferDesc = nvrhi::getDesc(target);
         nvrhi::Texture* backBuffer = framebufferDesc.colorAttachments[0].texture;
 
         nvrhi::open(commandList);

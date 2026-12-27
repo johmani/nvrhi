@@ -2980,7 +2980,7 @@ namespace Core {
         ShowWindow((HWND)handle, SW_HIDE);
     }
 
-    Pair<float, float> Window::GetWindowContentScale()
+    Math::float2 Window::GetWindowContentScale()
     {
         CORE_PROFILE_FUNCTION();
 
@@ -3063,7 +3063,7 @@ namespace Core {
         return state && button < MouseKey::Count && state->mouseButtons[button];
     }
 
-    Pair<float, float> Input::GetMousePosition()
+    Math::float2 Input::GetMousePosition()
     {
         Window& window = GetAppContext().mainWindow;
         WindowState& state = *(WindowState*)window.platform;

@@ -733,7 +733,7 @@ namespace Core {
         CORE_API bool IsMouseButtonReleased(MouseCode button);
         CORE_API bool IsMouseButtonDown(MouseCode button);
         CORE_API bool IsMouseButtonUp(MouseCode button);
-        CORE_API Pair<float, float> GetMousePosition();
+        CORE_API Math::float2 GetMousePosition();
         CORE_API float GetMouseX();
         CORE_API float GetMouseY();
 
@@ -741,8 +741,8 @@ namespace Core {
         CORE_API bool IsGamepadButtonReleased(JoystickCode code, GamepadCode key);
         CORE_API bool IsGamepadButtonDown(JoystickCode code, GamepadCode key);
         CORE_API bool IsGamepadButtonUp(JoystickCode code, GamepadCode key);
-        CORE_API Pair<float, float> GetGamepadLeftAxis(JoystickCode code);
-        CORE_API Pair<float, float> GetGamepadRightAxis(JoystickCode code);
+        CORE_API Math::float2 GetGamepadLeftAxis(JoystickCode code);
+        CORE_API Math::float2 GetGamepadRightAxis(JoystickCode code);
         CORE_API void SetDeadZoon(float value);
 
         CORE_API void SetCursorMode(Cursor::Mode mode);
@@ -887,6 +887,7 @@ namespace Core {
         bool isTitleBarHit = false;
         void* platform = nullptr; // owned by the platform layer
         SwapChain* swapChain = nullptr;
+        nvrhi::Framebuffer* framebuffer = nullptr; // back buffer of the frame, only set while the layers run
 
         CORE_API void Destroy();
         CORE_API void Init(const WindowDesc& windowDesc);
@@ -903,7 +904,7 @@ namespace Core {
         CORE_API bool IsFocused();
         CORE_API void Show();
         CORE_API void Hide();
-        CORE_API Pair<float, float> GetWindowContentScale();
+        CORE_API Math::float2 GetWindowContentScale();
         CORE_API void UpdateEvent();
         inline uint32 GetWidth() const { return desc.width; }
         inline uint32 GetHeight() const { return desc.height; }
@@ -914,21 +915,6 @@ namespace Core {
     //////////////////////////////////////////////////////////////////////////
 
     namespace RHI {
-
-        consteval uint8 BackendCount()
-        {
-            uint8 backendCount = 0;
-#if NVRHI_HAS_D3D11
-            backendCount++;
-#endif
-#if NVRHI_HAS_D3D12
-            backendCount++;
-#endif
-#if NVRHI_HAS_VULKAN
-            backendCount++;
-#endif
-            return backendCount;
-        }
 
         struct DeviceInstanceDesc
         {
@@ -952,7 +938,13 @@ namespace Core {
 
         struct DeviceDesc : public DeviceInstanceDesc
         {
-            StaticArray<nvrhi::GraphicsAPI, BackendCount()> api;
+#if NVRHI_HAS_D3D11
+            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI::D3D11;
+#elif NVRHI_HAS_D3D12
+            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI::D3D12;
+#else
+            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI::VULKAN;
+#endif
 
             bool enableNvrhiValidationLayer = false;
             bool enableRayTracingExtensions = false;
@@ -970,8 +962,6 @@ namespace Core {
             Array<size_t> ignoredVulkanValidationMessageLocations;
             void* physicalDeviceFeatures2Extensions = nullptr;
 #endif
-
-            inline DeviceDesc() { api.fill(nvrhi::GraphicsAPI(-1)); }
         };
 
         struct AdapterInfo
@@ -1228,12 +1218,6 @@ namespace Core {
     // Layer
     //////////////////////////////////////////////////////////////////////////
 
-    struct FrameInfo
-    {
-        Timestep ts;
-        nvrhi::Framebuffer* fb;
-    };
-
     struct Layer
     {
         virtual ~Layer() = default;
@@ -1243,9 +1227,9 @@ namespace Core {
 #ifdef ENABLE_WINDOW_EVENTS
         inline virtual void OnEvent(Event& event) {}
 #endif // ENABLE_WINDOW_EVENTS
-        inline virtual void OnBegin(const FrameInfo& info) {}
-        inline virtual void OnUpdate(const FrameInfo& info) {}
-        inline virtual void OnEnd(const FrameInfo& info) {}
+        inline virtual void OnBegin(Timestep ts) {}
+        inline virtual void OnUpdate(Timestep ts) {}
+        inline virtual void OnEnd(Timestep ts) {}
     };
 
     struct LayerStack

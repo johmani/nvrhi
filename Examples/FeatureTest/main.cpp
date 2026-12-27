@@ -404,7 +404,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
     Core::ApplicationDesc desc;
     desc.deviceDesc.headlessDevice = true;
     desc.deviceDesc.messageCallback = { LogMessage };
-    desc.deviceDesc.api = { nvrhi::GraphicsAPI::D3D11 };
+    desc.deviceDesc.api = nvrhi::GraphicsAPI::D3D11;
     desc.commandLineArgs = args;
 
     Core::ApplicationContext* app = new Core::ApplicationContext(desc);
