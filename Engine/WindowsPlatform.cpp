@@ -1681,22 +1681,18 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 {
     CORE_PROFILE_FUNCTION();
 
-    if (running)
+    if (atomicLoad(&running))
     {
         LOG_ERROR("FileWatcher : is already watching : %s", target.c_str());
         return;
     }
 
+    Stop(); // releases a watcher whose thread exited on its own
+
     target = String(pTarget);
     watchSubtree = pWatchSubtree;
     callback = pCallback;
     userData = pUserData;
-
-    if (running)
-    {
-        LOG_WARN("FileWatcher : Already running for: %s", target.c_str());
-        return;
-    }
 
     if (!Exists(target))
     {
@@ -1704,9 +1700,40 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
         return;
     }
 
-    thread.join(); // a watcher that failed or exited on its own
+    const bool isDir = IsDirectory(target);
+    const String directory(isDir ? StringView(target) : pathParent(target));
+    Array<wchar_t> dirW;
+    ToWide(directory, dirW);
 
-    running = true;
+    HANDLE handle = CreateFileW(
+        dirW.data(),
+        FILE_LIST_DIRECTORY,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED,
+        nullptr
+    );
+
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.c_str(), GetLastError());
+        return;
+    }
+
+    dirHandle = handle;
+
+    // manual reset: a stop signaled before the thread waits is not lost
+    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!stopEvent)
+    {
+        LOG_ERROR("FileWatcher : CreateEvent failed: %lu", GetLastError());
+        CloseHandle(dirHandle);
+        dirHandle = nullptr;
+        return;
+    }
+
+    atomicStore(&running, 1);
     thread.start([](void* watcher) { ((FileWatcher*)watcher)->Watch(); }, this);
 }
 
@@ -1714,32 +1741,21 @@ void Core::FileSystem::FileWatcher::Watch()
 {
     const bool isDir = IsDirectory(target);
     const String directory(isDir ? StringView(target) : pathParent(target));
-    Array<wchar_t> dirW;
-    ToWide(directory, dirW);
 
-    dirHandle = CreateFileW(
-        dirW.data(),
-        FILE_LIST_DIRECTORY,
-        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-        nullptr,
-        OPEN_EXISTING,
-        FILE_FLAG_BACKUP_SEMANTICS,
-        nullptr
-    );
-
-    if (dirHandle == INVALID_HANDLE_VALUE)
+    OVERLAPPED overlapped = {};
+    overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!overlapped.hEvent)
     {
-        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.c_str(), GetLastError());
-        running = false;
+        LOG_ERROR("FileWatcher : CreateEvent failed: %lu", GetLastError());
+        atomicStore(&running, 0);
         return;
     }
 
-    BYTE buffer[8192];
-    DWORD bytesReturned = 0;
+    alignas(DWORD) BYTE buffer[8192];
+    const HANDLE events[] = { stopEvent, overlapped.hEvent };
 
-    while (running)
+    while (true)
     {
-        DWORD bytesReturned = 0;
         BOOL success = ReadDirectoryChangesW(
             dirHandle,
             buffer,
@@ -1750,16 +1766,31 @@ void Core::FileSystem::FileWatcher::Watch()
             FILE_NOTIFY_CHANGE_ATTRIBUTES |
             //FILE_NOTIFY_CHANGE_SIZE |
             FILE_NOTIFY_CHANGE_LAST_WRITE,
-            &bytesReturned,
             nullptr,
+            &overlapped,
             nullptr
         );
 
         if (!success)
         {
-            DWORD err = GetLastError();
-            if (err == ERROR_OPERATION_ABORTED) break;
-            LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: %lu", err);
+            LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: %lu", GetLastError());
+            break;
+        }
+
+        DWORD bytesReturned = 0;
+        DWORD signaled = WaitForMultipleObjects(2, events, FALSE, INFINITE);
+
+        if (signaled != WAIT_OBJECT_0 + 1)
+        {
+            // the read must finish before buffer and overlapped go out of scope
+            CancelIoEx(dirHandle, &overlapped);
+            GetOverlappedResult(dirHandle, &overlapped, &bytesReturned, TRUE);
+            break;
+        }
+
+        if (!GetOverlappedResult(dirHandle, &overlapped, &bytesReturned, FALSE))
+        {
+            LOG_ERROR("FileWatcher : ReadDirectoryChangesW failed: %lu", GetLastError());
             break;
         }
 
@@ -1783,11 +1814,8 @@ void Core::FileSystem::FileWatcher::Watch()
         } while (true);
     }
 
-    if (dirHandle != INVALID_HANDLE_VALUE)
-    {
-        CloseHandle(dirHandle);
-        dirHandle = INVALID_HANDLE_VALUE;
-    }
+    CloseHandle(overlapped.hEvent);
+    atomicStore(&running, 0);
 }
 
 void Core::FileSystem::FileWatcher::Stop()
@@ -1797,17 +1825,17 @@ void Core::FileSystem::FileWatcher::Stop()
     if (!thread.handle)
         return;
 
-    running = false;
-
-    if (dirHandle != INVALID_HANDLE_VALUE)
-        CancelIoEx(dirHandle, nullptr);
-
+    SetEvent(stopEvent);
     thread.join();
+
+    CloseHandle(stopEvent);
+    CloseHandle(dirHandle);
 
     callback = nullptr;
     userData = nullptr;
     watchSubtree = false;
-    dirHandle = INVALID_HANDLE_VALUE;
+    dirHandle = nullptr;
+    stopEvent = nullptr;
 }
 
 

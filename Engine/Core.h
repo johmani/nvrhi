@@ -1469,10 +1469,11 @@ namespace Core {
             // internals
             String target;
             Thread thread;
-            bool running = false;
+            volatile int32 running = 0; // cleared by the thread when it exits
             Callback callback = nullptr;
             void* userData = nullptr;
             void* dirHandle = nullptr;
+            void* stopEvent = nullptr;
             bool watchSubtree = false;
 
             CORE_API ~FileWatcher();
