@@ -2,14 +2,8 @@
 
 #define NOMINMAX
 #include "Core/Base.h"
-#include <nvrhi/utils.h>
-#include <nvrhi/common/core.h>
 
 
-#if NVRHI_HAS_VULKAN
-#include <string>
-#include <vector>
-#endif
 #ifdef ENABLE_JOPES
 #include <functional>
 #include <future>
@@ -938,11 +932,11 @@ namespace Core {
             bool enableHeapDirectlyIndexed = false; // Allows ResourceDescriptorHeap on DX12
 
 #if NVRHI_HAS_VULKAN
-            std::string vulkanLibraryName;
-            std::vector<std::string> requiredVulkanInstanceExtensions;
-            std::vector<std::string> requiredVulkanLayers;
-            std::vector<std::string> optionalVulkanInstanceExtensions;
-            std::vector<std::string> optionalVulkanLayers;
+            String vulkanLibraryName;
+            Array<String> requiredVulkanInstanceExtensions;
+            Array<String> requiredVulkanLayers;
+            Array<String> optionalVulkanInstanceExtensions;
+            Array<String> optionalVulkanLayers;
 #endif
         };
 
@@ -961,9 +955,9 @@ namespace Core {
 #endif
 
 #if NVRHI_HAS_VULKAN
-            std::vector<std::string> requiredVulkanDeviceExtensions;
-            std::vector<std::string> optionalVulkanDeviceExtensions;
-            std::vector<size_t> ignoredVulkanValidationMessageLocations;
+            Array<String> requiredVulkanDeviceExtensions;
+            Array<String> optionalVulkanDeviceExtensions;
+            Array<size_t> ignoredVulkanValidationMessageLocations;
             void* physicalDeviceFeatures2Extensions = nullptr;
 #endif
 
@@ -1011,9 +1005,9 @@ namespace Core {
             virtual bool IsVulkanInstanceExtensionEnabled(const char* extensionName) const { return false; }
             virtual bool IsVulkanDeviceExtensionEnabled(const char* extensionName) const { return false; }
             virtual bool IsVulkanLayerEnabled(const char* layerName) const { return false; }
-            virtual void GetEnabledVulkanInstanceExtensions(std::vector<std::string>& extensions) const {}
-            virtual void GetEnabledVulkanDeviceExtensions(std::vector<std::string>& extensions) const {}
-            virtual void GetEnabledVulkanLayers(std::vector<std::string>& layers) const {}
+            virtual void GetEnabledVulkanInstanceExtensions(Array<String>& extensions) const {}
+            virtual void GetEnabledVulkanDeviceExtensions(Array<String>& extensions) const {}
+            virtual void GetEnabledVulkanLayers(Array<String>& layers) const {}
 #endif
         };
 

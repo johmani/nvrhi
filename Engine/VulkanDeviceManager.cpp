@@ -137,9 +137,9 @@ struct VKDeviceManager : public Core::RHI::DeviceManager
     bool IsVulkanInstanceExtensionEnabled(const char* extensionName) const override;
     bool IsVulkanDeviceExtensionEnabled(const char* extensionName) const override;
     bool IsVulkanLayerEnabled(const char* layerName) const override;
-    void GetEnabledVulkanInstanceExtensions(std::vector<std::string>& extensions) const override;
-    void GetEnabledVulkanDeviceExtensions(std::vector<std::string>& extensions) const override;
-    void GetEnabledVulkanLayers(std::vector<std::string>& layers) const override;
+    void GetEnabledVulkanInstanceExtensions(Array<String>& extensions) const override;
+    void GetEnabledVulkanDeviceExtensions(Array<String>& extensions) const override;
+    void GetEnabledVulkanLayers(Array<String>& layers) const override;
     void InstallDebugCallback();
     bool PickPhysicalDevice();
     bool FindQueueFamilies(vk::PhysicalDevice physicalDevice);
@@ -365,23 +365,23 @@ bool VKDeviceManager::CreateInstance()
     }
 
     // add instance extensions requested by the user
-    for (const std::string& name : desc.requiredVulkanInstanceExtensions)
+    for (const String& name : desc.requiredVulkanInstanceExtensions)
     {
-        enabledExtensions.instance.insert(name);
+        enabledExtensions.instance.insert(name.c_str());
     }
-    for (const std::string& name : desc.optionalVulkanInstanceExtensions)
+    for (const String& name : desc.optionalVulkanInstanceExtensions)
     {
-        optionalExtensions.instance.insert(name);
+        optionalExtensions.instance.insert(name.c_str());
     }
 
     // add layers requested by the user
-    for (const std::string& name : desc.requiredVulkanLayers)
+    for (const String& name : desc.requiredVulkanLayers)
     {
-        enabledExtensions.layers.insert(name);
+        enabledExtensions.layers.insert(name.c_str());
     }
-    for (const std::string& name : desc.optionalVulkanLayers)
+    for (const String& name : desc.optionalVulkanLayers)
     {
-        optionalExtensions.layers.insert(name);
+        optionalExtensions.layers.insert(name.c_str());
     }
 
     std::unordered_set<std::string> requiredExtensions = enabledExtensions.instance;
@@ -507,7 +507,7 @@ bool VKDeviceManager::CreateInstanceInternal()
         enabledExtensions.layers.insert("VK_LAYER_KHRONOS_validation");
     }
 
-    dynamicLoader = std::make_unique<VulkanDynamicLoader>(desc.vulkanLibraryName);
+    dynamicLoader = std::make_unique<VulkanDynamicLoader>(desc.vulkanLibraryName.c_str());
     PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = dynamicLoader->getProcAddress<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
     VULKAN_HPP_DEFAULT_DISPATCHER.init(vkGetInstanceProcAddr);
 
@@ -540,13 +540,13 @@ bool VKDeviceManager::CreateDevice()
     }
 
     // add device extensions requested by the user
-    for (const std::string& name : desc.requiredVulkanDeviceExtensions)
+    for (const String& name : desc.requiredVulkanDeviceExtensions)
     {
-        enabledExtensions.device.insert(name);
+        enabledExtensions.device.insert(name.c_str());
     }
-    for (const std::string& name : desc.optionalVulkanDeviceExtensions)
+    for (const String& name : desc.optionalVulkanDeviceExtensions)
     {
-        optionalExtensions.device.insert(name);
+        optionalExtensions.device.insert(name.c_str());
     }
 
     if (!desc.headlessDevice)
@@ -601,7 +601,7 @@ bool VKDeviceManager::CreateDevice()
     deviceDesc.deviceExtensions = vecDeviceExt.data();
     deviceDesc.numDeviceExtensions = vecDeviceExt.size();
     deviceDesc.bufferDeviceAddressSupported = bufferDeviceAddressSupported;
-    deviceDesc.vulkanLibraryName = desc.vulkanLibraryName;
+    deviceDesc.vulkanLibraryName = desc.vulkanLibraryName.c_str();
     deviceDesc.logBufferLifetime = desc.logBufferLifetime;
 
     nvrhiDevice = nvrhi::vulkan::createDevice(deviceDesc);
@@ -631,22 +631,22 @@ bool VKDeviceManager::IsVulkanLayerEnabled(const char* layerName) const
     return enabledExtensions.layers.contains(layerName);
 }
 
-void VKDeviceManager::GetEnabledVulkanInstanceExtensions(std::vector<std::string>& extensions) const
+void VKDeviceManager::GetEnabledVulkanInstanceExtensions(Array<String>& extensions) const
 {
     for (const auto& ext : enabledExtensions.instance)
-        extensions.push_back(ext);
+        extensions.push_back(ext.c_str());
 }
 
-void VKDeviceManager::GetEnabledVulkanDeviceExtensions(std::vector<std::string>& extensions) const
+void VKDeviceManager::GetEnabledVulkanDeviceExtensions(Array<String>& extensions) const
 {
     for (const auto& ext : enabledExtensions.device)
-        extensions.push_back(ext);
+        extensions.push_back(ext.c_str());
 }
 
-void VKDeviceManager::GetEnabledVulkanLayers(std::vector<std::string>& layers) const
+void VKDeviceManager::GetEnabledVulkanLayers(Array<String>& layers) const
 {
     for (const auto& ext : enabledExtensions.layers)
-        layers.push_back(ext);
+        layers.push_back(ext.c_str());
 }
 
 void VKDeviceManager::InstallDebugCallback()
