@@ -9,22 +9,13 @@
 #include <stdlib.h>
 #include <string> // ShaderMake messages
 
-#ifdef CORE_ENABLE_FILE_DIALOG_API
-#include <nfd.hpp>
-#endif
-
 #ifdef CORE_ENABLE_IMAGE_API
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STB_IMAGE_IMPLEMENTATION
+#define STBI_WINDOWS_UTF8
+#define STBIW_WINDOWS_UTF8
 #include "stb_image.h"
 #include "stb_image_write.h"
-#endif
-
-#ifdef CORE_ENABLE_ZIP_API
-#define MINIZ_NO_DEFLATE_APIS
-#define MINIZ_NO_ARCHIVE_WRITING_APIS
-#define MINIZ_NO_ZLIB_COMPATIBLE_NAME
-#include <miniz.c>
 #endif
 
 #if defined(CORE_PLATFORM_WINDOWS)
@@ -1252,9 +1243,10 @@ namespace Core {
 
 #ifdef CORE_ENABLE_IMAGE_API
 
-    Image::Image(const std::filesystem::path& filename, int desiredChannels, bool flipVertically)
+    Image::Image(StringView filename, int desiredChannels, bool flipVertically)
     {
-        bool isHDR = filename.extension() == ".hdr";
+        const String file(filename);
+        const bool isHDR = filename.ends_with(".hdr");
 
         stbi_set_flip_vertically_on_load(flipVertically);
 
@@ -1262,15 +1254,15 @@ namespace Core {
         {
             if (width != height * 2)
             {
-                LOG_ERROR("%s is not an equirectangular image!", filename.string().c_str());
+                LOG_ERROR("%s is not an equirectangular image!", file.c_str());
                 return;
             }
 
-            data = (uint8_t*)stbi_loadf(filename.string().c_str(), &width, &height, &channels, 0);
+            data = (uint8_t*)stbi_loadf(file.c_str(), &width, &height, &channels, 0);
         }
         else
         {
-            data = stbi_load(filename.string().c_str(), &width, &height, &channels, desiredChannels);
+            data = stbi_load(file.c_str(), &width, &height, &channels, desiredChannels);
         }
 
         if (!data)
@@ -1332,27 +1324,27 @@ namespace Core {
         return *this;
     }
 
-    bool Image::GetImageInfo(const std::filesystem::path& filePath, int& outWidth, int& outHeight, int& outChannels)
+    bool Image::GetImageInfo(StringView filePath, int& outWidth, int& outHeight, int& outChannels)
     {
-        return stbi_info(filePath.string().c_str(), &outWidth, &outHeight, &outChannels);
+        return stbi_info(String(filePath).c_str(), &outWidth, &outHeight, &outChannels);
     }
 
-    bool Image::SaveAsPNG(const std::filesystem::path& filePath, int width, int height, int channels, const void* data, int strideInBytes)
+    bool Image::SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes)
     {
         if (!data) return false;
-        return stbi_write_png(filePath.string().c_str(), width, height, channels, data, strideInBytes);
+        return stbi_write_png(String(filePath).c_str(), width, height, channels, data, strideInBytes);
     }
 
-    bool Image::SaveAsJPG(const std::filesystem::path& filePath, int width, int height, int channels, const void* data, int quality)
+    bool Image::SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality)
     {
         if (!data) return false;
-        return stbi_write_jpg(filePath.string().c_str(), width, height, channels, data, quality);
+        return stbi_write_jpg(String(filePath).c_str(), width, height, channels, data, quality);
     }
 
-    bool Image::SaveAsBMP(const std::filesystem::path& filePath, int width, int height, int channels, const void* data)
+    bool Image::SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data)
     {
         if (!data) return false;
-        return stbi_write_bmp(filePath.string().c_str(), width, height, channels, data);
+        return stbi_write_bmp(String(filePath).c_str(), width, height, channels, data);
     }
 
     void Image::SetData(uint8_t* pData)
@@ -1841,108 +1833,5 @@ namespace Core {
 
             return WriteBinaryFile(output, content.data(), content.size());
         }
-
-#ifdef CORE_ENABLE_ZIP_API
-        bool ExtractZip(const std::filesystem::path& zipPath, const std::filesystem::path& outputDir)
-        {
-            mz_zip_archive zip;
-            memset(&zip, 0, sizeof(zip));
-
-            auto pathStr = zipPath.string();
-            if (!mz_zip_reader_init_file(&zip, pathStr.c_str(), 0))
-                return false;
-
-            int fileCount = (int)mz_zip_reader_get_num_files(&zip);
-            for (int i = 0; i < fileCount; i++)
-            {
-                mz_zip_archive_file_stat file_stat;
-                if (!mz_zip_reader_file_stat(&zip, i, &file_stat))
-                    continue;
-
-                std::filesystem::path destPath = outputDir / file_stat.m_filename;
-
-                if (file_stat.m_is_directory)
-                {
-                    std::filesystem::create_directories(destPath);
-                }
-                else
-                {
-                    std::filesystem::create_directories(destPath.parent_path());
-                    mz_zip_reader_extract_to_file(&zip, i, destPath.string().c_str(), 0);
-                }
-            }
-
-            mz_zip_reader_end(&zip);
-            return true;
-        }
-#endif
     }
-
-#ifdef CORE_ENABLE_FILE_DIALOG_API
-    namespace FileDialog {
-
-        static nfdwindowhandle_t GetNDFWindowHandle()
-        {
-#ifdef CORE_PLATFORM_WINDOWS
-            return { NFD_WINDOW_HANDLE_TYPE_WINDOWS, Core::Application::GetWindow().GetNativeHandle() };
-#elif CORE_PLATFORM_LINUX
-            return { NFD_WINDOW_HANDLE_TYPE_X11, Core::Application::GetWindow().GetNativeHandle() };
-#endif 
-        }
-
-        std::filesystem::path OpenFile(std::initializer_list<std::pair<std::string_view, std::string_view>> filters)
-        {
-            std::array<nfdfilteritem_t, 32> nfdFilters;
-            CORE_ASSERT(filters.size() < nfdFilters.size());
-
-            uint32_t filterCount = 0;
-            for (const auto& filter : filters)
-                nfdFilters[filterCount++] = { filter.first.data(), filter.second.data() };
-
-            NFD::Guard nfdGuard;
-            NFD::UniquePath outPath;
-
-            nfdresult_t result = NFD::OpenDialog(outPath, nfdFilters.data(), filterCount, nullptr, GetNDFWindowHandle());
-            if (result == NFD_OKAY)        return outPath.get();
-            else if (result == NFD_CANCEL) return {};
-            else LOG_ERROR("Error: %s", NFD::GetError());
-            return {};
-        }
-
-        std::filesystem::path SaveFile(std::initializer_list<std::pair<std::string_view, std::string_view>> filters)
-        {
-            std::array<nfdfilteritem_t, 32> nfdFilters;
-            CORE_ASSERT(filters.size() < nfdFilters.size());
-
-            uint32_t filterCount = 0;
-            for (const auto& filter : filters)
-                nfdFilters[filterCount++] = { filter.first.data(), filter.second.data() };
-
-            NFD::Guard nfdGuard;
-            NFD::UniquePath outPath;
-
-            nfdresult_t result = NFD::SaveDialog(outPath, nfdFilters.data(), filterCount, nullptr, nullptr, GetNDFWindowHandle());
-            if (result == NFD_OKAY)        return outPath.get();
-            else if (result == NFD_CANCEL) return {};
-
-            LOG_ERROR("Error: %s", NFD::GetError());
-
-            return {};
-        }
-
-        std::filesystem::path SelectFolder()
-        {
-            NFD::Guard nfdGuard;
-            NFD::UniquePath outPath;
-
-            nfdresult_t result = NFD::PickFolder(outPath, nullptr, GetNDFWindowHandle());
-            if (result == NFD_OKAY)        return outPath.get();
-            else if (result == NFD_CANCEL) return {};
-
-            LOG_ERROR("Error: %s", NFD::GetError());
-
-            return {};
-        }
-    }
-#endif
 }

@@ -45,6 +45,8 @@
 #include <wrl/client.h>
 #include <time.h> // _tzset
 #include <bcrypt.h>
+#include <shobjidl.h>
+#pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "bcrypt.lib")
 
 #include <mmdeviceapi.h>
@@ -3079,3 +3081,105 @@ namespace Core {
 }
 
 #pragma endregion
+
+//////////////////////////////////////////////////////////////////////////
+// FileDialog
+//////////////////////////////////////////////////////////////////////////
+
+static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<Pair<StringView, StringView>> filters, String& path)
+{
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    if (FAILED(init) && init != RPC_E_CHANGED_MODE)
+        return false;
+
+    bool picked = false;
+    {
+        Microsoft::WRL::ComPtr<IFileDialog> dialog;
+        HRESULT result = CoCreateInstance(type, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&dialog));
+        if (SUCCEEDED(result))
+        {
+            static constexpr UINT c_MaxFilters = 32;
+            CORE_ASSERT(filters.size() <= c_MaxFilters);
+
+            Array<wchar_t> names[c_MaxFilters];
+            Array<wchar_t> patterns[c_MaxFilters];
+            COMDLG_FILTERSPEC specs[c_MaxFilters];
+            UINT count = 0;
+
+            for (const Pair<StringView, StringView>& filter : filters)
+            {
+                if (count == c_MaxFilters)
+                    break;
+
+                // "png,jpg" to "*.png;*.jpg"
+                String pattern("*.");
+                for (char ch : filter.second)
+                {
+                    if (ch == ',')
+                        pattern += ";*.";
+                    else
+                        pattern += StringView(&ch, 1);
+                }
+
+                ToWide(filter.first, names[count]);
+                ToWide(pattern, patterns[count]);
+                specs[count] = { names[count].data(), patterns[count].data() };
+                count++;
+            }
+
+            if (count)
+            {
+                dialog->SetFileTypes(count, specs);
+
+                const StringView first = filters.begin()->second;
+                Array<wchar_t> extension;
+                ToWide(first.substr(0, first.find(",")), extension);
+                dialog->SetDefaultExtension(extension.data());
+            }
+
+            DWORD current = 0;
+            dialog->GetOptions(&current);
+            dialog->SetOptions(current | options | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR);
+
+            result = dialog->Show((HWND)Core::Application::GetWindow().GetNativeHandle());
+
+            Microsoft::WRL::ComPtr<IShellItem> item;
+            if (SUCCEEDED(result))
+                result = dialog->GetResult(&item);
+
+            PWSTR selected = nullptr;
+            if (SUCCEEDED(result))
+                result = item->GetDisplayName(SIGDN_FILESYSPATH, &selected);
+
+            if (SUCCEEDED(result))
+            {
+                path = ToUtf8(selected, wcslen(selected));
+                CoTaskMemFree(selected);
+                picked = true;
+            }
+        }
+
+        if (FAILED(result) && result != HRESULT_FROM_WIN32(ERROR_CANCELLED))
+            LOG_ERROR("File dialog failed: 0x%08x", (unsigned)result);
+    }
+
+    if (SUCCEEDED(init))
+        CoUninitialize();
+
+    return picked;
+}
+
+bool Core::FileDialog::OpenFile(std::initializer_list<Pair<StringView, StringView>> filters, String& path)
+{
+    return ShowFileDialog(CLSID_FileOpenDialog, FOS_FILEMUSTEXIST, filters, path);
+}
+
+bool Core::FileDialog::SaveFile(std::initializer_list<Pair<StringView, StringView>> filters, String& path)
+{
+    return ShowFileDialog(CLSID_FileSaveDialog, FOS_OVERWRITEPROMPT, filters, path);
+}
+
+bool Core::FileDialog::SelectFolder(String& path)
+{
+    return ShowFileDialog(CLSID_FileOpenDialog, FOS_PICKFOLDERS, {}, path);
+}

@@ -17,13 +17,6 @@
 #include <future>
 #include <taskflow/taskflow.hpp>
 #endif
-// only the image, zip and file dialog APIs still use std::filesystem
-#if defined(CORE_ENABLE_IMAGE_API) || defined(CORE_ENABLE_ZIP_API) || defined(CORE_ENABLE_FILE_DIALOG_API)
-#include <array>
-#include <filesystem>
-#include <string_view>
-#include <utility>
-#endif
 
 namespace Math
 {
@@ -323,7 +316,7 @@ namespace Core {
 
     struct CORE_API Image
     {
-        Image(const std::filesystem::path& filename, int desiredChannels = 4, bool flipVertically = false);
+        Image(StringView filename, int desiredChannels = 4, bool flipVertically = false);
         Image(Buffer buffer, int desiredChannels = 4, bool flipVertically = false);
         Image(int width, int height, int channels, uint8_t* data);
         ~Image();
@@ -334,10 +327,10 @@ namespace Core {
         Image(Image&& other) noexcept;
         Image& operator=(Image&& other) noexcept;
 
-        static bool GetImageInfo(const std::filesystem::path& filePath, int& outWidth, int& outWeight, int& outChannels);
-        static bool SaveAsPNG(const std::filesystem::path& filePath, int width, int height, int channels, const void* data, int strideInBytes);
-        static bool SaveAsJPG(const std::filesystem::path& filePath, int width, int height, int channels, const void* data, int quality = 90);
-        static bool SaveAsBMP(const std::filesystem::path& filePath, int width, int height, int channels, const void* data);
+        static bool GetImageInfo(StringView filePath, int& outWidth, int& outWeight, int& outChannels);
+        static bool SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes);
+        static bool SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality = 90);
+        static bool SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data);
 
         bool isValid() const { return data != nullptr; }
         int GetWidth() const { return width; }
@@ -1687,20 +1680,15 @@ namespace Core {
         CORE_API bool WriteBinaryFile(StringView path, const void* data, size_t size);
         CORE_API bool ConvertBinaryToHeader(StringView inputPath, StringView outputPath, StringView arrayName);
         CORE_API bool GenerateFileWithReplacements(StringView input, StringView output, std::initializer_list<Pair<StringView, StringView>> replacements);
-
-#ifdef CORE_ENABLE_ZIP_API
-        CORE_API bool ExtractZip(const std::filesystem::path& zipPath, const std::filesystem::path& outputDir);
-#endif
     }
 
-#ifdef CORE_ENABLE_FILE_DIALOG_API
     namespace FileDialog {
 
-        CORE_API std::filesystem::path OpenFile(std::initializer_list<std::pair<std::string_view, std::string_view>> filters);
-        CORE_API std::filesystem::path SaveFile(std::initializer_list<std::pair<std::string_view, std::string_view>> filters);
-        CORE_API std::filesystem::path SelectFolder();
+        // false on cancel or error. Filters are { name, "png,jpg" }
+        CORE_API bool OpenFile(std::initializer_list<Pair<StringView, StringView>> filters, String& path);
+        CORE_API bool SaveFile(std::initializer_list<Pair<StringView, StringView>> filters, String& path);
+        CORE_API bool SelectFolder(String& path);
     }
-#endif
 
     namespace OS {
 
