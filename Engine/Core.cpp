@@ -5,7 +5,7 @@
 
 #include <ShaderMake/ShaderBlob.h>
 
-#ifdef CORE_ENABLE_IMAGE_API
+#ifdef ENABLE_IMAGE_API
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_WINDOWS_UTF8
@@ -282,7 +282,7 @@ namespace Core {
 
             blockingEventsUntilNextFrame = false;
             bool headlessDevice = applicationDesc.deviceDesc.headlessDevice;
-            bool shouldPause = (applicationDesc.pauseOnMinimize && mainWindow.IsMinimized()) || (applicationDesc.pauseOnFocusLoss && !mainWindow.IsFocused());
+            bool paused = (applicationDesc.pauseOnMinimize && mainWindow.IsMinimized()) || (applicationDesc.pauseOnFocusLoss && !mainWindow.IsFocused());
 
             {
                 CORE_PROFILE_SCOPE("Frame Work");
@@ -312,7 +312,7 @@ namespace Core {
                     }
                 }
 
-                if (!shouldPause)
+                if (!paused)
                 {
                     if (!headlessDevice)
                     {
@@ -375,7 +375,7 @@ namespace Core {
                     mainWindow.UpdateEvent();
             }
 
-            if (!shouldPause && applicationDesc.frameRateLimit > 0)
+            if (!paused && applicationDesc.frameRateLimit > 0)
             {
                 CORE_PROFILE_SCOPE_NC("Frame Sleep", 0x00FF00);
                 BUILTIN_PROFILE_CPU("Frame Sleep");
@@ -1201,7 +1201,7 @@ namespace Core {
     // Image
     //////////////////////////////////////////////////////////////////////////
 
-#ifdef CORE_ENABLE_IMAGE_API
+#ifdef ENABLE_IMAGE_API
 
     Image::Image(StringView filename, int desiredChannels, bool flipVertically)
     {

@@ -61,16 +61,16 @@
 
 #if CORE_DEBUG
     constexpr const char* c_BuildConfig = "Debug";
-#   define CORE_ENABLE_ASSERTS
-#   define CORE_ENABLE_VERIFY
+#   define ENABLE_ASSERTS
+#   define ENABLE_VERIFY
 #	define CORE_LOG_LEVEL 5
 #elif CORE_RELEASE
     constexpr const char* c_BuildConfig = "Release";
-#   define CORE_ENABLE_VERIFY
+#   define ENABLE_VERIFY
 #	define CORE_LOG_LEVEL 5
 #elif CORE_PROFILE
     constexpr const char* c_BuildConfig = "Profile";
-#   define CORE_ENABLE_VERIFY
+#   define ENABLE_VERIFY
 #	define CORE_LOG_LEVEL 5
 #else
     constexpr const char* c_BuildConfig = "Dist";
@@ -119,8 +119,8 @@
 #define LOG_CRITICAL(...)
 #endif
 
-// define CORE_ENABLE_ERROR_MESSAGE to compile the message boxes in
-#ifdef CORE_ENABLE_ERROR_MESSAGE
+// define ENABLE_ERROR_MESSAGE to compile the message boxes in
+#ifdef ENABLE_ERROR_MESSAGE
 #define CORE_MESSAGE_IMPL(type, ...) Core::ShowMessage(formatString(__VA_ARGS__).c_str(), type)
 #else
 #define CORE_MESSAGE_IMPL(type, ...)
@@ -152,13 +152,13 @@
 // CORE_ASSERT in NVRHI has no message support. The NVRHI headers are included above, so only code after this point changes
 #undef CORE_ASSERT
 
-#ifdef CORE_ENABLE_ASSERTS
+#ifdef ENABLE_ASSERTS
 #   define CORE_ASSERT(...) CORE_EXPAND_MACRO( CORE_INTERNAL_ASSERT_GET_MACRO(__VA_ARGS__)(__VA_ARGS__) )
 #else
 #   define CORE_ASSERT(...)
 #endif
 
-#ifdef CORE_ENABLE_VERIFY
+#ifdef ENABLE_VERIFY
 #   define CORE_VERIFY(...) CORE_EXPAND_MACRO( CORE_INTERNAL_ASSERT_GET_MACRO(__VA_ARGS__)(__VA_ARGS__) )
 #else
 #   define CORE_VERIFY(...)

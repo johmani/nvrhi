@@ -172,7 +172,7 @@ namespace Core {
         Buffer buffer;
     };
 
-#ifdef CORE_ENABLE_IMAGE_API
+#ifdef ENABLE_IMAGE_API
 
     struct CORE_API Image
     {
@@ -187,12 +187,12 @@ namespace Core {
         Image(Image&& other) noexcept;
         Image& operator=(Image&& other) noexcept;
 
-        static bool GetImageInfo(StringView filePath, int& outWidth, int& outWeight, int& outChannels);
+        static bool GetImageInfo(StringView filePath, int& outWidth, int& outHeight, int& outChannels);
         static bool SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes);
         static bool SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality = 90);
         static bool SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data);
 
-        bool isValid() const { return data != nullptr; }
+        bool IsValid() const { return data != nullptr; }
         int GetWidth() const { return width; }
         int GetHeight() const { return height; }
         int GetChannels() const { return channels; }

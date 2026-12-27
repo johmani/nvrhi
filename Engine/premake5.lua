@@ -53,17 +53,17 @@ project "Core"
     if Lib.enableNFDE then
         links { "NFDE" }
         includedirs { "%{IncludeDir.NFDE}" }
-        defines { "CORE_ENABLE_FILE_DIALOG_API" }
+        defines { "ENABLE_FILE_DIALOG_API" }
     end
 
     if Lib.enableStbImage then
         includedirs { "%{IncludeDir.stb_image}" }
-        defines { "CORE_ENABLE_IMAGE_API" }
+        defines { "ENABLE_IMAGE_API" }
     end
 
     if Lib.enableMiniz then
         includedirs { "%{IncludeDir.miniz}" }
-        defines { "CORE_ENABLE_ZIP_API" }
+        defines { "ENABLE_ZIP_API" }
     end
 
     links {
