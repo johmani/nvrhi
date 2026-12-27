@@ -220,7 +220,23 @@ Core::SwapChain* DX11DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
         break;
     }
 
-    HRESULT hr = dxgiFactory->CreateSwapChain(device.Get(), &dx11SwapChain->swapChainDesc, &dx11SwapChain->swapChain);
+    DXGI_SWAP_CHAIN_DESC1 desc1 = {};
+    desc1.Width = width;
+    desc1.Height = height;
+    desc1.Format = dx11SwapChain->swapChainDesc.BufferDesc.Format;
+    desc1.SampleDesc = dx11SwapChain->swapChainDesc.SampleDesc;
+    desc1.BufferUsage = dx11SwapChain->swapChainDesc.BufferUsage;
+    desc1.BufferCount = dx11SwapChain->swapChainDesc.BufferCount;
+    desc1.Scaling = DXGI_SCALING_NONE;
+    desc1.SwapEffect = dx11SwapChain->swapChainDesc.SwapEffect;
+    desc1.Flags = dx11SwapChain->swapChainDesc.Flags;
+
+    Microsoft::WRL::ComPtr<IDXGIFactory2> factory2;
+    Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain1;
+    HRESULT hr = dxgiFactory.As(&factory2);
+    if (SUCCEEDED(hr))
+        hr = factory2->CreateSwapChainForHwnd(device.Get(), hWnd, &desc1, nullptr, nullptr, &swapChain1);
+    dx11SwapChain->swapChain = swapChain1;
 
     if (FAILED(hr))
     {
