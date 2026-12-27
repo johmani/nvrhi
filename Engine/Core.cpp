@@ -1010,14 +1010,16 @@ namespace Core {
 #ifdef ENABLE_WINDOW_EVENTS
         if (desc.setJoystickCallback && eventCallback)
         {
-            for (JoystickCode id = Joystick::Joystick0; id < Joystick::Count; id++)
+            for (int idIndex = Joystick_0; idIndex < Joystick_Count; idIndex++)
             {
+                Joystick id = (Joystick)idIndex;
                 GamepadState state;
                 if (!GetGamepadState(id, state))
                     continue;
 
-                for (GamepadCode button = GamepadButton::A; button < GamepadButton::Count; button++)
+                for (int buttonIndex = GamepadButton_A; buttonIndex < GamepadButton_Count; buttonIndex++)
                 {
+                    GamepadButton button = (GamepadButton)buttonIndex;
                     bool down = state.buttons[button];
 
                     bool pressed = down && !inputData.gamepadEventButtonDownPrevFrame[id][button];
@@ -1039,7 +1041,7 @@ namespace Core {
                     }
                 }
 
-                auto sendAxis = [this, id](GamepadAxisCode axis, Math::float2 value) {
+                auto sendAxis = [this, id](GamepadAxis axis, Math::float2 value) {
 
                     value = ApplyDeadZone(value, inputData.deadZoon);
                     if (Math::length(value) > 0)
@@ -1050,8 +1052,8 @@ namespace Core {
                     }
                     };
 
-                sendAxis(GamepadAxis::Left, state.leftStick);
-                sendAxis(GamepadAxis::Right, state.rightStick);
+                sendAxis(GamepadAxis_Left, state.leftStick);
+                sendAxis(GamepadAxis_Right, state.rightStick);
             }
         }
 #endif // ENABLE_WINDOW_EVENTS
@@ -1068,9 +1070,9 @@ namespace Core {
     // Input
     //////////////////////////////////////////////////////////////////////////
 
-    bool Input::IsKeyUp(const KeyCode key) { return !IsKeyDown(key); }
+    bool Input::IsKeyUp(const Key key) { return !IsKeyDown(key); }
 
-    bool Input::IsKeyPressed(const KeyCode key)
+    bool Input::IsKeyPressed(const Key key)
     {
         auto& w = GetAppContext().mainWindow;
         bool down = IsKeyDown(key);
@@ -1080,7 +1082,7 @@ namespace Core {
         return pressed;
     }
 
-    bool Input::IsKeyReleased(const KeyCode key)
+    bool Input::IsKeyReleased(const Key key)
     {
         auto& w = GetAppContext().mainWindow;
         bool up = !IsKeyDown(key);
@@ -1090,9 +1092,9 @@ namespace Core {
         return released;
     }
 
-    bool Input::IsMouseButtonUp(const MouseCode button) { return !IsMouseButtonDown(button); }
+    bool Input::IsMouseButtonUp(const MouseKey button) { return !IsMouseButtonDown(button); }
 
-    bool Input::IsMouseButtonPressed(const MouseCode button)
+    bool Input::IsMouseButtonPressed(const MouseKey button)
     {
         auto& w = GetAppContext().mainWindow;
         bool down = IsMouseButtonDown(button);
@@ -1102,7 +1104,7 @@ namespace Core {
         return pressed;
     }
 
-    bool Input::IsMouseButtonReleased(const MouseCode button)
+    bool Input::IsMouseButtonReleased(const MouseKey button)
     {
         auto& w = GetAppContext().mainWindow;
         bool up = !IsMouseButtonDown(button);
@@ -1115,19 +1117,19 @@ namespace Core {
     float Input::GetMouseX() { return GetMousePosition().x; }
     float Input::GetMouseY() { return GetMousePosition().y; }
 
-    bool Input::IsGamepadButtonDown(JoystickCode id, GamepadCode code)
+    bool Input::IsGamepadButtonDown(Joystick id, GamepadButton code)
     {
         GamepadState state;
         return GetGamepadState(id, state) && state.buttons[code];
     }
 
-    bool Input::IsGamepadButtonUp(JoystickCode id, GamepadCode code)
+    bool Input::IsGamepadButtonUp(Joystick id, GamepadButton code)
     {
         GamepadState state;
         return GetGamepadState(id, state) && !state.buttons[code];
     }
 
-    bool Input::IsGamepadButtonPressed(JoystickCode id, GamepadCode code)
+    bool Input::IsGamepadButtonPressed(Joystick id, GamepadButton code)
     {
         GamepadState state;
         if (!GetGamepadState(id, state))
@@ -1141,7 +1143,7 @@ namespace Core {
         return pressed;
     }
 
-    bool Input::IsGamepadButtonReleased(JoystickCode id, GamepadCode code)
+    bool Input::IsGamepadButtonReleased(Joystick id, GamepadButton code)
     {
         GamepadState state;
         if (!GetGamepadState(id, state))
@@ -1155,7 +1157,7 @@ namespace Core {
         return released;
     }
 
-    Math::float2 Input::GetGamepadLeftAxis(JoystickCode code)
+    Math::float2 Input::GetGamepadLeftAxis(Joystick code)
     {
         GamepadState state;
         if (!GetGamepadState(code, state))
@@ -1165,7 +1167,7 @@ namespace Core {
         return ApplyDeadZone(state.leftStick, c.mainWindow.inputData.deadZoon);
     }
 
-    Math::float2 Input::GetGamepadRightAxis(JoystickCode code)
+    Math::float2 Input::GetGamepadRightAxis(Joystick code)
     {
         GamepadState state;
         if (!GetGamepadState(code, state))
@@ -1184,7 +1186,7 @@ namespace Core {
     Cursor::Mode Input::GetCursorMode()
     {
         auto& w = GetAppContext().mainWindow;
-        return w.inputData.cursor.CursorMode;
+        return w.inputData.cursor.mode;
     }
 
     void Input::BlockEventsUntilNextFrame()

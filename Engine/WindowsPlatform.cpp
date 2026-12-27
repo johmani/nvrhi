@@ -1252,40 +1252,40 @@ Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, Str
 
     wchar_t hostW[256], pathW[512], headersW[256];
     if (!Widen(host, hostW) || !Widen(path, pathW) || (!headers.empty() && !Widen(headers, headersW)))
-        return HttpResult::InvalidArgument;
+        return HttpResult_InvalidArgument;
 
     const bool cancelledBeforeStart = cancel && atomicLoad(cancel);
     if (cancelledBeforeStart)
-        return HttpResult::Cancelled;
+        return HttpResult_Cancelled;
 
     HINTERNET sessionHandle = WinHttpOpen(L"Core", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     HttpHandle session(sessionHandle);
     if (!session)
-        return HttpResult::ConnectFailed;
+        return HttpResult_ConnectFailed;
 
     WinHttpSetTimeouts(session.handle, 5000, 5000, 5000, 5000);
 
     HINTERNET connectionHandle = WinHttpConnect(session.handle, hostW, INTERNET_DEFAULT_HTTPS_PORT, 0);
     HttpHandle connection(connectionHandle);
     if (!connection)
-        return HttpResult::ConnectFailed;
+        return HttpResult_ConnectFailed;
 
     HINTERNET requestHandle = WinHttpOpenRequest(connection.handle, L"GET", pathW, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
     HttpHandle request(requestHandle);
     if (!request)
-        return HttpResult::ConnectFailed;
+        return HttpResult_ConnectFailed;
 
     const wchar_t* extraHeaders = headers.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headersW;
     const DWORD extraHeadersLength = headers.empty() ? 0 : (DWORD)-1L;
     if (!WinHttpSendRequest(request.handle, extraHeaders, extraHeadersLength, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
         || !WinHttpReceiveResponse(request.handle, nullptr))
-        return HttpResult::SendFailed;
+        return HttpResult_SendFailed;
 
     DWORD status = 0;
     DWORD size = sizeof(status);
     WinHttpQueryHeaders(request.handle, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
     if (status != 200)
-        return HttpResult::BadStatus;
+        return HttpResult_BadStatus;
 
     DWORD expected = 0;
     size = sizeof(expected);
@@ -1294,7 +1294,7 @@ Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, Str
     if (hasLength)
     {
         if (expected > maxSize)
-            return HttpResult::TooLarge;
+            return HttpResult_TooLarge;
     }
 
     // collected here, because String reallocates on every append
@@ -1310,17 +1310,17 @@ Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, Str
         const bool cancelledWhileReading = cancel && atomicLoad(cancel);
         if (cancelledWhileReading)
         {
-            return HttpResult::Cancelled;
+            return HttpResult_Cancelled;
         }
 
         if (!WinHttpReadData(request.handle, chunk, sizeof(chunk), &read))
-            return HttpResult::ReadFailed;
+            return HttpResult_ReadFailed;
         if (read == 0)
             break;
         const size_t offset = received.size();
         const size_t total = offset + read;
         if (total > maxSize)
-            return HttpResult::TooLarge;
+            return HttpResult_TooLarge;
 
         if (total > received.capacity())
         {
@@ -1335,9 +1335,9 @@ Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, Str
     body = String(received.data(), received.size());
 
     if (hasLength && body.size() != expected)
-        return HttpResult::Incomplete;
+        return HttpResult_Incomplete;
 
-    return HttpResult::Ok;
+    return HttpResult_Ok;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -1622,13 +1622,13 @@ String Core::FileSystem::GetAppDataPath(StringView appName, AppDataType type)
     String appDataPath;
     switch (type)
     {
-    case AppDataType::Roaming:
+    case AppDataType_Roaming:
     {
         if (!ReadEnvironment(L"APPDATA", appDataPath))
             appDataPath = pathJoin(userProfile, "AppData/Roaming");
         break;
     }
-    case AppDataType::Local:
+    case AppDataType_Local:
     {
         if (!ReadEnvironment(L"LOCALAPPDATA", appDataPath))
             appDataPath = pathJoin(userProfile, "AppData/Local");
@@ -1826,7 +1826,7 @@ void Core::FileSystem::FileWatcher::Watch()
         if (error == ERROR_NOTIFY_ENUM_DIR || (error == ERROR_SUCCESS && bytesReturned == 0))
         {
             LOG_WARN("FileWatcher : changes lost for: %s", target.c_str());
-            callback(target, FileWatcherEvent::Overflow, userData);
+            callback(target, FileWatcherEvent_Overflow, userData);
             continue;
         }
 
@@ -1989,7 +1989,7 @@ Core::OS::AccentPalette Core::OS::QueryAccentPalette()
         0xFFFFEB99, 0xFFFFC24C, 0xFFDD963A, 0xFFD47800, 0xFF9E5A00, 0xFF754200, 0xFF4D2A00,
     };
 
-    constexpr int shadeCount = (int)AccentShade::Count;
+    constexpr int shadeCount = AccentShade_Count;
     static_assert(shadeCount == (int)_countof(defaultColors), "default palette must have one color per AccentShade");
 
     AccentPalette palette;
@@ -1998,7 +1998,7 @@ Core::OS::AccentPalette Core::OS::QueryAccentPalette()
 
     // Undocumented value: 8 entries of R,G,B,A. The first 7 are the shades above.
     BYTE data[32] = {};
-    static_assert(shadeCount * 4 <= sizeof(data), "AccentShade::Count exceeds the registry value");
+    static_assert(shadeCount * 4 <= sizeof(data), "AccentShade_Count exceeds the registry value");
 
     DWORD size = sizeof(data);
     LSTATUS rc = RegGetValueW(
@@ -2183,8 +2183,8 @@ namespace Core {
 
     struct WindowState
     {
-        bool keys[Key::Count] = {};
-        bool mouseButtons[MouseKey::Count] = {};
+        bool keys[Key_Count] = {};
+        bool mouseButtons[MouseKey_Count] = {};
         WINDOWPLACEMENT placement = { sizeof(WINDOWPLACEMENT) };
         DWORD windowedStyle = 0;
         POINT virtualCursor = {};
@@ -2226,37 +2226,37 @@ namespace Core {
 #endif // ENABLE_WINDOW_EVENTS
 
     // indexed by the 9 bit scan code, so that keys are independent of the keyboard layout
-    static KeyCode ScanCodeToKey(int scanCode)
+    static Key ScanCodeToKey(int scanCode)
     {
-        static const struct { uint16 scanCode; KeyCode key; } c_Keys[] = {
-            { 0x00B, Key::D0 }, { 0x002, Key::D1 }, { 0x003, Key::D2 }, { 0x004, Key::D3 }, { 0x005, Key::D4 },
-            { 0x006, Key::D5 }, { 0x007, Key::D6 }, { 0x008, Key::D7 }, { 0x009, Key::D8 }, { 0x00A, Key::D9 },
-            { 0x01E, Key::A }, { 0x030, Key::B }, { 0x02E, Key::C }, { 0x020, Key::D }, { 0x012, Key::E },
-            { 0x021, Key::F }, { 0x022, Key::G }, { 0x023, Key::H }, { 0x017, Key::I }, { 0x024, Key::J },
-            { 0x025, Key::K }, { 0x026, Key::L }, { 0x032, Key::M }, { 0x031, Key::N }, { 0x018, Key::O },
-            { 0x019, Key::P }, { 0x010, Key::Q }, { 0x013, Key::R }, { 0x01F, Key::S }, { 0x014, Key::T },
-            { 0x016, Key::U }, { 0x02F, Key::V }, { 0x011, Key::W }, { 0x02D, Key::X }, { 0x015, Key::Y },
-            { 0x02C, Key::Z },
-            { 0x028, Key::Apostrophe }, { 0x02B, Key::Backslash }, { 0x033, Key::Comma }, { 0x00D, Key::Equal },
-            { 0x029, Key::GraveAccent }, { 0x01A, Key::LeftBracket }, { 0x00C, Key::Minus }, { 0x034, Key::Period },
-            { 0x01B, Key::RightBracket }, { 0x027, Key::Semicolon }, { 0x035, Key::Slash }, { 0x056, Key::World2 },
-            { 0x00E, Key::Backspace }, { 0x153, Key::Delete }, { 0x14F, Key::End }, { 0x01C, Key::Enter },
-            { 0x001, Key::Escape }, { 0x147, Key::Home }, { 0x152, Key::Insert }, { 0x15D, Key::Menu },
-            { 0x151, Key::PageDown }, { 0x149, Key::PageUp }, { 0x045, Key::Pause }, { 0x039, Key::Space },
-            { 0x00F, Key::Tab }, { 0x03A, Key::CapsLock }, { 0x145, Key::NumLock }, { 0x046, Key::ScrollLock },
-            { 0x03B, Key::F1 }, { 0x03C, Key::F2 }, { 0x03D, Key::F3 }, { 0x03E, Key::F4 }, { 0x03F, Key::F5 },
-            { 0x040, Key::F6 }, { 0x041, Key::F7 }, { 0x042, Key::F8 }, { 0x043, Key::F9 }, { 0x044, Key::F10 },
-            { 0x057, Key::F11 }, { 0x058, Key::F12 }, { 0x064, Key::F13 }, { 0x065, Key::F14 }, { 0x066, Key::F15 },
-            { 0x067, Key::F16 }, { 0x068, Key::F17 }, { 0x069, Key::F18 }, { 0x06A, Key::F19 }, { 0x06B, Key::F20 },
-            { 0x06C, Key::F21 }, { 0x06D, Key::F22 }, { 0x06E, Key::F23 }, { 0x076, Key::F24 },
-            { 0x038, Key::LeftAlt }, { 0x01D, Key::LeftControl }, { 0x02A, Key::LeftShift }, { 0x15B, Key::LeftSuper },
-            { 0x137, Key::PrintScreen }, { 0x138, Key::RightAlt }, { 0x11D, Key::RightControl },
-            { 0x036, Key::RightShift }, { 0x15C, Key::RightSuper },
-            { 0x150, Key::Down }, { 0x14B, Key::Left }, { 0x14D, Key::Right }, { 0x148, Key::Up },
-            { 0x052, Key::KP0 }, { 0x04F, Key::KP1 }, { 0x050, Key::KP2 }, { 0x051, Key::KP3 }, { 0x04B, Key::KP4 },
-            { 0x04C, Key::KP5 }, { 0x04D, Key::KP6 }, { 0x047, Key::KP7 }, { 0x048, Key::KP8 }, { 0x049, Key::KP9 },
-            { 0x04E, Key::KPAdd }, { 0x053, Key::KPDecimal }, { 0x135, Key::KPDivide }, { 0x11C, Key::KPEnter },
-            { 0x059, Key::KPEqual }, { 0x037, Key::KPMultiply }, { 0x04A, Key::KPSubtract },
+        static const struct { uint16 scanCode; Key key; } c_Keys[] = {
+            { 0x00B, Key_D0 }, { 0x002, Key_D1 }, { 0x003, Key_D2 }, { 0x004, Key_D3 }, { 0x005, Key_D4 },
+            { 0x006, Key_D5 }, { 0x007, Key_D6 }, { 0x008, Key_D7 }, { 0x009, Key_D8 }, { 0x00A, Key_D9 },
+            { 0x01E, Key_A }, { 0x030, Key_B }, { 0x02E, Key_C }, { 0x020, Key_D }, { 0x012, Key_E },
+            { 0x021, Key_F }, { 0x022, Key_G }, { 0x023, Key_H }, { 0x017, Key_I }, { 0x024, Key_J },
+            { 0x025, Key_K }, { 0x026, Key_L }, { 0x032, Key_M }, { 0x031, Key_N }, { 0x018, Key_O },
+            { 0x019, Key_P }, { 0x010, Key_Q }, { 0x013, Key_R }, { 0x01F, Key_S }, { 0x014, Key_T },
+            { 0x016, Key_U }, { 0x02F, Key_V }, { 0x011, Key_W }, { 0x02D, Key_X }, { 0x015, Key_Y },
+            { 0x02C, Key_Z },
+            { 0x028, Key_Apostrophe }, { 0x02B, Key_Backslash }, { 0x033, Key_Comma }, { 0x00D, Key_Equal },
+            { 0x029, Key_GraveAccent }, { 0x01A, Key_LeftBracket }, { 0x00C, Key_Minus }, { 0x034, Key_Period },
+            { 0x01B, Key_RightBracket }, { 0x027, Key_Semicolon }, { 0x035, Key_Slash }, { 0x056, Key_World2 },
+            { 0x00E, Key_Backspace }, { 0x153, Key_Delete }, { 0x14F, Key_End }, { 0x01C, Key_Enter },
+            { 0x001, Key_Escape }, { 0x147, Key_Home }, { 0x152, Key_Insert }, { 0x15D, Key_Menu },
+            { 0x151, Key_PageDown }, { 0x149, Key_PageUp }, { 0x045, Key_Pause }, { 0x039, Key_Space },
+            { 0x00F, Key_Tab }, { 0x03A, Key_CapsLock }, { 0x145, Key_NumLock }, { 0x046, Key_ScrollLock },
+            { 0x03B, Key_F1 }, { 0x03C, Key_F2 }, { 0x03D, Key_F3 }, { 0x03E, Key_F4 }, { 0x03F, Key_F5 },
+            { 0x040, Key_F6 }, { 0x041, Key_F7 }, { 0x042, Key_F8 }, { 0x043, Key_F9 }, { 0x044, Key_F10 },
+            { 0x057, Key_F11 }, { 0x058, Key_F12 }, { 0x064, Key_F13 }, { 0x065, Key_F14 }, { 0x066, Key_F15 },
+            { 0x067, Key_F16 }, { 0x068, Key_F17 }, { 0x069, Key_F18 }, { 0x06A, Key_F19 }, { 0x06B, Key_F20 },
+            { 0x06C, Key_F21 }, { 0x06D, Key_F22 }, { 0x06E, Key_F23 }, { 0x076, Key_F24 },
+            { 0x038, Key_LeftAlt }, { 0x01D, Key_LeftControl }, { 0x02A, Key_LeftShift }, { 0x15B, Key_LeftSuper },
+            { 0x137, Key_PrintScreen }, { 0x138, Key_RightAlt }, { 0x11D, Key_RightControl },
+            { 0x036, Key_RightShift }, { 0x15C, Key_RightSuper },
+            { 0x150, Key_Down }, { 0x14B, Key_Left }, { 0x14D, Key_Right }, { 0x148, Key_Up },
+            { 0x052, Key_KP0 }, { 0x04F, Key_KP1 }, { 0x050, Key_KP2 }, { 0x051, Key_KP3 }, { 0x04B, Key_KP4 },
+            { 0x04C, Key_KP5 }, { 0x04D, Key_KP6 }, { 0x047, Key_KP7 }, { 0x048, Key_KP8 }, { 0x049, Key_KP9 },
+            { 0x04E, Key_KPAdd }, { 0x053, Key_KPDecimal }, { 0x135, Key_KPDivide }, { 0x11C, Key_KPEnter },
+            { 0x059, Key_KPEqual }, { 0x037, Key_KPMultiply }, { 0x04A, Key_KPSubtract },
         };
 
         for (const auto& entry : c_Keys)
@@ -2265,13 +2265,13 @@ namespace Core {
                 return entry.key;
         }
 
-        return Key::None;
+        return Key_None;
     }
 
-    static void SetKey(Window& window, KeyCode key, bool down)
+    static void SetKey(Window& window, Key key, bool down)
     {
         WindowState& state = *(WindowState*)window.platform;
-        if (key == Key::None || (!down && !state.keys[key]))
+        if (key == Key_None || (!down && !state.keys[key]))
             return;
 
         [[maybe_unused]] bool repeat = down && state.keys[key];
@@ -2294,7 +2294,7 @@ namespace Core {
         return false;
     }
 
-    static void SetMouseButton(Window& window, MouseCode button, bool down)
+    static void SetMouseButton(Window& window, MouseKey button, bool down)
     {
         WindowState& state = *(WindowState*)window.platform;
         if (!down && !state.mouseButtons[button])
@@ -2321,7 +2321,7 @@ namespace Core {
         WindowState& state = *(WindowState*)window.platform;
         HWND hWnd = (HWND)window.handle;
 
-        if (window.inputData.cursor.CursorMode != Cursor::Mode::Disabled || GetActiveWindow() != hWnd)
+        if (window.inputData.cursor.mode != Cursor::Mode_Disabled || GetActiveWindow() != hWnd)
         {
             ClipCursor(nullptr);
             return;
@@ -2467,7 +2467,7 @@ namespace Core {
 
             g_GamepadMask ^= 1u << i;
             if (window && window->desc.setJoystickCallback)
-                WINDOW_EVENT(*window, GamepadConnected, gamepadConnected, (JoystickCode)(Joystick::Joystick0 + i), connected);
+                WINDOW_EVENT(*window, GamepadConnected, gamepadConnected, (Joystick)(Joystick_0 + i), connected);
         }
     }
 
@@ -2498,7 +2498,7 @@ namespace Core {
             }
         }
 
-        KeyCode key = ScanCodeToKey(scanCode);
+        Key key = ScanCodeToKey(scanCode);
 
         // PrintScreen only sends a release
         if (wParam == VK_SNAPSHOT)
@@ -2679,10 +2679,16 @@ namespace Core {
             ClipCursor(nullptr);
 
             // releases are not delivered to an inactive window
-            for (KeyCode key = 0; key < Key::Count; key++)
+            for (int i = 0; i < Key_Count; i++)
+            {
+                Key key = (Key)i;
                 SetKey(window, key, false);
-            for (MouseCode button = 0; button < MouseKey::Count; button++)
+            }
+            for (int i = 0; i < MouseKey_Count; i++)
+            {
+                MouseKey button = (MouseKey)i;
                 SetMouseButton(window, button, false);
+            }
 
             WINDOW_EVENT(window, WindowFocus, windowFocus, false);
             return 0;
@@ -2726,16 +2732,16 @@ namespace Core {
                 break;
             return 0;
         }
-        case WM_LBUTTONDOWN: SetMouseButton(window, MouseKey::Left, true);    return 0;
-        case WM_LBUTTONUP:   SetMouseButton(window, MouseKey::Left, false);   return 0;
-        case WM_RBUTTONDOWN: SetMouseButton(window, MouseKey::Right, true);   return 0;
-        case WM_RBUTTONUP:   SetMouseButton(window, MouseKey::Right, false);  return 0;
-        case WM_MBUTTONDOWN: SetMouseButton(window, MouseKey::Middle, true);  return 0;
-        case WM_MBUTTONUP:   SetMouseButton(window, MouseKey::Middle, false); return 0;
+        case WM_LBUTTONDOWN: SetMouseButton(window, MouseKey_Left, true);    return 0;
+        case WM_LBUTTONUP:   SetMouseButton(window, MouseKey_Left, false);   return 0;
+        case WM_RBUTTONDOWN: SetMouseButton(window, MouseKey_Right, true);   return 0;
+        case WM_RBUTTONUP:   SetMouseButton(window, MouseKey_Right, false);  return 0;
+        case WM_MBUTTONDOWN: SetMouseButton(window, MouseKey_Middle, true);  return 0;
+        case WM_MBUTTONUP:   SetMouseButton(window, MouseKey_Middle, false); return 0;
         case WM_XBUTTONDOWN:
         case WM_XBUTTONUP:
         {
-            MouseCode button = GET_XBUTTON_WPARAM(wParam) == XBUTTON1 ? MouseKey::Button3 : MouseKey::Button4;
+            MouseKey button = GET_XBUTTON_WPARAM(wParam) == XBUTTON1 ? MouseKey_Button3 : MouseKey_Button4;
             SetMouseButton(window, button, message == WM_XBUTTONDOWN);
             return TRUE;
         }
@@ -2751,7 +2757,7 @@ namespace Core {
                 WINDOW_EVENT(window, MouseEnter, mouseEnter, true);
             }
 
-            if (window.inputData.cursor.CursorMode == Cursor::Mode::Disabled)
+            if (window.inputData.cursor.mode == Cursor::Mode_Disabled)
             {
                 state.virtualCursor.x += point.x - state.lastCursor.x;
                 state.virtualCursor.y += point.y - state.lastCursor.y;
@@ -2774,7 +2780,7 @@ namespace Core {
             WINDOW_EVENT(window, MouseScrolled, mouseScrolled, -GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA, 0.0f);
             return 0;
         case WM_SETCURSOR:
-            if (LOWORD(lParam) == HTCLIENT && window.inputData.cursor.CursorMode != Cursor::Mode::Normal)
+            if (LOWORD(lParam) == HTCLIENT && window.inputData.cursor.mode != Cursor::Mode_Normal)
             {
                 SetCursor(nullptr);
                 return TRUE;
@@ -3032,9 +3038,9 @@ namespace Core {
             return;
 
         // only one release is sent when both shift or super keys are held
-        static const struct { KeyCode key; int virtualKey; } c_Keys[] = {
-            { Key::LeftShift, VK_LSHIFT }, { Key::RightShift, VK_RSHIFT },
-            { Key::LeftSuper, VK_LWIN }, { Key::RightSuper, VK_RWIN },
+        static const struct { Key key; int virtualKey; } c_Keys[] = {
+            { Key_LeftShift, VK_LSHIFT }, { Key_RightShift, VK_RSHIFT },
+            { Key_LeftSuper, VK_LWIN }, { Key_RightSuper, VK_RWIN },
         };
 
         WindowState& state = *(WindowState*)window.platform;
@@ -3046,7 +3052,7 @@ namespace Core {
         }
 
         // keep a disabled cursor away from the edges
-        if (window.inputData.cursor.CursorMode == Cursor::Mode::Disabled)
+        if (window.inputData.cursor.mode == Cursor::Mode_Disabled)
         {
             POINT point;
             GetCursorPos(&point);
@@ -3073,16 +3079,16 @@ namespace Core {
         return double(now.QuadPart - s_Clock.start.QuadPart) / double(s_Clock.frequency.QuadPart);
     }
 
-    bool Input::IsKeyDown(const KeyCode key)
+    bool Input::IsKeyDown(const Key key)
     {
         WindowState* state = (WindowState*)GetAppContext().mainWindow.platform;
-        return state && key < Key::Count && state->keys[key];
+        return state && key < Key_Count && state->keys[key];
     }
 
-    bool Input::IsMouseButtonDown(const MouseCode button)
+    bool Input::IsMouseButtonDown(const MouseKey button)
     {
         WindowState* state = (WindowState*)GetAppContext().mainWindow.platform;
-        return state && button < MouseKey::Count && state->mouseButtons[button];
+        return state && button < MouseKey_Count && state->mouseButtons[button];
     }
 
     Math::float2 Input::GetMousePosition()
@@ -3091,7 +3097,7 @@ namespace Core {
         WindowState& state = *(WindowState*)window.platform;
 
         POINT point = state.virtualCursor;
-        if (window.inputData.cursor.CursorMode != Cursor::Mode::Disabled)
+        if (window.inputData.cursor.mode != Cursor::Mode_Disabled)
         {
             GetCursorPos(&point);
             ScreenToClient((HWND)window.handle, &point);
@@ -3104,34 +3110,34 @@ namespace Core {
     {
         Window& window = GetAppContext().mainWindow;
         WindowState& state = *(WindowState*)window.platform;
-        Cursor::Mode previous = window.inputData.cursor.CursorMode;
+        Cursor::Mode previous = window.inputData.cursor.mode;
         if (mode == previous)
             return;
 
-        if (mode == Cursor::Mode::Disabled)
+        if (mode == Cursor::Mode_Disabled)
         {
             GetCursorPos(&state.restoreCursor);
             state.virtualCursor = state.restoreCursor;
             ScreenToClient((HWND)window.handle, &state.virtualCursor);
         }
 
-        window.inputData.cursor.CursorMode = mode;
+        window.inputData.cursor.mode = mode;
         ApplyCursorClip(window);
 
-        if (previous == Cursor::Mode::Disabled)
+        if (previous == Cursor::Mode_Disabled)
             SetCursorPos(state.restoreCursor.x, state.restoreCursor.y);
 
         if (state.hovered)
         {
-            HCURSOR cursor = mode == Cursor::Mode::Normal ? LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW) : nullptr;
+            HCURSOR cursor = mode == Cursor::Mode_Normal ? LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW) : nullptr;
             SetCursor(cursor);
         }
     }
 
-    bool GetGamepadState(JoystickCode id, GamepadState& result)
+    bool GetGamepadState(Joystick id, GamepadState& result)
     {
         // in the order of GamepadButton, XInput does not report the guide button
-        static const WORD c_Buttons[GamepadButton::Count] = {
+        static const WORD c_Buttons[GamepadButton_Count] = {
             0,
             XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
             XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_BACK,
@@ -3139,7 +3145,7 @@ namespace Core {
             XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_RIGHT, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT,
         };
 
-        uint32 slot = (uint32)id - Joystick::Joystick0;
+        uint32 slot = (uint32)id - Joystick_0;
         if (slot >= c_GamepadSlotCount || !((g_GamepadMask >> slot) & 1u))
             return false;
 
@@ -3151,7 +3157,7 @@ namespace Core {
         }
 
         const XINPUT_GAMEPAD& pad = state.Gamepad;
-        for (uint32 i = 0; i < GamepadButton::Count; i++)
+        for (uint32 i = 0; i < GamepadButton_Count; i++)
             result.buttons[i] = (pad.wButtons & c_Buttons[i]) != 0;
 
         auto normalize = [](SHORT value) { return value < -32767 ? -1.0f : value / 32767.0f; };

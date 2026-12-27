@@ -108,10 +108,10 @@ struct TriangleLayer : Core::Layer
     {
         Core::Window& window = Core::Application::GetWindow();
 
-        if (Core::Input::IsKeyPressed(Core::Key::Escape))
+        if (Core::Input::IsKeyPressed(Core::Key_Escape))
             Core::Application::Shutdown();
 
-        if (Core::Input::IsKeyPressed(Core::Key::F11))
+        if (Core::Input::IsKeyPressed(Core::Key_F11))
             window.ToggleScreenState();
 
         double time = Core::Application::GetTime();

@@ -213,116 +213,77 @@ namespace Core {
     //////////////////////////////////////////////////////////////////////////
 
 
-    using MouseCode = uint16;
-    namespace MouseKey
+    enum MouseKey : uint16
     {
-        enum Code : MouseCode
-        {
-            None,
-            Button0, Button1, Button2, Button3, Button4, Button5, Button6, Button7,
+        MouseKey_None,
+        MouseKey_Button0, MouseKey_Button1, MouseKey_Button2, MouseKey_Button3, MouseKey_Button4, MouseKey_Button5, MouseKey_Button6, MouseKey_Button7,
 
-            Count,
+        MouseKey_Count,
 
-            Left = Button0,
-            Right = Button1,
-            Middle = Button2
-        };
+        MouseKey_Left = MouseKey_Button0,
+        MouseKey_Right = MouseKey_Button1,
+        MouseKey_Middle = MouseKey_Button2
+    };
 
-    }
-
-    using JoystickCode = uint16;
-    namespace Joystick
+    enum Joystick : uint16
     {
-        enum Code : JoystickCode
-        {
-            None,
-            Joystick0, Joystick1, Joystick2, Joystick3, Joystick4, Joystick5,
-            Joystick6, Joystick7, Joystick8, Joystick9, Joystick10, Joystick11,
-            Joystick12, Joystick13, Joystick14, Joystick15,
+        Joystick_None,
+        Joystick_0, Joystick_1, Joystick_2, Joystick_3, Joystick_4, Joystick_5,
+        Joystick_6, Joystick_7, Joystick_8, Joystick_9, Joystick_10, Joystick_11,
+        Joystick_12, Joystick_13, Joystick_14, Joystick_15,
 
-            Count
-        };
+        Joystick_Count
+    };
 
-    }
-
-    using GamepadCode = uint16;
-    namespace GamepadButton
+    enum GamepadButton : uint16
     {
-        enum Code : GamepadCode
-        {
-            None,
-            A, B, X, Y,
-            LeftBumper, RightBumper, Back,
-            Start, Guide, LeftThumb, RightThumb,
-            Up, Right, Down, Left,
+        GamepadButton_None,
+        GamepadButton_A, GamepadButton_B, GamepadButton_X, GamepadButton_Y,
+        GamepadButton_LeftBumper, GamepadButton_RightBumper, GamepadButton_Back,
+        GamepadButton_Start, GamepadButton_Guide, GamepadButton_LeftThumb, GamepadButton_RightThumb,
+        GamepadButton_Up, GamepadButton_Right, GamepadButton_Down, GamepadButton_Left,
 
-            Count,
+        GamepadButton_Count,
 
-            Cross = A, Circle = B, Square = X, Triangle = Y
-        };
+        GamepadButton_Cross = GamepadButton_A, GamepadButton_Circle = GamepadButton_B, GamepadButton_Square = GamepadButton_X, GamepadButton_Triangle = GamepadButton_Y
+    };
 
-    }
-
-    using GamepadAxisCode = uint16;
-    namespace GamepadAxis
+    enum GamepadAxis : uint16
     {
-        enum Code : GamepadAxisCode
-        {
-            None,
-            Left, Right,
+        GamepadAxis_None,
+        GamepadAxis_Left, GamepadAxis_Right,
 
-            Count
-        };
+        GamepadAxis_Count
+    };
 
-    }
-
-    using KeyCode = uint16;
-    namespace Key
+    enum Key : uint16
     {
-        enum Code : KeyCode
-        {
-            None,
-            Space, Apostrophe, Comma, Minus, Period, Slash,
-            D0, D1, D2, D3, D4, D5, D6, D7, D8, D9,
-            Semicolon, Equal,
-            A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
-            LeftBracket, Backslash, RightBracket, GraveAccent,
-            World1, World2,
-            Escape, Enter, Tab, Backspace, Insert, Delete, Right, Left, Down, Up, PageUp, PageDown, Home, End, CapsLock, ScrollLock, NumLock, PrintScreen, Pause,
-            F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F21, F22, F23, F24, F25,
-            KP0, KP1, KP2, KP3, KP4, KP5, KP6, KP7, KP8, KP9,
-            KPDecimal, KPDivide, KPMultiply, KPSubtract, KPAdd, KPEnter, KPEqual,
-            LeftShift, LeftControl, LeftAlt, LeftSuper, RightShift, RightControl, RightAlt, RightSuper, Menu,
+        Key_None,
+        Key_Space, Key_Apostrophe, Key_Comma, Key_Minus, Key_Period, Key_Slash,
+        Key_D0, Key_D1, Key_D2, Key_D3, Key_D4, Key_D5, Key_D6, Key_D7, Key_D8, Key_D9,
+        Key_Semicolon, Key_Equal,
+        Key_A, Key_B, Key_C, Key_D, Key_E, Key_F, Key_G, Key_H, Key_I, Key_J, Key_K, Key_L, Key_M, Key_N, Key_O, Key_P, Key_Q, Key_R, Key_S, Key_T, Key_U, Key_V, Key_W, Key_X, Key_Y, Key_Z,
+        Key_LeftBracket, Key_Backslash, Key_RightBracket, Key_GraveAccent,
+        Key_World1, Key_World2,
+        Key_Escape, Key_Enter, Key_Tab, Key_Backspace, Key_Insert, Key_Delete, Key_Right, Key_Left, Key_Down, Key_Up, Key_PageUp, Key_PageDown, Key_Home, Key_End, Key_CapsLock, Key_ScrollLock, Key_NumLock, Key_PrintScreen, Key_Pause,
+        Key_F1, Key_F2, Key_F3, Key_F4, Key_F5, Key_F6, Key_F7, Key_F8, Key_F9, Key_F10, Key_F11, Key_F12, Key_F13, Key_F14, Key_F15, Key_F16, Key_F17, Key_F18, Key_F19, Key_F20, Key_F21, Key_F22, Key_F23, Key_F24, Key_F25,
+        Key_KP0, Key_KP1, Key_KP2, Key_KP3, Key_KP4, Key_KP5, Key_KP6, Key_KP7, Key_KP8, Key_KP9,
+        Key_KPDecimal, Key_KPDivide, Key_KPMultiply, Key_KPSubtract, Key_KPAdd, Key_KPEnter, Key_KPEqual,
+        Key_LeftShift, Key_LeftControl, Key_LeftAlt, Key_LeftSuper, Key_RightShift, Key_RightControl, Key_RightAlt, Key_RightSuper, Key_Menu,
 
-            Count
-        };
-
-    }
-
-    using ModifierCode = uint8;
-    namespace Modifier
-    {
-        enum Code : ModifierCode
-        {
-            None    = 0,
-            Shift   = 1 << 0,
-            Control = 1 << 1,
-            Alt     = 1 << 2,
-            Super   = 1 << 3,
-        };
-
-    }
+        Key_Count
+    };
 
     struct Cursor
     {
-        enum class Mode : uint8
+        enum Mode : uint8
         {
-            Normal,     // the regular arrow cursor
-            Hidden,     // the cursor to become hidden when it is over a window but still want it to behave normally,
-            Disabled    // unlimited mouse movement,This will hide the cursor and lock it to the specified window
+            Mode_Normal,     // the regular arrow cursor
+            Mode_Hidden,     // the cursor to become hidden when it is over a window but still want it to behave normally,
+            Mode_Disabled    // unlimited mouse movement,This will hide the cursor and lock it to the specified window
         };
 
-        Mode CursorMode = Mode::Normal;
+        Mode mode = Mode_Normal;
     };
 
     enum EventType
@@ -352,15 +313,15 @@ namespace Core {
             struct { bool minimized; } windowMinimized;
             struct { bool focused; } windowFocus;
             struct { bool light; uint32 accent; } windowThemeChange;
-            struct { KeyCode code; bool repeat; } keyPressed, keyReleased;
+            struct { Key code; bool repeat; } keyPressed, keyReleased;
             struct { uint32 codePoint; } keyTyped;
             struct { float x, y; } mouseMoved;
             struct { bool entered; } mouseEnter;
             struct { float x, y; } mouseScrolled;
-            struct { MouseCode button; } mouseButtonPressed, mouseButtonReleased;
-            struct { JoystickCode id; GamepadCode button; } gamepadButtonPressed, gamepadButtonReleased;
-            struct { JoystickCode id; GamepadAxisCode axis; float x, y; } gamepadAxisMoved;
-            struct { JoystickCode id; bool connected; } gamepadConnected;
+            struct { MouseKey button; } mouseButtonPressed, mouseButtonReleased;
+            struct { Joystick id; GamepadButton button; } gamepadButtonPressed, gamepadButtonReleased;
+            struct { Joystick id; GamepadAxis axis; float x, y; } gamepadAxisMoved;
+            struct { Joystick id; bool connected; } gamepadConnected;
         };
     };
 
@@ -381,25 +342,25 @@ namespace Core {
 
     namespace Input {
 
-        CORE_API bool IsKeyPressed(KeyCode key);
-        CORE_API bool IsKeyReleased(KeyCode key);
-        CORE_API bool IsKeyDown(KeyCode key);
-        CORE_API bool IsKeyUp(KeyCode key);
+        CORE_API bool IsKeyPressed(Key key);
+        CORE_API bool IsKeyReleased(Key key);
+        CORE_API bool IsKeyDown(Key key);
+        CORE_API bool IsKeyUp(Key key);
 
-        CORE_API bool IsMouseButtonPressed(MouseCode button);
-        CORE_API bool IsMouseButtonReleased(MouseCode button);
-        CORE_API bool IsMouseButtonDown(MouseCode button);
-        CORE_API bool IsMouseButtonUp(MouseCode button);
+        CORE_API bool IsMouseButtonPressed(MouseKey button);
+        CORE_API bool IsMouseButtonReleased(MouseKey button);
+        CORE_API bool IsMouseButtonDown(MouseKey button);
+        CORE_API bool IsMouseButtonUp(MouseKey button);
         CORE_API Math::float2 GetMousePosition();
         CORE_API float GetMouseX();
         CORE_API float GetMouseY();
 
-        CORE_API bool IsGamepadButtonPressed(JoystickCode code, GamepadCode key);
-        CORE_API bool IsGamepadButtonReleased(JoystickCode code, GamepadCode key);
-        CORE_API bool IsGamepadButtonDown(JoystickCode code, GamepadCode key);
-        CORE_API bool IsGamepadButtonUp(JoystickCode code, GamepadCode key);
-        CORE_API Math::float2 GetGamepadLeftAxis(JoystickCode code);
-        CORE_API Math::float2 GetGamepadRightAxis(JoystickCode code);
+        CORE_API bool IsGamepadButtonPressed(Joystick code, GamepadButton key);
+        CORE_API bool IsGamepadButtonReleased(Joystick code, GamepadButton key);
+        CORE_API bool IsGamepadButtonDown(Joystick code, GamepadButton key);
+        CORE_API bool IsGamepadButtonUp(Joystick code, GamepadButton key);
+        CORE_API Math::float2 GetGamepadLeftAxis(Joystick code);
+        CORE_API Math::float2 GetGamepadRightAxis(Joystick code);
         CORE_API void SetDeadZoon(float value);
 
         CORE_API void SetCursorMode(Cursor::Mode mode);
@@ -472,17 +433,17 @@ namespace Core {
 
         Cursor cursor;
 
-        bool keyDownPrevFrame[Key::Count] = {};
-        bool keyUpPrevFrame[Key::Count] = {};
+        bool keyDownPrevFrame[Key_Count] = {};
+        bool keyUpPrevFrame[Key_Count] = {};
 
-        bool mouseButtonDownPrevFrame[MouseKey::Count] = {};
-        bool mouseButtonUpPrevFrame[MouseKey::Count] = {};
+        bool mouseButtonDownPrevFrame[MouseKey_Count] = {};
+        bool mouseButtonUpPrevFrame[MouseKey_Count] = {};
 
-        bool gamepadButtonDownPrevFrame[Joystick::Count][GamepadButton::Count] = {};
-        bool gamepadButtonUpPrevFrame[Joystick::Count][GamepadButton::Count] = {};
+        bool gamepadButtonDownPrevFrame[Joystick_Count][GamepadButton_Count] = {};
+        bool gamepadButtonUpPrevFrame[Joystick_Count][GamepadButton_Count] = {};
 
-        bool gamepadEventButtonDownPrevFrame[Joystick::Count][GamepadButton::Count] = {};
-        bool gamepadEventButtonUpPrevFrame[Joystick::Count][GamepadButton::Count] = {};
+        bool gamepadEventButtonDownPrevFrame[Joystick_Count][GamepadButton_Count] = {};
+        bool gamepadEventButtonUpPrevFrame[Joystick_Count][GamepadButton_Count] = {};
 
         float deadZoon = 0.1f;
     };
@@ -490,7 +451,7 @@ namespace Core {
     // internal, sticks are in -1..1 with down positive
     struct GamepadState
     {
-        bool buttons[GamepadButton::Count] = {};
+        bool buttons[GamepadButton_Count] = {};
         Math::float2 leftStick;
         Math::float2 rightStick;
     };
@@ -499,7 +460,7 @@ namespace Core {
     // Input::IsKeyDown, IsMouseButtonDown, GetMousePosition and SetCursorMode
     void PollWindowEvents();
     void GetWindowClientSize(void* windowHandle, int& width, int& height);
-    bool GetGamepadState(JoystickCode id, GamepadState& state);
+    bool GetGamepadState(Joystick id, GamepadState& state);
 
     struct SwapChain
     {
@@ -1068,17 +1029,17 @@ namespace Core {
 
     namespace Http {
 
-        enum class HttpResult
+        enum HttpResult
         {
-            Ok,
-            InvalidArgument,
-            ConnectFailed,
-            SendFailed,
-            BadStatus,
-            ReadFailed,
-            TooLarge,
-            Incomplete,
-            Cancelled,
+            HttpResult_Ok,
+            HttpResult_InvalidArgument,
+            HttpResult_ConnectFailed,
+            HttpResult_SendFailed,
+            HttpResult_BadStatus,
+            HttpResult_ReadFailed,
+            HttpResult_TooLarge,
+            HttpResult_Incomplete,
+            HttpResult_Cancelled,
         };
 
         CORE_API HttpResult HttpGet(
@@ -1097,21 +1058,21 @@ namespace Core {
 
     namespace FileSystem {
 
-        enum class AppDataType
+        enum AppDataType
         {
-            Roaming,
-            Local
+            AppDataType_Roaming,
+            AppDataType_Local
         };
 
-        enum class FileWatcherEvent
+        enum FileWatcherEvent
         {
-            None,
-            Added,
-            Removed,
-            Modified,
-            RenamedOldName,
-            RenamedNewName,
-            Overflow, // changes were lost, file is the watched target: rescan it
+            FileWatcherEvent_None,
+            FileWatcherEvent_Added,
+            FileWatcherEvent_Removed,
+            FileWatcherEvent_Modified,
+            FileWatcherEvent_RenamedOldName,
+            FileWatcherEvent_RenamedNewName,
+            FileWatcherEvent_Overflow, // changes were lost, file is the watched target: rescan it
         };
 
         struct FileWatcher
@@ -1170,7 +1131,7 @@ namespace Core {
         CORE_API bool WriteToFile(void* file, const void* data, size_t size);
         CORE_API void CloseFile(void* file);
         CORE_API uint32 LastError();
-        CORE_API String GetAppDataPath(StringView appName, AppDataType type = AppDataType::Roaming);
+        CORE_API String GetAppDataPath(StringView appName, AppDataType type = AppDataType_Roaming);
         CORE_API String ExecutablePath();
         CORE_API bool IsValidExecutable(StringView data);
         CORE_API bool GetExecutableVersion(StringView file, String& version);
@@ -1204,22 +1165,22 @@ namespace Core {
             uint16 designUnitsPerEm = 0;
         };
 
-        enum class AccentShade : uint8 
+        enum AccentShade : uint8 
         { 
-            Light3, 
-            Light2, 
-            Light1, 
-            Base, 
-            Dark1, 
-            Dark2, 
-            Dark3, 
-            Count 
+            AccentShade_Light3, 
+            AccentShade_Light2, 
+            AccentShade_Light1, 
+            AccentShade_Base, 
+            AccentShade_Dark1, 
+            AccentShade_Dark2, 
+            AccentShade_Dark3, 
+            AccentShade_Count 
         };
 
         struct AccentPalette
         {
-            uint32 colors[(int)AccentShade::Count];
-            uint32 operator[](AccentShade accentShade) const { return colors[(int)accentShade]; }
+            uint32 colors[AccentShade_Count];
+            uint32 operator[](AccentShade accentShade) const { return colors[accentShade]; }
         };
 
         CORE_API void QueryTheme(bool& light, uint32& accent);
