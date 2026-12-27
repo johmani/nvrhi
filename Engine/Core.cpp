@@ -5,8 +5,6 @@
 
 #include <ShaderMake/ShaderBlob.h>
 
-#include <string> // ShaderMake messages
-
 #ifdef CORE_ENABLE_IMAGE_API
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STB_IMAGE_IMPLEMENTATION
@@ -50,7 +48,7 @@ namespace Core {
 
     static void* s_File = nullptr;
     static Mutex s_Mutex;
-    static String s_ClientName;
+    static char s_ClientName[64] = {};
 
 #ifdef CORE_PLATFORM_WINDOWS
     constexpr const char* c_NewLine = "\r\n";
@@ -58,7 +56,7 @@ namespace Core {
     constexpr const char* c_NewLine = "\n";
 #endif
 
-    static void Write(const String& name, int level, const char* s)
+    static void Write(const char* name, int level, const char* s)
     {
         static const char* levels[] = { "trace", "info", "warning", "error", "critical" };
         static const char* colors[] = { "\033[37m", "\033[32m", "\033[33m\033[1m", "\033[31m\033[1m", "\033[1m\033[41m" };
@@ -74,8 +72,8 @@ namespace Core {
         String time = formatString("%02d:%02d:%02d", now.tm_hour, now.tm_min, now.tm_sec);
 #endif
 
-        String console = formatString("%s[%s] %s: %s\033[0m%s", colors[level], time.c_str(), name.c_str(), s, c_NewLine);
-        String line = formatString("[%s] [%s] %s: %s%s", time.c_str(), levels[level], name.c_str(), s, c_NewLine);
+        String console = formatString("%s[%s] %s: %s\033[0m%s", colors[level], time.c_str(), name, s, c_NewLine);
+        String line = formatString("[%s] [%s] %s: %s%s", time.c_str(), levels[level], name, s, c_NewLine);
 
         LockGuard lock(s_Mutex);
 
@@ -96,7 +94,11 @@ namespace Core {
             SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 #endif
         s_File = FileSystem::OpenForWrite(client);
-        s_ClientName = String(pathStem(client));
+        const StringView stem = pathStem(client);
+        const size_t capacity = sizeof(s_ClientName) - 1;
+        const size_t length = stem.size() < capacity ? stem.size() : capacity;
+        memcpy(s_ClientName, stem.data(), length);
+        s_ClientName[length] = 0;
     }
 
     void Log::Shutdown()
@@ -429,17 +431,38 @@ namespace Core {
     double Random::Double() { return (Uint64() >> 11) * 0x1p-53; }
     double Random::Double(double min, double max) { return min + Double() * (max - min); }
 
+    static PCG32 SeededGenerator()
+    {
+        uint64_t seeds[2] = {};
+        OS::FillRandom(seeds, sizeof(seeds));
+        return PCG32(seeds[0], seeds[1]);
+    }
+
+#ifdef CORE_NO_CRT
+    // thread_local needs the C runtime, so each thread's generator lives in a fiber local slot
+    static void WINAPI FreeGenerator(void* generator) { memFree(generator); }
+    static const DWORD s_GeneratorSlot = FlsAlloc(FreeGenerator);
+
     PCG32& Random::GetGenerator()
     {
-        static thread_local PCG32 generator = []
+        PCG32* generator = (PCG32*)FlsGetValue(s_GeneratorSlot);
+        if (!generator)
         {
-            uint64_t seeds[2] = {};
-            OS::FillRandom(seeds, sizeof(seeds));
-            return PCG32(seeds[0], seeds[1]);
-        }();
+            void* memory = memAlloc(sizeof(PCG32));
+            const PCG32 seeded = SeededGenerator();
+            generator = new (PlacementTag(), memory) PCG32(seeded);
+            FlsSetValue(s_GeneratorSlot, generator);
+        }
 
+        return *generator;
+    }
+#else
+    PCG32& Random::GetGenerator()
+    {
+        static thread_local PCG32 generator = SeededGenerator();
         return generator;
     }
+#endif
 
     Random64::Random64() { OS::FillRandom(&id, sizeof(id)); }
 
@@ -799,7 +822,7 @@ namespace Core {
 
                 if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
                 {
-                    const std::string message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()));
+                    const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()));
                     LOG_ERROR("CreateStaticShader : %s", message.c_str());
                 }
             }
@@ -835,7 +858,7 @@ namespace Core {
 
                 if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()), &permutationBytecode, &permutationSize))
                 {
-                    const std::string message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()));
+                    const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32_t(constants.size()));
                     LOG_ERROR("CreateStaticShader : %s", message.c_str());
                 }
             }

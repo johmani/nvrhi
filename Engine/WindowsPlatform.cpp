@@ -371,7 +371,7 @@ bool DX11DeviceManager::CreateDevice()
 
 String DX11DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
 {
-    size_t length = wcsnlen(aDesc.Description, _countof(aDesc.Description));
+    size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
     return ToUtf8(aDesc.Description, length);
 }
 
@@ -901,7 +901,7 @@ bool DX12DeviceManager::IsNvDeviceID(UINT id) { return id == 0x10DE; }
 
 String DX12DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
 {
-    size_t length = wcsnlen(aDesc.Description, _countof(aDesc.Description));
+    size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
     return ToUtf8(aDesc.Description, length);
 }
 
@@ -1437,7 +1437,7 @@ bool Core::FileSystem::ListDirectory(StringView path, Array<String>& names)
         bool self = name[0] == L'.' && (name[1] == 0 || (name[1] == L'.' && name[2] == 0));
         if (!self)
         {
-            String utf8 = ToUtf8(name, wcslen(name));
+            String utf8 = ToUtf8(name, wideLength(name));
             names.push_back(move(utf8));
         }
     } while (FindNextFileW(find, &data));
@@ -1823,7 +1823,7 @@ void Core::OS::GetCommandLineUtf8(Array<String>& arguments)
 
     for (int i = 0; i < count; i++)
     {
-        String value = ToUtf8(values[i], wcslen(values[i]));
+        String value = ToUtf8(values[i], wideLength(values[i]));
         arguments.push_back(move(value));
     }
 
@@ -1952,7 +1952,7 @@ String Core::OS::QuerySystemFontFamilyName()
     if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0))
         return {};
 
-    const size_t length = wcsnlen(ncm.lfMessageFont.lfFaceName, LF_FACESIZE);
+    const size_t length = wideLength(ncm.lfMessageFont.lfFaceName, LF_FACESIZE);
     return ToUtf8(ncm.lfMessageFont.lfFaceName, length);
 }
 
@@ -2690,7 +2690,7 @@ namespace Core {
             }
             break;
         case WM_SETTINGCHANGE:
-            if (lParam && wcscmp((const wchar_t*)lParam, L"ImmersiveColorSet") == 0)
+            if (lParam && CompareStringOrdinal((const wchar_t*)lParam, -1, L"ImmersiveColorSet", -1, FALSE) == CSTR_EQUAL)
                 UpdateTheme(window);
             break;
         case WM_DWMCOLORIZATIONCOLORCHANGED:
@@ -3147,7 +3147,7 @@ static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<P
 
             if (SUCCEEDED(result))
             {
-                path = ToUtf8(selected, wcslen(selected));
+                path = ToUtf8(selected, wideLength(selected));
                 CoTaskMemFree(selected);
                 picked = true;
             }

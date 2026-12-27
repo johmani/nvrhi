@@ -922,6 +922,15 @@ struct PCG32
 //////////////////////////////////////////////////////////////////////////
 
 // Non-owning, not null-terminated. Print with "%.*s", (int)v.size(), v.data()
+// wcslen / wcsnlen without the C runtime
+inline size_t wideLength(const wchar_t* s, size_t maxLength = size_t(-1))
+{
+    size_t length = 0;
+    while (length < maxLength && s[length])
+        length++;
+    return length;
+}
+
 struct StringView
 {
     static constexpr size_t npos = (size_t)-1;

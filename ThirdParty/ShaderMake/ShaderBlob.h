@@ -22,11 +22,8 @@
 
 #pragma once
 
-#include <vector>
-#include <string>
-#include <cstdint>
-#include <sstream>
-#include <cstring>
+#include <stdint.h>
+#include "nvrhi/common/core.h"
 
 namespace ShaderMake
 {
@@ -55,10 +52,10 @@ bool FindPermutationInBlob(
 void EnumeratePermutationsInBlob(
     const void* blob,
     size_t blobSize,
-    std::vector<std::string>& permutations
+    Array<String>& permutations
 );
 
-std::string FormatShaderNotFoundMessage(
+String FormatShaderNotFoundMessage(
     const void* blob,
     size_t blobSize,
     const ShaderConstant* constants,
@@ -75,7 +72,7 @@ bool WriteFileHeader(
 bool WritePermutation(
 	WriteFileCallback write,
     void* context,
-	const std::string& permutationKey,
+	StringView permutationKey,
 	const void* binary,
 	size_t binarySize
 );
@@ -114,15 +111,16 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
     blob = static_cast<const char*>(blob) + g_BlobSignatureSize;
     blobSize -= g_BlobSignatureSize;
 
-    std::stringstream ss;
+    String permutation;
     for (uint32_t n = 0; n < numConstants; n++)
     {
         const ShaderConstant& constant = constants[n];
-        ss << constant.name << "=" << constant.value;
+        permutation += constant.name;
+        permutation += "=";
+        permutation += constant.value;
         if (n + 1 < numConstants)
-            ss << " ";
+            permutation += " ";
     }
-    std::string permutation = ss.str();
 
     while (blobSize > sizeof(ShaderBlobEntry))
     {
@@ -136,7 +134,7 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
 
         const char* entryPermutation = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry);
 
-        if ((header->permutationSize == permutation.size()) && ((permutation.size() == 0) || (strncmp(entryPermutation, permutation.data(), permutation.size()) == 0)))
+        if ((header->permutationSize == permutation.size()) && ((permutation.size() == 0) || (memcmp(entryPermutation, permutation.c_str(), permutation.size()) == 0)))
         {
             const char* binary = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry) + header->permutationSize;
 
@@ -154,7 +152,7 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
     return false; // went through the blob, permutation not found
 }
 
-void EnumeratePermutationsInBlob(const void* blob, size_t blobSize, std::vector<std::string>& permutations)
+void EnumeratePermutationsInBlob(const void* blob, size_t blobSize, Array<String>& permutations)
 {
     if (!blob || blobSize < g_BlobSignatureSize)
         return;
@@ -177,12 +175,9 @@ void EnumeratePermutationsInBlob(const void* blob, size_t blobSize, std::vector<
 
         if (header->permutationSize > 0)
         {
-            std::string permutation;
-            permutation.resize(header->permutationSize);
-
-            memcpy(&permutation[0], static_cast<const char*>(blob) + sizeof(ShaderBlobEntry), header->permutationSize);
-
-            permutations.push_back(permutation);
+            const char* key = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry);
+            const StringView permutation(key, header->permutationSize);
+            permutations.push_back(String(permutation));
         }
         else
             permutations.push_back("<default>");
@@ -193,38 +188,43 @@ void EnumeratePermutationsInBlob(const void* blob, size_t blobSize, std::vector<
     }
 }
 
-std::string FormatShaderNotFoundMessage(const void* blob, size_t blobSize, const ShaderConstant* constants, uint32_t numConstants)
+String FormatShaderNotFoundMessage(const void* blob, size_t blobSize, const ShaderConstant* constants, uint32_t numConstants)
 {
-    std::stringstream ss;
-    ss << "Couldn't find the required shader permutation in the blob, or the blob is corrupted." << std::endl;
-    ss << "Required permutation key: " << std::endl;
+    String message = "Couldn't find the required shader permutation in the blob, or the blob is corrupted.\n";
+    message += "Required permutation key: \n";
 
     if (numConstants)
     {
         for (uint32_t n = 0; n < numConstants; n++)
         {
             const ShaderConstant& constant = constants[n];
-            ss << constant.name << '=' << constant.value << ';';
+            message += constant.name;
+            message += "=";
+            message += constant.value;
+            message += ";";
         }
     }
     else
-        ss << "<default>";
+        message += "<default>";
 
-    ss << std::endl;
+    message += "\n";
 
-    std::vector<std::string> permutations;
+    Array<String> permutations;
     EnumeratePermutationsInBlob(blob, blobSize, permutations);
 
     if (!permutations.empty())
     {
-        ss << "Permutations available in the blob:" << std::endl;
-        for (const std::string& key : permutations)
-            ss << key << std::endl;
+        message += "Permutations available in the blob:\n";
+        for (const String& key : permutations)
+        {
+            message += key;
+            message += "\n";
+        }
     }
     else
-        ss << "No permutations found in the blob.";
+        message += "No permutations found in the blob.";
 
-    return ss.str();
+    return message;
 }
 
 bool WriteFileHeader(
@@ -237,7 +237,7 @@ bool WriteFileHeader(
 bool WritePermutation(
     WriteFileCallback write,
     void* context,
-    const std::string& permutationKey,
+    StringView permutationKey,
     const void* binary,
     size_t binarySize)
 {

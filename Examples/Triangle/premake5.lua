@@ -18,7 +18,11 @@ project (name)
     rtti "Off"
     exceptionhandling "Off"
     debugdir (dir)
-    entrypoint "mainCRTStartup" -- the engine needs the C runtime, and provides main
+    if NoCRT then
+        Build.noCRT()
+    else
+        entrypoint "mainCRTStartup" -- the engine provides main
+    end
     targetdir (binOutputDir)
     objdir (IntermediatesOutputDir)
 

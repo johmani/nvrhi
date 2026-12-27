@@ -75,12 +75,12 @@ int Core::Main(int argc, char** argv)
     return 0;
 }
 
-#if defined(_WIN64) && defined(CORE_DIST)
+#if defined(_WIN32) && (defined(CORE_DIST) || defined(CORE_NO_CRT))
 #include <windows.h>
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, PSTR, int)
 {
-    return Core::Main(__argc, __argv);
+    return Core::Main(0, nullptr); // Main reads the command line itself
 }
 
 #else
