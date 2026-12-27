@@ -325,387 +325,44 @@ namespace Core {
         Mode CursorMode = Mode::Normal;
     };
 
-    enum class EventType
+    enum EventType
     {
-        None,
-        KeyPressed, KeyReleased, KeyTyped, KeyHeld,
-        MouseButtonPressed, MouseButtonReleased, MouseMoved, MouseScrolled, MouseEnter,
-        GamepadButtonPressed, GamepadButtonReleased, GamepadAxisMoved, GamepadConnected,
-        WindowClose, WindowResize, WindowFocus, WindowMoved, WindowDrop, WindowContentScale, WindowMaximize, WindowMinimized,
-        WindowThemeChange,
+        EventType_None,
+        EventType_WindowClose, EventType_WindowResize, EventType_WindowDrop, EventType_WindowContentScale,
+        EventType_WindowMaximize, EventType_WindowMinimized, EventType_WindowFocus, EventType_WindowThemeChange,
+        EventType_KeyPressed, EventType_KeyReleased, EventType_KeyTyped,
+        EventType_MouseMoved, EventType_MouseEnter, EventType_MouseScrolled,
+        EventType_MouseButtonPressed, EventType_MouseButtonReleased,
+        EventType_GamepadButtonPressed, EventType_GamepadButtonReleased, EventType_GamepadAxisMoved, EventType_GamepadConnected,
     };
-
-    enum class EventCategory
-    {
-        None,
-        Keyboard,
-        Mouse,
-        Gamepad,
-        Window,
-    };
-
 
 #ifdef ENABLE_WINDOW_EVENTS
 
-#define EVENT_CLASS_TYPE(type)  inline static EventType GetStaticType() { return EventType::type; }\
-                                inline virtual EventType GetEventType() const override { return GetStaticType(); }\
-                                inline virtual const char* GetName() const override { return #type; }
-
-#define EVENT_CLASS_CATEGORY(category) inline virtual EventCategory GetCategory() const override { return EventCategory::category; }
-
+    // Only the member named like the type is valid, WindowClose has none
     struct Event
     {
-        bool handled = false;
+        EventType type;
 
-        virtual ~Event() = default;
-        virtual EventType GetEventType() const = 0;
-        virtual EventCategory GetCategory() const = 0;
-        virtual const char* GetName() const = 0;
-        virtual String ToString() const { return GetName(); }
-    };
-
-    template<typename T, typename F>
-    bool DispatchEvent(Event& event, const F& func)
-    {
-        if (event.GetEventType() == T::GetStaticType())
+        union
         {
-            event.handled |= func(static_cast<T&>(event));
-            return true;
-        }
-        return false;
-    }
-
-
-    //////////////////////////////////////////////////////////////////////////
-    // Application Events
-    //////////////////////////////////////////////////////////////////////////
-
-    struct WindowResizeEvent : public Event
-    {
-        uint32 width, height;
-
-        WindowResizeEvent(uint32 pWidth, uint32 pHeight) : width(pWidth), height(pHeight) {}
-
-        String ToString() const override
-        {
-            return formatString("WindowResizeEvent: %u, %u", width, height);
-        }
-
-        EVENT_CLASS_TYPE(WindowResize)
-        EVENT_CLASS_CATEGORY(Window)
+            struct { uint32 width, height; } windowResize;
+            struct { const char** paths; int count; } windowDrop; // only valid during OnEvent
+            struct { float x, y; } windowContentScale;
+            struct { bool maximized; } windowMaximize;
+            struct { bool minimized; } windowMinimized;
+            struct { bool focused; } windowFocus;
+            struct { bool light; uint32 accent; } windowThemeChange;
+            struct { KeyCode code; bool repeat; } keyPressed, keyReleased;
+            struct { uint32 codePoint; } keyTyped;
+            struct { float x, y; } mouseMoved;
+            struct { bool entered; } mouseEnter;
+            struct { float x, y; } mouseScrolled;
+            struct { MouseCode button; } mouseButtonPressed, mouseButtonReleased;
+            struct { JoystickCode id; GamepadCode button; } gamepadButtonPressed, gamepadButtonReleased;
+            struct { JoystickCode id; GamepadAxisCode axis; float x, y; } gamepadAxisMoved;
+            struct { JoystickCode id; bool connected; } gamepadConnected;
+        };
     };
-
-    struct WindowCloseEvent : public Event
-    {
-        WindowCloseEvent() = default;
-
-        EVENT_CLASS_TYPE(WindowClose)
-        EVENT_CLASS_CATEGORY(Window)
-    };
-
-    struct WindowDropEvent : public Event
-    {
-        const char** paths;
-        int count;
-
-        WindowDropEvent(const char** pPaths, int pPathCount) : paths(pPaths), count(pPathCount) {}
-
-        String ToString() const override
-        {
-            String text = "WindowDropEvent:\n";
-            for (int i = 0; i < count; i++)
-            {
-                text += paths[i];
-                text += "\n";
-            }
-            return text;
-        }
-
-        EVENT_CLASS_TYPE(WindowDrop)
-        EVENT_CLASS_CATEGORY(Window)
-    };
-
-    struct WindowContentScaleEvent : public Event
-    {
-        float scaleX, scaleY;
-
-        WindowContentScaleEvent(float sx, float sy) : scaleX(sx), scaleY(sy) {}
-
-        String ToString() const override
-        {
-            return formatString("WindowContentScaleEvent: %f, %f", scaleX, scaleY);
-        }
-
-        EVENT_CLASS_TYPE(WindowContentScale)
-        EVENT_CLASS_CATEGORY(Window)
-    };
-
-    struct WindowMaximizeEvent : public Event
-    {
-        bool maximized;
-
-        WindowMaximizeEvent(bool pMaximized) : maximized(pMaximized) {}
-
-        String ToString() const override
-        {
-            return formatString("WindowMaximizeEvent: %s", maximized ? "maximized" : "restored");
-        }
-
-        EVENT_CLASS_TYPE(WindowMaximize)
-        EVENT_CLASS_CATEGORY(Window)
-    };
-
-    struct WindowMinimizeEvent : public Event
-    {
-        bool minimized;
-
-        WindowMinimizeEvent(bool minimized) : minimized(minimized) {}
-
-        String ToString() const override
-        {
-            return formatString("WindowMinimizeEvent: %s", minimized ? "true" : "false");
-        }
-
-        EVENT_CLASS_TYPE(WindowMinimized)
-        EVENT_CLASS_CATEGORY(Window)
-    };
-
-    struct WindowFocusEvent : public Event
-    {
-        bool focused;
-
-        WindowFocusEvent(bool focused) : focused(focused) {}
-
-        String ToString() const override
-        {
-            return formatString("WindowFocusEvent: %s", focused ? "true" : "false");
-        }
-
-        EVENT_CLASS_TYPE(WindowFocus)
-        EVENT_CLASS_CATEGORY(Window)
-    };
-
-    struct WindowThemeChangeEvent : public Event
-    {
-        bool light;
-        uint32 accent;
-
-        WindowThemeChangeEvent(bool light, uint32 accent)
-            : light(light)
-            , accent(accent) 
-        {
-        }
-
-        String ToString() const override
-        {
-            return formatString("WindowThemeChangeEvent: %s", light ? "light" : "dark");
-        }
-
-        EVENT_CLASS_TYPE(WindowThemeChange)
-        EVENT_CLASS_CATEGORY(Window)
-    };
-
-    //////////////////////////////////////////////////////////////////////////
-    // Keybord Events
-    //////////////////////////////////////////////////////////////////////////
-
-    struct KeyPressedEvent : public Event
-    {
-        KeyCode keyCode;
-        bool isRepeat;
-
-        KeyPressedEvent(const KeyCode pKeycode, bool pIsRepeat = false) : keyCode(pKeycode), isRepeat(pIsRepeat) {}
-
-        String ToString() const override
-        {
-            return formatString("KeyPressedEvent: %u (repeat = %s)", keyCode, isRepeat ? "true" : "false");
-        }
-
-        EVENT_CLASS_TYPE(KeyPressed)
-        EVENT_CLASS_CATEGORY(Keyboard)
-    };
-
-    struct KeyReleasedEvent : public Event
-    {
-        KeyCode keyCode;
-
-        KeyReleasedEvent(const KeyCode pKeyCode) : keyCode(pKeyCode) {}
-
-        String ToString() const override
-        {
-            return formatString("KeyReleasedEvent: %u", keyCode);
-        }
-
-        EVENT_CLASS_CATEGORY(Keyboard)
-        EVENT_CLASS_TYPE(KeyReleased)
-    };
-
-    struct KeyTypedEvent : public Event
-    {
-        uint32 codePoint;
-
-        KeyTypedEvent(const uint32 pCodePoint) : codePoint(pCodePoint) {}
-
-        String ToString() const override
-        {
-            return formatString("KeyTypedEvent: %c", (char)codePoint);
-        }
-
-        EVENT_CLASS_TYPE(KeyTyped)
-        EVENT_CLASS_CATEGORY(Keyboard)
-    };
-
-    //////////////////////////////////////////////////////////////////////////
-    // Mouse Events
-    //////////////////////////////////////////////////////////////////////////	
-
-    struct MouseMovedEvent : public Event
-    {
-        float x, y;
-
-        MouseMovedEvent(const float pX, const float pY) : x(pX), y(pY) {}
-
-        String ToString() const override
-        {
-            return formatString("MouseMovedEvent: %f, %f", x, y);
-        }
-
-        EVENT_CLASS_TYPE(MouseMoved)
-        EVENT_CLASS_CATEGORY(Mouse)
-    };
-
-    struct MouseEnterEvent : public Event
-    {
-        bool entered;
-
-        MouseEnterEvent(const bool pEntered) : entered(pEntered) {}
-
-        String ToString() const override
-        {
-            return formatString("MouseEnterEvent: %d", entered);
-        }
-
-        EVENT_CLASS_TYPE(MouseEnter)
-        EVENT_CLASS_CATEGORY(Mouse)
-    };
-
-    struct MouseScrolledEvent : public Event
-    {
-        float xOffset, yOffset;
-
-        MouseScrolledEvent(const float pXOffset, const float pYOffset) : xOffset(pXOffset), yOffset(pYOffset) {}
-
-        String ToString() const override
-        {
-            return formatString("MouseScrolledEvent: %f, %f", xOffset, yOffset);
-        }
-
-        EVENT_CLASS_TYPE(MouseScrolled)
-        EVENT_CLASS_CATEGORY(Mouse)
-    };
-
-    struct MouseButtonPressedEvent : public Event
-    {
-        MouseCode button;
-
-        MouseButtonPressedEvent(const MouseCode pButton) : button(pButton) {}
-
-        String ToString() const override
-        {
-            return formatString("MouseButtonPressedEvent: %u", button);
-        }
-
-        EVENT_CLASS_TYPE(MouseButtonPressed)
-        EVENT_CLASS_CATEGORY(Mouse)
-    };
-
-    struct MouseButtonReleasedEvent : public Event
-    {
-        MouseCode button;
-
-        MouseButtonReleasedEvent(const MouseCode pButton) : button(pButton) {}
-
-        String ToString() const override
-        {
-            return formatString("MouseButtonReleasedEvent: %u", button);
-        }
-
-        EVENT_CLASS_TYPE(MouseButtonReleased)
-        EVENT_CLASS_CATEGORY(Mouse)
-    };
-
-    //////////////////////////////////////////////////////////////////////////
-    // Gamepad Events
-    //////////////////////////////////////////////////////////////////////////
-
-    struct GamepadAxisMovedEvent : public Event
-    {
-        JoystickCode joystickId = 0;
-        GamepadAxisCode axisCode;
-        float x, y;
-
-        GamepadAxisMovedEvent(JoystickCode joystickCode, GamepadAxisCode axisCode, const float pX, const float pY) : joystickId(joystickCode), axisCode(axisCode), x(pX), y(pY) {}
-
-        String ToString() const override
-        {
-            return formatString("GamepadAxisMovedEvent: Joystick : %u, value : %f,%f", joystickId, x, y);
-        }
-
-        EVENT_CLASS_TYPE(GamepadAxisMoved)
-        EVENT_CLASS_CATEGORY(Gamepad)
-    };
-
-    struct GamepadButtonPressedEvent : public Event
-    {
-        JoystickCode joystickCode;
-        GamepadCode button;
-
-        GamepadButtonPressedEvent(JoystickCode pJoystickCode, const GamepadCode pButton) : joystickCode(pJoystickCode), button(pButton) {}
-
-        virtual String ToString() const override
-        {
-            return formatString("GamepadButtonPressedEvent: Joystick : %u, button : %u", joystickCode, button);
-        }
-
-        EVENT_CLASS_TYPE(GamepadButtonPressed)
-        EVENT_CLASS_CATEGORY(Gamepad)
-    };
-
-    struct GamepadButtonReleasedEvent : public Event
-    {
-        JoystickCode joystickCode;
-        GamepadCode button;
-
-        GamepadButtonReleasedEvent(JoystickCode joystickCode, const GamepadCode button) : joystickCode(joystickCode), button(button) {}
-
-        virtual String ToString() const override
-        {
-            return formatString("GamepadButtonReleasedEvent: Joystick : %u, button : %u", joystickCode, button);
-        }
-
-        EVENT_CLASS_TYPE(GamepadButtonReleased)
-        EVENT_CLASS_CATEGORY(Gamepad)
-    };
-
-    struct GamepadConnectedEvent : public Event
-    {
-        JoystickCode joystickCode;
-        bool connected;
-
-        GamepadConnectedEvent(JoystickCode joystickCode, bool connected) : joystickCode(joystickCode), connected(connected) {}
-
-        virtual String ToString() const override
-        {
-            return formatString("GamepadConnectedEvent: Joystick : %u, state : %s", joystickCode, connected ? "Connected" : "Disconnected");
-        }
-
-        EVENT_CLASS_TYPE(GamepadConnected)
-        EVENT_CLASS_CATEGORY(Gamepad)
-    };
-
-    //////////////////////////////////////////////////////////////////////////
-    // Input
-    //////////////////////////////////////////////////////////////////////////
 
     struct String64
     {
@@ -872,7 +529,7 @@ namespace Core {
 
 
 #ifdef ENABLE_WINDOW_EVENTS
-    using WindowEventCallback = void (*)(Event& event, void* userData);
+    using WindowEventCallback = void (*)(const Event& event, void* userData);
 #endif // ENABLE_WINDOW_EVENTS
 
     struct Window
@@ -1225,7 +882,7 @@ namespace Core {
         inline virtual void OnAttach() {}
         inline virtual void OnDetach() {}
 #ifdef ENABLE_WINDOW_EVENTS
-        inline virtual void OnEvent(Event& event) {}
+        inline virtual bool OnEvent(const Event& event) { return false; } // true stops the layers below
 #endif // ENABLE_WINDOW_EVENTS
         inline virtual void OnBegin(Timestep ts) {}
         inline virtual void OnUpdate(Timestep ts) {}

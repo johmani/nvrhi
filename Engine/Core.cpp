@@ -234,23 +234,21 @@ namespace Core {
     }
 
 #ifdef ENABLE_WINDOW_EVENTS
-    void OnEvent(Event& e, void* userData)
+    void OnEvent(const Event& event, void* userData)
     {
         CORE_PROFILE_FUNCTION();
 
-        auto& c = GetAppContext();
-
-        DispatchEvent<WindowCloseEvent>(e, [](WindowCloseEvent& e) {
-
+        if (event.type == EventType_WindowClose)
+        {
             Application::Shutdown();
-            return true;
-            });
+            return;
+        }
 
+        auto& c = GetAppContext();
         for (size_t i = c.layerStack.layers.size(); i > 0; i--)
         {
-            if (e.handled)
+            if (c.layerStack.layers[i - 1]->OnEvent(event))
                 break;
-            c.layerStack.layers[i - 1]->OnEvent(e);
         }
     }
 #endif // ENABLE_WINDOW_EVENTS
@@ -1026,7 +1024,8 @@ namespace Core {
                     inputData.gamepadEventButtonDownPrevFrame[id][button] = down;
                     if (pressed)
                     {
-                        GamepadButtonPressedEvent event(id, button);
+                        Event event = { EventType_GamepadButtonPressed };
+                        event.gamepadButtonPressed = { id, button };
                         eventCallback(event, eventUserData);
                     }
 
@@ -1034,7 +1033,8 @@ namespace Core {
                     inputData.gamepadEventButtonUpPrevFrame[id][button] = !down;
                     if (released)
                     {
-                        GamepadButtonReleasedEvent event(id, button);
+                        Event event = { EventType_GamepadButtonReleased };
+                        event.gamepadButtonReleased = { id, button };
                         eventCallback(event, eventUserData);
                     }
                 }
@@ -1044,7 +1044,8 @@ namespace Core {
                     value = ApplyDeadZone(value, inputData.deadZoon);
                     if (Math::length(value) > 0)
                     {
-                        GamepadAxisMovedEvent event(id, axis, value.x, value.y);
+                        Event event = { EventType_GamepadAxisMoved };
+                        event.gamepadAxisMoved = { id, axis, value.x, value.y };
                         eventCallback(event, eventUserData);
                     }
                     };

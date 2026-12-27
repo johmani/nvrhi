@@ -2192,16 +2192,21 @@ namespace Core {
     static bool g_GamepadsChanged = false;
 
 #ifdef ENABLE_WINDOW_EVENTS
-    #define WINDOW_EVENT(window, Type, ...)                                             \
-        do {                                                                            \
-            if (((WindowState*)(window).platform)->dispatch && (window).eventCallback)  \
-            {                                                                           \
-                Type event{ __VA_ARGS__ };                                              \
-                (window).eventCallback(event, (window).eventUserData);                                          \
-            }                                                                           \
+    static void SendEvent(Window& window, const Event& event)
+    {
+        WindowState& state = *(WindowState*)window.platform;
+        if (state.dispatch && window.eventCallback)
+            window.eventCallback(event, window.eventUserData);
+    }
+
+    #define WINDOW_EVENT(window, Name, member, ...)     \
+        do {                                            \
+            Event event = { EventType_##Name };         \
+            event.member = { __VA_ARGS__ };             \
+            SendEvent(window, event);                   \
         } while (0)
 #else
-    #define WINDOW_EVENT(window, Type, ...) ((void)0)
+    #define WINDOW_EVENT(window, Name, member, ...) ((void)0)
 #endif // ENABLE_WINDOW_EVENTS
 
     // indexed by the 9 bit scan code, so that keys are independent of the keyboard layout
@@ -2257,9 +2262,9 @@ namespace Core {
         state.keys[key] = down;
 
         if (down)
-            WINDOW_EVENT(window, KeyPressedEvent, key, repeat);
+            WINDOW_EVENT(window, KeyPressed, keyPressed, key, repeat);
         else
-            WINDOW_EVENT(window, KeyReleasedEvent, key);
+            WINDOW_EVENT(window, KeyReleased, keyReleased, key);
     }
 
     static bool AnyMouseButtonDown(const WindowState& state)
@@ -2289,9 +2294,9 @@ namespace Core {
             ReleaseCapture();
 
         if (down)
-            WINDOW_EVENT(window, MouseButtonPressedEvent, button);
+            WINDOW_EVENT(window, MouseButtonPressed, mouseButtonPressed, button);
         else
-            WINDOW_EVENT(window, MouseButtonReleasedEvent, button);
+            WINDOW_EVENT(window, MouseButtonReleased, mouseButtonReleased, button);
     }
 
     // clips and centers the cursor while it is disabled and the window is active
@@ -2396,7 +2401,7 @@ namespace Core {
 
         state.light = light;
         state.accent = accent;
-        WINDOW_EVENT(window, WindowThemeChangeEvent, light, accent);
+        WINDOW_EVENT(window, WindowThemeChange, windowThemeChange, light, accent);
     }
 
     static void SetFullScreen(Window& window, bool fullScreen)
@@ -2446,7 +2451,7 @@ namespace Core {
 
             g_GamepadMask ^= 1u << i;
             if (window && window->desc.setJoystickCallback)
-                WINDOW_EVENT(*window, GamepadConnectedEvent, (JoystickCode)(Joystick::Joystick0 + i), connected);
+                WINDOW_EVENT(*window, GamepadConnected, gamepadConnected, (JoystickCode)(Joystick::Joystick0 + i), connected);
         }
     }
 
@@ -2509,7 +2514,7 @@ namespace Core {
         for (const String& path : paths)
             pointers.push_back(path.c_str());
 
-        WINDOW_EVENT(window, WindowDropEvent, pointers.data(), (int)pointers.size());
+        WINDOW_EVENT(window, WindowDrop, windowDrop, pointers.data(), (int)pointers.size());
     }
 
     static LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -2600,7 +2605,8 @@ namespace Core {
             if (window.desc.setCallbacks)
             {
 #ifdef ENABLE_WINDOW_EVENTS
-                WINDOW_EVENT(window, WindowCloseEvent);
+                Event event = { EventType_WindowClose };
+                SendEvent(window, event);
 #else
                 Application::Shutdown();
 #endif // ENABLE_WINDOW_EVENTS
@@ -2619,15 +2625,15 @@ namespace Core {
 
             window.desc.width = width;
             window.desc.height = height;
-            WINDOW_EVENT(window, WindowResizeEvent, width, height);
+            WINDOW_EVENT(window, WindowResize, windowResize, width, height);
 
             if (minimized != wasMinimized)
-                WINDOW_EVENT(window, WindowMinimizeEvent, minimized);
+                WINDOW_EVENT(window, WindowMinimized, windowMinimized, minimized);
 
             if (!minimized && maximized != window.desc.maximized)
             {
                 window.desc.maximized = maximized;
-                WINDOW_EVENT(window, WindowMaximizeEvent, maximized);
+                WINDOW_EVENT(window, WindowMaximize, windowMaximize, maximized);
             }
 
             ApplyCursorClip(window);
@@ -2645,12 +2651,12 @@ namespace Core {
             }
 
             [[maybe_unused]] float scale = LOWORD(wParam) / (float)USER_DEFAULT_SCREEN_DPI;
-            WINDOW_EVENT(window, WindowContentScaleEvent, scale, scale);
+            WINDOW_EVENT(window, WindowContentScale, windowContentScale, scale, scale);
             return 0;
         }
         case WM_SETFOCUS:
             ApplyCursorClip(window);
-            WINDOW_EVENT(window, WindowFocusEvent, true);
+            WINDOW_EVENT(window, WindowFocus, windowFocus, true);
             return 0;
         case WM_KILLFOCUS:
         {
@@ -2662,7 +2668,7 @@ namespace Core {
             for (MouseCode button = 0; button < MouseKey::Count; button++)
                 SetMouseButton(window, button, false);
 
-            WINDOW_EVENT(window, WindowFocusEvent, false);
+            WINDOW_EVENT(window, WindowFocus, windowFocus, false);
             return 0;
         }
         case WM_SYSCOMMAND:
@@ -2698,7 +2704,7 @@ namespace Core {
             state.highSurrogate = 0;
 
             if (codePoint >= 32 && (codePoint < 127 || codePoint > 159))
-                WINDOW_EVENT(window, KeyTypedEvent, codePoint);
+                WINDOW_EVENT(window, KeyTyped, keyTyped, codePoint);
 
             if (message == WM_SYSCHAR)
                 break;
@@ -2726,7 +2732,7 @@ namespace Core {
                 TRACKMOUSEEVENT track = { sizeof(track), TME_LEAVE, hWnd, 0 };
                 TrackMouseEvent(&track);
                 state.hovered = true;
-                WINDOW_EVENT(window, MouseEnterEvent, true);
+                WINDOW_EVENT(window, MouseEnter, mouseEnter, true);
             }
 
             if (window.inputData.cursor.CursorMode == Cursor::Mode::Disabled)
@@ -2737,19 +2743,19 @@ namespace Core {
                 point = state.virtualCursor;
             }
 
-            WINDOW_EVENT(window, MouseMovedEvent, (float)point.x, (float)point.y);
+            WINDOW_EVENT(window, MouseMoved, mouseMoved, (float)point.x, (float)point.y);
             return 0;
         }
         case WM_MOUSELEAVE:
             state.hovered = false;
-            WINDOW_EVENT(window, MouseEnterEvent, false);
+            WINDOW_EVENT(window, MouseEnter, mouseEnter, false);
             return 0;
         case WM_MOUSEWHEEL:
-            WINDOW_EVENT(window, MouseScrolledEvent, 0.0f, GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA);
+            WINDOW_EVENT(window, MouseScrolled, mouseScrolled, 0.0f, GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA);
             return 0;
         case WM_MOUSEHWHEEL:
             // positive is to the left, as for the vertical axis being up
-            WINDOW_EVENT(window, MouseScrolledEvent, -GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA, 0.0f);
+            WINDOW_EVENT(window, MouseScrolled, mouseScrolled, -GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA, 0.0f);
             return 0;
         case WM_SETCURSOR:
             if (LOWORD(lParam) == HTCLIENT && window.inputData.cursor.CursorMode != Cursor::Mode::Normal)
