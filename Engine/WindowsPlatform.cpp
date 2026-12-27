@@ -2147,25 +2147,16 @@ void Core::OS::SleepSeconds(double seconds)
     Sleep(count);
 }
 
-void Core::ShowMessage(const char* text, MessageType type)
+static void ShowMessageBox(const char* text, const wchar_t* title, UINT icon)
 {
-    const wchar_t* title = L"Error";
-    UINT icon = MB_ICONERROR;
-    if (type == MessageType_Warning)
-    {
-        title = L"Warning";
-        icon = MB_ICONWARNING;
-    }
-    else if (type == MessageType_Info)
-    {
-        title = L"Info";
-        icon = MB_ICONINFORMATION;
-    }
-
     Array<wchar_t> textW;
     ToWide(text, textW);
     MessageBoxW(nullptr, textW.data(), title, MB_OK | icon);
 }
+
+void Core::Message::Error(const char* s) { ShowMessageBox(s, L"Error", MB_ICONERROR); }
+void Core::Message::Warn(const char* s) { ShowMessageBox(s, L"Warning", MB_ICONWARNING); }
+void Core::Message::Info(const char* s) { ShowMessageBox(s, L"Info", MB_ICONINFORMATION); }
 
 #pragma endregion
 

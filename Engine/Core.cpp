@@ -44,7 +44,7 @@ namespace Core {
     // Log
     //////////////////////////////////////////////////////////////////////////
 
-#if CORE_LOG_LEVEL > 0
+#if LOG_LEVEL > 0
 
     static void* s_File = nullptr;
     static Mutex s_Mutex;
@@ -478,7 +478,7 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
-#if CORE_LOG_LEVEL > 0
+#if LOG_LEVEL > 0
         Log::Init(desc.logFile);
 #endif
 

@@ -16,7 +16,7 @@ namespace Core {
     // Basic
     //////////////////////////////////////////////////////////////////////////
 
-#if CORE_LOG_LEVEL > 0
+#if LOG_LEVEL > 0
 
     namespace Log {
 
@@ -32,15 +32,13 @@ namespace Core {
 
 #endif
 
-    enum MessageType
-    {
-        MessageType_Error,
-        MessageType_Warning,
-        MessageType_Info,
-    };
-
     // message box, waits for the user
-    CORE_API void ShowMessage(const char* text, MessageType type = MessageType_Error);
+    namespace Message {
+
+        CORE_API void Error(const char* s);
+        CORE_API void Warn(const char* s);
+        CORE_API void Info(const char* s);
+    }
 
     template <typename EnumType>
     constexpr bool HasFlags(EnumType value, EnumType group)

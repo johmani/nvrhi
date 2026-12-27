@@ -63,18 +63,18 @@
     constexpr const char* c_BuildConfig = "Debug";
 #   define ENABLE_ASSERTS
 #   define ENABLE_VERIFY
-#	define CORE_LOG_LEVEL 5
+#	define LOG_LEVEL 5
 #elif CORE_RELEASE
     constexpr const char* c_BuildConfig = "Release";
 #   define ENABLE_VERIFY
-#	define CORE_LOG_LEVEL 5
+#	define LOG_LEVEL 5
 #elif CORE_PROFILE
     constexpr const char* c_BuildConfig = "Profile";
 #   define ENABLE_VERIFY
-#	define CORE_LOG_LEVEL 5
+#	define LOG_LEVEL 5
 #else
     constexpr const char* c_BuildConfig = "Dist";
-#	define CORE_LOG_LEVEL 4
+#	define LOG_LEVEL 4
 #endif
 
 #define CORE_EXPAND_MACRO(x) x
@@ -89,46 +89,50 @@
 
 #define CORE_LOG_IMPL(fn, ...) Core::Log::fn(formatString(__VA_ARGS__).c_str())
 
-#if CORE_LOG_LEVEL >= 5
+#if LOG_LEVEL >= 5
 #define LOG_TRACE(...)      CORE_LOG_IMPL(Trace, __VA_ARGS__)
 #else
 #define LOG_TRACE(...)
 #endif
 
-#if CORE_LOG_LEVEL >= 4
+#if LOG_LEVEL >= 4
 #define LOG_INFO(...)      CORE_LOG_IMPL(Info, __VA_ARGS__)
 #else
 #define LOG_INFO(...)
 #endif
 
-#if CORE_LOG_LEVEL >= 3
+#if LOG_LEVEL >= 3
 #define LOG_WARN(...)      CORE_LOG_IMPL(Warn, __VA_ARGS__)
 #else
 #define LOG_WARN(...)
 #endif
 
-#if CORE_LOG_LEVEL >= 2
+#if LOG_LEVEL >= 2
 #define LOG_ERROR(...)      CORE_LOG_IMPL(Error, __VA_ARGS__)
 #else
 #define LOG_ERROR(...)
 #endif
 
-#if CORE_LOG_LEVEL >= 1
+#if LOG_LEVEL >= 1
 #define LOG_CRITICAL(...)      CORE_LOG_IMPL(Critical, __VA_ARGS__)
 #else
 #define LOG_CRITICAL(...)
 #endif
 
-// define ENABLE_ERROR_MESSAGE to compile the message boxes in
-#ifdef ENABLE_ERROR_MESSAGE
-#define CORE_MESSAGE_IMPL(type, ...) Core::ShowMessage(formatString(__VA_ARGS__).c_str(), type)
+//////////////////////////////////////////////////////////////////////////
+// Message
+//////////////////////////////////////////////////////////////////////////
+
+// define ENABLE_MESSAGE to compile the message boxes in
+#ifdef ENABLE_MESSAGE
+#define CORE_MESSAGE_IMPL(fn, ...) Core::Message::fn(formatString(__VA_ARGS__).c_str())
 #else
-#define CORE_MESSAGE_IMPL(type, ...)
+#define CORE_MESSAGE_IMPL(fn, ...)
 #endif
 
-#define CORE_ERROR_MESSAGE(...)   CORE_MESSAGE_IMPL(Core::MessageType_Error, __VA_ARGS__)
-#define CORE_WARN_MESSAGE(...)    CORE_MESSAGE_IMPL(Core::MessageType_Warning, __VA_ARGS__)
-#define CORE_INFO_MESSAGE(...)    CORE_MESSAGE_IMPL(Core::MessageType_Info, __VA_ARGS__)
+#define MESSAGE_ERROR(...)   CORE_MESSAGE_IMPL(Error, __VA_ARGS__)
+#define MESSAGE_WARN(...)    CORE_MESSAGE_IMPL(Warn, __VA_ARGS__)
+#define MESSAGE_INFO(...)    CORE_MESSAGE_IMPL(Info, __VA_ARGS__)
 
 //////////////////////////////////////////////////////////////////////////
 // Assert && Verify

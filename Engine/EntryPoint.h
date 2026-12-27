@@ -55,7 +55,7 @@ int Core::Main(int argc, char** argv)
         }
         else break;
 
-#if CORE_LOG_LEVEL > 0
+#if LOG_LEVEL > 0
         Log::Shutdown();
 #endif
     }

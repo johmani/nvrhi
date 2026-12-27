@@ -419,7 +419,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
     Check("no NVRHI errors or device leaks", g_Errors == 0);
     Check("no leaked NVRHI resources", nvrhi::getLiveResourceCount() == 0);
 
-#if CORE_LOG_LEVEL > 0
+#if LOG_LEVEL > 0
     Core::Log::Shutdown();
 #endif
 
@@ -427,11 +427,11 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
     {
         if (g_Failures)
         {
-            CORE_ERROR_MESSAGE("FeatureTest failed\n\n%s", report.c_str());
+            MESSAGE_ERROR("FeatureTest failed\n\n%s", report.c_str());
         }
         else
         {
-            CORE_INFO_MESSAGE("FeatureTest passed\n\n%s", report.c_str());
+            MESSAGE_INFO("FeatureTest passed\n\n%s", report.c_str());
         }
     }
 
