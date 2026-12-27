@@ -47,8 +47,7 @@ struct TriangleLayer : Core::Layer
         {
             titleTime = (float)time;
             const Core::Stats& stats = Core::Application::GetStats();
-            char title[64];
-            wsprintfA(title, "engine triangle - %u fps", stats.FPS);
+            const String title = formatString("engine triangle - %u fps", stats.FPS);
             window.SetTitle(title);
         }
 

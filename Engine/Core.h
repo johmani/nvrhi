@@ -32,7 +32,15 @@ namespace Core {
 
 #endif
 
-    CORE_API void ErrorMessage(const char* s);
+    enum MessageType
+    {
+        MessageType_Error,
+        MessageType_Warning,
+        MessageType_Info,
+    };
+
+    // message box, waits for the user
+    CORE_API void ShowMessage(const char* text, MessageType type = MessageType_Error);
 
     template <typename EnumType>
     constexpr bool HasFlags(EnumType value, EnumType group)
@@ -930,6 +938,8 @@ namespace Core {
             bool headlessDevice = false;
             bool logBufferLifetime = false;
             bool enableHeapDirectlyIndexed = false; // Allows ResourceDescriptorHeap on DX12
+
+            nvrhi::MessageCallback messageCallback; // D3D11 only. Without a function the engine logs the messages
 
 #if NVRHI_HAS_VULKAN
             String vulkanLibraryName;

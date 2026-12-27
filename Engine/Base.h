@@ -119,7 +119,16 @@
 #define LOG_CRITICAL(...)
 #endif
 
-#define CORE_ERROR_MESSAGE(...) Core::ErrorMessage(formatString(__VA_ARGS__).c_str())
+// define CORE_ENABLE_ERROR_MESSAGE to compile the message boxes in
+#ifdef CORE_ENABLE_ERROR_MESSAGE
+#define CORE_MESSAGE_IMPL(type, ...) Core::ShowMessage(formatString(__VA_ARGS__).c_str(), type)
+#else
+#define CORE_MESSAGE_IMPL(type, ...)
+#endif
+
+#define CORE_ERROR_MESSAGE(...)   CORE_MESSAGE_IMPL(Core::MessageType_Error, __VA_ARGS__)
+#define CORE_WARN_MESSAGE(...)    CORE_MESSAGE_IMPL(Core::MessageType_Warning, __VA_ARGS__)
+#define CORE_INFO_MESSAGE(...)    CORE_MESSAGE_IMPL(Core::MessageType_Info, __VA_ARGS__)
 
 //////////////////////////////////////////////////////////////////////////
 // Assert && Verify

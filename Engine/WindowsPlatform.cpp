@@ -151,7 +151,19 @@ DX11DeviceManager::~DX11DeviceManager()
 
     immediateContext = nullptr;
     nvrhiDevice = nullptr;
-    device = nullptr;
+    if (device)
+    {
+        const ULONG references = device.Detach()->Release();
+        if (references != 0)
+        {
+            nvrhi::MessageCallback callback = desc.messageCallback;
+            if (!callback.function)
+                callback.function = Core::RHI::LogDeviceMessage;
+
+            const String message = formatString("D3D11 device leaked, %u references left", (uint32)references);
+            nvrhi::sendMessage(callback, nvrhi::MessageSeverity::Error, message.c_str());
+        }
+    }
     instanceCreated = false;
 
     if (desc.enableDebugRuntime)
@@ -352,7 +364,9 @@ bool DX11DeviceManager::CreateDevice()
     }
 
     nvrhi::d3d11::DeviceDesc deviceDesc;
-    deviceDesc.messageCallback.function = Core::RHI::LogDeviceMessage;
+    deviceDesc.messageCallback = desc.messageCallback;
+    if (!deviceDesc.messageCallback.function)
+        deviceDesc.messageCallback.function = Core::RHI::LogDeviceMessage;
     deviceDesc.context = immediateContext.Get();
 
     nvrhiDevice = nvrhi::d3d11::createDevice(deviceDesc);
@@ -2117,9 +2131,24 @@ void Core::OS::SleepSeconds(double seconds)
     Sleep(count);
 }
 
-void Core::ErrorMessage(const char* s)
+void Core::ShowMessage(const char* text, MessageType type)
 {
-    MessageBoxA(nullptr, s, "Error", MB_OK | MB_ICONERROR);
+    const wchar_t* title = L"Error";
+    UINT icon = MB_ICONERROR;
+    if (type == MessageType_Warning)
+    {
+        title = L"Warning";
+        icon = MB_ICONWARNING;
+    }
+    else if (type == MessageType_Info)
+    {
+        title = L"Info";
+        icon = MB_ICONINFORMATION;
+    }
+
+    Array<wchar_t> textW;
+    ToWide(text, textW);
+    MessageBoxW(nullptr, textW.data(), title, MB_OK | icon);
 }
 
 #pragma endregion

@@ -1,5 +1,7 @@
 #define NVRHI_IMPLEMENTATION
-#include "nvrhi.h"
+#define ENGINE_IMPLEMENTATION
+#define ENGINE_ENTRYPOINT
+#include "engine.h"
 
 #include "Embeded/dxbc/feature_test_cs.bin.h"
 #include "Embeded/dxbc/feature_test_vsFull.bin.h"
@@ -7,33 +9,34 @@
 #include "Embeded/dxbc/feature_test_vsInst.bin.h"
 #include "Embeded/dxbc/feature_test_psInst.bin.h"
 
-#pragma comment(lib, "user32.lib")
-#pragma comment(lib, "d3d11.lib")
-#pragma comment(lib, "dxgi.lib")
-#pragma comment(lib, "dxguid.lib")
-
 // Headless self test. Exit code = number of failures. Pass -quiet to skip the message box.
 
 struct Push { float color[4]; float depth; uint32 factor; float pad[2]; };
 
 static int g_Failures = 0;
 static int g_Errors = 0;
-static char g_Report[2048];
+static String* g_Report = nullptr; // a global String would need a destructor
 
 static void Check(const char* name, bool ok)
 {
-    char line[128];
-    wsprintfA(line, "%s  %s\n", ok ? "PASS" : "FAIL", name);
-    OutputDebugStringA(line);
-    lstrcatA(g_Report, line);
-    if (!ok) g_Failures++;
+    const String line = formatString("%s  %s", ok ? "PASS" : "FAIL", name);
+    *g_Report += line;
+    *g_Report += "\n";
+    if (ok)
+    {
+        LOG_INFO("%s", line.c_str());
+    }
+    else
+    {
+        LOG_ERROR("%s", line.c_str());
+        g_Failures++;
+    }
 }
 
-static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void*)
+static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void* userData)
 {
     if (severity >= nvrhi::MessageSeverity::Error) g_Errors++;
-    OutputDebugStringA(text);
-    OutputDebugStringA("\n");
+    Core::RHI::LogDeviceMessage(severity, text, userData);
 }
 
 static nvrhi::ShaderHandle CreateShaderFromBytecode(nvrhi::Device* dev, const char* name, nvrhi::ShaderType type, const void* bytecode, size_t size)
@@ -389,32 +392,49 @@ static void TestLifetimes(nvrhi::Device* dev)
     Check("released with the binding set", nvrhi::getLiveResourceCount() == before);
 }
 
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR cmdLine, int)
+// Runs the tests on a headless engine app. The leak checks run after it is destroyed,
+// so this exits from here instead of returning an app to run
+Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineArgs args)
 {
-    ID3D11Device* device = nullptr;
-    ID3D11DeviceContext* ctx = nullptr;
-    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
-        D3D11_SDK_VERSION, &device, nullptr, &ctx)))
-        return 101;
+    const bool quiet = args.count > 1 && args[1][0] == '-';
 
+    String report;
+    g_Report = &report;
+
+    Core::ApplicationDesc desc;
+    desc.deviceDesc.headlessDevice = true;
+    desc.deviceDesc.messageCallback = { LogMessage };
+    desc.deviceDesc.api = { nvrhi::GraphicsAPI::D3D11 };
+    desc.commandLineArgs = args;
+
+    Core::ApplicationContext* app = new Core::ApplicationContext(desc);
     {
-        nvrhi::d3d11::DeviceDesc dd;
-        dd.messageCallback = { LogMessage };
-        dd.context = ctx;
-        nvrhi::DeviceHandle dev = nvrhi::d3d11::createDevice(dd);
+        nvrhi::DeviceHandle dev = Core::RHI::GetDevice();
         RunTests(dev.Get());
         TestLifetimes(dev.Get());
     }
-    Check("no NVRHI errors logged", g_Errors == 0);
+    delete app;
+
+    // includes the engine's D3D11 leak report from the device teardown
+    Check("no NVRHI errors or device leaks", g_Errors == 0);
     Check("no leaked NVRHI resources", nvrhi::getLiveResourceCount() == 0);
 
-    // nothing but this function may still hold a reference to the device
-    ctx->ClearState();
-    ctx->Flush();
-    ctx->Release();
-    Check("no leaked D3D11 objects", device->Release() == 0);
+#if CORE_LOG_LEVEL > 0
+    Core::Log::Shutdown();
+#endif
 
-    if (!cmdLine || cmdLine[0] != '-')
-        MessageBoxA(nullptr, g_Report, g_Failures ? "FeatureTest: FAILED" : "FeatureTest: passed", MB_OK);
-    return g_Failures;
+    if (!quiet)
+    {
+        if (g_Failures)
+        {
+            CORE_ERROR_MESSAGE("FeatureTest failed\n\n%s", report.c_str());
+        }
+        else
+        {
+            CORE_INFO_MESSAGE("FeatureTest passed\n\n%s", report.c_str());
+        }
+    }
+
+    Core::OS::Exit(g_Failures);
+    return nullptr;
 }

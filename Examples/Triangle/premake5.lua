@@ -17,6 +17,7 @@ project (name)
     cppdialect "C++latest"
     rtti "Off"
     exceptionhandling "Off"
+    defines { "CORE_ENABLE_ERROR_MESSAGE" }
     debugdir (dir)
     if NoCRT then
         Build.noCRT()

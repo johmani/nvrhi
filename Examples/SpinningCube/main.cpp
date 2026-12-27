@@ -1,13 +1,10 @@
 #define NVRHI_IMPLEMENTATION
-#include "nvrhi.h"
+#define ENGINE_IMPLEMENTATION
+#define ENGINE_ENTRYPOINT
+#include "engine.h"
 
 #include "Embeded/dxbc/spinning_cube_vs.bin.h"
 #include "Embeded/dxbc/spinning_cube_ps.bin.h"
-
-#pragma comment(lib, "user32.lib")
-#pragma comment(lib, "d3d11.lib")
-#pragma comment(lib, "dxgi.lib")
-#pragma comment(lib, "dxguid.lib")
 
 struct Vertex
 {
@@ -22,12 +19,6 @@ struct Constants
     float world[16];
     float lightDir[4];
 };
-
-static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void*)
-{
-    OutputDebugStringA(text);
-    OutputDebugStringA("\n");
-}
 
 // ------------------------------------------------------------------------------------
 // math: row-major matrices, row vectors (v * M), left handed
@@ -160,291 +151,277 @@ static void FillChecker(uint32* pixels, int size, int cells)
     }
 }
 
-static LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l)
+struct CubeLayer : Core::Layer
 {
-    if (m == WM_DESTROY)
-    {
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcA(h, m, w, l);
-}
-
-int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
-{
-    const int W = 1280;
-    const int H = 720;
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-
-    WNDCLASSA wc = {};
-    wc.lpfnWndProc = wndProc;
-    wc.hInstance = inst;
-    wc.hCursor = LoadCursorA(nullptr, (LPCSTR)IDC_ARROW);
-    wc.lpszClassName = "nvrhi_cube";
-    RegisterClassA(&wc);
-
-    RECT rc = { 0, 0, W, H };
-    AdjustWindowRect(&rc, style, FALSE);
-    HWND hwnd = CreateWindowA(wc.lpszClassName, "nvrhi cube", style, CW_USEDEFAULT, CW_USEDEFAULT,
-        rc.right - rc.left, rc.bottom - rc.top, nullptr, nullptr, inst, nullptr);
-    ShowWindow(hwnd, SW_SHOW);
-
-    DXGI_SWAP_CHAIN_DESC scd = {};
-    scd.BufferDesc.Width = W;
-    scd.BufferDesc.Height = H;
-    scd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    scd.SampleDesc.Count = 1;
-    scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    scd.BufferCount = 2;
-    scd.OutputWindow = hwnd;
-    scd.Windowed = TRUE;
-    scd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-
-    IDXGISwapChain* swap = nullptr;
-    ID3D11Device* device = nullptr;
-    ID3D11DeviceContext* ctx = nullptr;
-    const HRESULT hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
-        D3D11_SDK_VERSION, &scd, &swap, &device, nullptr, &ctx);
-    if (FAILED(hr))
-        return 1;
-
-    nvrhi::d3d11::DeviceDesc dd;
-    dd.messageCallback = { LogMessage };
-    dd.context = ctx;
-    nvrhi::DeviceHandle dev = nvrhi::d3d11::createDevice(dd);
-
-    // ---- render targets ----
-    ID3D11Texture2D* bb = nullptr;
-    swap->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&bb);
-
-    nvrhi::TextureDesc td;
-    td.width = W;
-    td.height = H;
-    td.format = nvrhi::Format::RGBA8_UNORM;
-    td.isRenderTarget = true;
-    td.debugName = "backbuffer";
-    const nvrhi::Object bbObject(bb);
-    nvrhi::TextureHandle tex = nvrhi::createHandleForNativeTexture(dev, nvrhi::ObjectTypes::D3D11_Resource, bbObject, td);
-    bb->Release();
-
-    nvrhi::TextureDesc dtd;
-    dtd.width = W;
-    dtd.height = H;
-    dtd.format = nvrhi::Format::D24S8;
-    dtd.isRenderTarget = true;
-    dtd.isShaderResource = false;
-    dtd.initialState = nvrhi::ResourceStates::DepthWrite;
-    dtd.keepInitialState = true;
-    dtd.debugName = "depth";
-    nvrhi::TextureHandle depth = nvrhi::createTexture(dev, dtd);
-    if (!depth)
-    {
-        MessageBoxA(hwnd, "Could not create the depth texture, see the debugger output", "nvrhi cube", MB_OK);
-        return 1;
-    }
-
-    nvrhi::FramebufferDesc fd = {
-        .colorAttachments = { { .texture = tex.Get() } },
-        .depthAttachment = { .texture = depth.Get() }
-    };
-    nvrhi::FramebufferHandle fb = nvrhi::createFramebuffer(dev, fd);
-
-    // ---- mesh ----
-    Vertex vertices[c_VertexCount];
-    uint32 indices[c_IndexCount];
-    BuildCube(vertices, indices);
-
-    nvrhi::BufferDesc vbd;
-    vbd.byteSize = sizeof(vertices);
-    vbd.isVertexBuffer = true;
-    vbd.initialState = nvrhi::ResourceStates::VertexBuffer;
-    vbd.keepInitialState = true;
-    vbd.debugName = "cube vertices";
-    nvrhi::BufferHandle vb = nvrhi::createBuffer(dev, vbd);
-
-    nvrhi::BufferDesc ibd;
-    ibd.byteSize = sizeof(indices);
-    ibd.isIndexBuffer = true;
-    ibd.initialState = nvrhi::ResourceStates::IndexBuffer;
-    ibd.keepInitialState = true;
-    ibd.debugName = "cube indices";
-    nvrhi::BufferHandle ib = nvrhi::createBuffer(dev, ibd);
-
-    // ---- constant buffer, updated every frame ----
-    nvrhi::BufferDesc cbd;
-    cbd.byteSize = sizeof(Constants);
-    cbd.isConstantBuffer = true;
-    cbd.isVolatile = true;
-    cbd.maxVersions = 16;
-    cbd.debugName = "constants";
-    nvrhi::BufferHandle cb = nvrhi::createBuffer(dev, cbd);
-
-    // ---- procedural texture and sampler ----
-    const int texSize = c_TexSize;
-    static uint32 pixels[c_TexSize * c_TexSize];
-    FillChecker(pixels, texSize, 8);
-
-    nvrhi::TextureDesc ctd;
-    ctd.width = texSize;
-    ctd.height = texSize;
-    ctd.format = nvrhi::Format::RGBA8_UNORM;
-    ctd.initialState = nvrhi::ResourceStates::ShaderResource;
-    ctd.keepInitialState = true;
-    ctd.debugName = "checker";
-    nvrhi::TextureHandle checker = nvrhi::createTexture(dev, ctd);
-
-    nvrhi::SamplerDesc smd;
-    smd.minFilter = smd.magFilter = smd.mipFilter = true;
-    smd.addressU = smd.addressV = smd.addressW = nvrhi::SamplerAddressMode::Wrap;
-    nvrhi::SamplerHandle sampler = nvrhi::createSampler(dev, smd);
-
-    // ---- upload everything once ----
-    nvrhi::CommandListHandle cl = nvrhi::createCommandList(dev);
-    nvrhi::open(cl);
-    nvrhi::writeBuffer(cl, vb.Get(), vertices, vbd.byteSize);
-    nvrhi::writeBuffer(cl, ib.Get(), indices, ibd.byteSize);
-    nvrhi::writeTexture(cl, checker.Get(), 0, 0, pixels, texSize * sizeof(uint32));
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
-
-    // ---- shaders ----
+    nvrhi::DeviceHandle device;
+    nvrhi::CommandListHandle cl;
+    nvrhi::BufferHandle vb;
+    nvrhi::BufferHandle ib;
+    nvrhi::BufferHandle cb;
+    nvrhi::TextureHandle checker;
+    nvrhi::SamplerHandle sampler;
     nvrhi::ShaderHandle shaders[2];
-    {
-        nvrhi::ShaderDesc vsd;
-        vsd.shaderType = nvrhi::ShaderType::Vertex;
-        vsd.debugName = "vs";
-        shaders[0] = nvrhi::createShader(dev, vsd, g_spinning_cube_vs_dxbc, sizeof(g_spinning_cube_vs_dxbc));
+    nvrhi::InputLayoutHandle inputLayout;
+    nvrhi::BindingLayoutHandle bindingLayout;
+    nvrhi::BindingSetHandle bindingSet;
+    nvrhi::GraphicsPipelineHandle pso;
 
-        nvrhi::ShaderDesc psd;
-        psd.shaderType = nvrhi::ShaderType::Pixel;
-        psd.debugName = "ps";
-        shaders[1] = nvrhi::createShader(dev, psd, g_spinning_cube_ps_dxbc, sizeof(g_spinning_cube_ps_dxbc));
-    }
+    // Drawn off screen and copied to the back buffer, so no reference
+    // to the swap chain is held while it resizes
+    nvrhi::TextureHandle color;
+    nvrhi::TextureHandle depth;
+    nvrhi::FramebufferHandle fb;
 
-    // ---- input layout: position, normal, uv ----
-    const char* semantics[3] = { "POSITION", "NORMAL", "TEXCOORD" };
-    const nvrhi::Format formats[3] = { nvrhi::Format::RGB32_FLOAT, nvrhi::Format::RGB32_FLOAT, nvrhi::Format::RG32_FLOAT };
-    const uint32 offsets[3] = { 0, 12, 24 };
-    nvrhi::VertexAttributeDesc attribs[3];
-    for (int i = 0; i < 3; i++)
-    {
-        attribs[i].name = semantics[i];
-        attribs[i].format = formats[i];
-        attribs[i].offset = offsets[i];
-        attribs[i].elementStride = sizeof(Vertex);
-    }
-    nvrhi::InputLayoutHandle layout = nvrhi::createInputLayout(dev, attribs, 3, shaders[0].Get());
-
-    // ---- bindings: constant buffer b0, texture t0, sampler s0 ----
-    nvrhi::BindingLayoutDesc bld = {
-        .visibility = nvrhi::ShaderType::All,
-        .bindings = {
-            nvrhi::BindingLayoutItem::VolatileConstantBuffer(0),
-            nvrhi::BindingLayoutItem::Texture_SRV(0),
-            nvrhi::BindingLayoutItem::Sampler(0)
-        }
-    };
-    nvrhi::BindingLayoutHandle bindingLayout = nvrhi::createBindingLayout(dev, bld);
-
-    nvrhi::BindingSetDesc bsd = {
-        .bindings = {
-            nvrhi::BindingSetItem::ConstantBuffer(0, cb.Get()),
-            nvrhi::BindingSetItem::Texture_SRV(0, checker.Get()),
-            nvrhi::BindingSetItem::Sampler(0, sampler.Get())
-        }
-    };
-    nvrhi::BindingSetHandle bindingSet = nvrhi::createBindingSet(dev, bsd, bindingLayout.Get());
-
-    // ---- pipeline ----
-    nvrhi::GraphicsPipelineDesc pd;
-    pd.inputLayout = layout;
-    pd.VS = shaders[0];
-    pd.PS = shaders[1];
-    pd.bindingLayouts = { bindingLayout };
-    pd.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
-    pd.renderState.depthStencilState.depthTestEnable = true;
-    pd.renderState.depthStencilState.depthWriteEnable = true;
-    pd.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Less;
-    const nvrhi::FramebufferInfoEx fbInfo = nvrhi::getFramebufferInfo(fb);
-    nvrhi::GraphicsPipelineHandle pso = nvrhi::createGraphicsPipeline(dev, pd, fbInfo);
-
-    nvrhi::GraphicsState gs = {
-        .pipeline = pso.Get(),
-        .framebuffer = fb.Get(),
-        .bindings = { bindingSet.Get() },
-        .vertexBuffers = { { .buffer = vb.Get(), .slot = 0, .offset = 0 } },
-        .indexBuffer = { .buffer = ib.Get(), .format = nvrhi::Format::R32_UINT, .offset = 0 }
-    };
-    gs.viewport.addViewportAndScissorRect(nvrhi::Viewport((float)W, (float)H));
-
-    nvrhi::DrawArguments da;
-    da.vertexCount = c_IndexCount;
-
-    float proj[16];
-    Perspective(1.0f, (float)W / (float)H, 0.1f, 100.f, proj);
-
-    const nvrhi::Color clearColor(0.08f, 0.08f, 0.12f, 1.f);
-    const ULONGLONG startTime = GetTickCount64();
-
-    LARGE_INTEGER freq, last, now;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&last);
+    double titleTime = 0.0;
     int frames = 0;
 
-    MSG msg = {};
-    while (msg.message != WM_QUIT)
+    void OnAttach() override
     {
-        if (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE))
+        device = Core::RHI::GetDevice();
+
+        // ---- mesh ----
+        Vertex vertices[c_VertexCount];
+        uint32 indices[c_IndexCount];
+        BuildCube(vertices, indices);
+
+        nvrhi::BufferDesc vbd;
+        vbd.byteSize = sizeof(vertices);
+        vbd.isVertexBuffer = true;
+        vbd.initialState = nvrhi::ResourceStates::VertexBuffer;
+        vbd.keepInitialState = true;
+        vbd.debugName = "cube vertices";
+        vb = nvrhi::createBuffer(device, vbd);
+
+        nvrhi::BufferDesc ibd;
+        ibd.byteSize = sizeof(indices);
+        ibd.isIndexBuffer = true;
+        ibd.initialState = nvrhi::ResourceStates::IndexBuffer;
+        ibd.keepInitialState = true;
+        ibd.debugName = "cube indices";
+        ib = nvrhi::createBuffer(device, ibd);
+
+        // ---- constant buffer, updated every frame ----
+        nvrhi::BufferDesc cbd;
+        cbd.byteSize = sizeof(Constants);
+        cbd.isConstantBuffer = true;
+        cbd.isVolatile = true;
+        cbd.maxVersions = 16;
+        cbd.debugName = "constants";
+        cb = nvrhi::createBuffer(device, cbd);
+
+        // ---- procedural texture and sampler ----
+        const int texSize = c_TexSize;
+        static uint32 pixels[c_TexSize * c_TexSize];
+        FillChecker(pixels, texSize, 8);
+
+        nvrhi::TextureDesc ctd;
+        ctd.width = texSize;
+        ctd.height = texSize;
+        ctd.format = nvrhi::Format::RGBA8_UNORM;
+        ctd.initialState = nvrhi::ResourceStates::ShaderResource;
+        ctd.keepInitialState = true;
+        ctd.debugName = "checker";
+        checker = nvrhi::createTexture(device, ctd);
+
+        nvrhi::SamplerDesc smd;
+        smd.minFilter = smd.magFilter = smd.mipFilter = true;
+        smd.addressU = smd.addressV = smd.addressW = nvrhi::SamplerAddressMode::Wrap;
+        sampler = nvrhi::createSampler(device, smd);
+
+        // ---- upload everything once ----
+        cl = nvrhi::createCommandList(device);
+        nvrhi::open(cl);
+        nvrhi::writeBuffer(cl, vb.Get(), vertices, vbd.byteSize);
+        nvrhi::writeBuffer(cl, ib.Get(), indices, ibd.byteSize);
+        nvrhi::writeTexture(cl, checker.Get(), 0, 0, pixels, texSize * sizeof(uint32));
+        nvrhi::close(cl);
+        nvrhi::executeCommandList(device, cl.Get());
+
+        // ---- shaders ----
         {
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            continue;
+            nvrhi::ShaderDesc vsd;
+            vsd.shaderType = nvrhi::ShaderType::Vertex;
+            vsd.debugName = "vs";
+            shaders[0] = nvrhi::createShader(device, vsd, g_spinning_cube_vs_dxbc, sizeof(g_spinning_cube_vs_dxbc));
+
+            nvrhi::ShaderDesc psd;
+            psd.shaderType = nvrhi::ShaderType::Pixel;
+            psd.debugName = "ps";
+            shaders[1] = nvrhi::createShader(device, psd, g_spinning_cube_ps_dxbc, sizeof(g_spinning_cube_ps_dxbc));
         }
 
-        const float t = (float)(GetTickCount64() - startTime) * 0.001f;
+        // ---- input layout: position, normal, uv ----
+        const char* semantics[3] = { "POSITION", "NORMAL", "TEXCOORD" };
+        const nvrhi::Format formats[3] = { nvrhi::Format::RGB32_FLOAT, nvrhi::Format::RGB32_FLOAT, nvrhi::Format::RG32_FLOAT };
+        const uint32 offsets[3] = { 0, 12, 24 };
+        nvrhi::VertexAttributeDesc attribs[3];
+        for (int i = 0; i < 3; i++)
+        {
+            attribs[i].name = semantics[i];
+            attribs[i].format = formats[i];
+            attribs[i].offset = offsets[i];
+            attribs[i].elementStride = sizeof(Vertex);
+        }
+        inputLayout = nvrhi::createInputLayout(device, attribs, 3, shaders[0].Get());
 
+        // ---- bindings: constant buffer b0, texture t0, sampler s0 ----
+        nvrhi::BindingLayoutDesc bld = {
+            .visibility = nvrhi::ShaderType::All,
+            .bindings = {
+                nvrhi::BindingLayoutItem::VolatileConstantBuffer(0),
+                nvrhi::BindingLayoutItem::Texture_SRV(0),
+                nvrhi::BindingLayoutItem::Sampler(0)
+            }
+        };
+        bindingLayout = nvrhi::createBindingLayout(device, bld);
+
+        nvrhi::BindingSetDesc bsd = {
+            .bindings = {
+                nvrhi::BindingSetItem::ConstantBuffer(0, cb.Get()),
+                nvrhi::BindingSetItem::Texture_SRV(0, checker.Get()),
+                nvrhi::BindingSetItem::Sampler(0, sampler.Get())
+            }
+        };
+        bindingSet = nvrhi::createBindingSet(device, bsd, bindingLayout.Get());
+
+        // ---- pipeline ----
+    }
+
+    void CreateTargets(uint32 width, uint32 height, nvrhi::Format format)
+    {
+        nvrhi::TextureDesc td;
+        td.width = width;
+        td.height = height;
+        td.format = format;
+        td.isRenderTarget = true;
+        td.initialState = nvrhi::ResourceStates::RenderTarget;
+        td.keepInitialState = true;
+        td.debugName = "color";
+        color = nvrhi::createTexture(device, td);
+
+        td.format = nvrhi::Format::D24S8;
+        td.isShaderResource = false;
+        td.initialState = nvrhi::ResourceStates::DepthWrite;
+        td.debugName = "depth";
+        depth = nvrhi::createTexture(device, td);
+
+        nvrhi::FramebufferDesc fd = {
+            .colorAttachments = { { .texture = color.Get() } },
+            .depthAttachment = { .texture = depth.Get() }
+        };
+        fb = nvrhi::createFramebuffer(device, fd);
+    }
+
+    // F11 toggles full screen, Escape quits
+    void OnUpdate(const Core::FrameInfo& info) override
+    {
+        Core::Window& window = Core::Application::GetWindow();
+
+        if (Core::Input::IsKeyPressed(Core::Key::Escape))
+            Core::Application::Shutdown();
+
+        if (Core::Input::IsKeyPressed(Core::Key::F11))
+            window.ToggleScreenState();
+
+        // fps / ms in the title, twice a second
+        frames++;
+        const double time = Core::Application::GetTime();
+        const double elapsed = time - titleTime;
+        if (elapsed >= 0.5)
+        {
+            const int fps = (int)(frames / elapsed + 0.5);
+            const int us = (int)(elapsed * 1000000.0 / frames);
+            const String title = formatString("engine cube - %d fps, %d.%02d ms", fps, us / 1000, us % 1000 / 10);
+            window.SetTitle(title);
+            frames = 0;
+            titleTime = time;
+        }
+
+        if (!info.fb)
+            return;
+
+        const nvrhi::FramebufferInfoEx& backBufferInfo = nvrhi::getFramebufferInfo(info.fb);
+        const uint32 width = backBufferInfo.width;
+        const uint32 height = backBufferInfo.height;
+        const nvrhi::FramebufferDesc& backBufferDesc = nvrhi::getDesc(info.fb);
+        nvrhi::Texture* backBuffer = backBufferDesc.colorAttachments[0].texture;
+
+        if (!fb || nvrhi::getFramebufferInfo(fb).width != width || nvrhi::getFramebufferInfo(fb).height != height)
+        {
+            const nvrhi::TextureDesc& textureDesc = nvrhi::getDesc(backBuffer);
+            CreateTargets(width, height, textureDesc.format);
+        }
+
+        if (!pso)
+        {
+            nvrhi::GraphicsPipelineDesc pd;
+            pd.inputLayout = inputLayout;
+            pd.VS = shaders[0];
+            pd.PS = shaders[1];
+            pd.bindingLayouts = { bindingLayout };
+            pd.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
+            pd.renderState.depthStencilState.depthTestEnable = true;
+            pd.renderState.depthStencilState.depthWriteEnable = true;
+            pd.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Less;
+            const nvrhi::FramebufferInfoEx fbInfo = nvrhi::getFramebufferInfo(fb);
+            pso = nvrhi::createGraphicsPipeline(device, pd, fbInfo);
+        }
+
+        nvrhi::GraphicsState gs = {
+            .pipeline = pso.Get(),
+            .framebuffer = fb.Get(),
+            .bindings = { bindingSet.Get() },
+            .vertexBuffers = { { .buffer = vb.Get(), .slot = 0, .offset = 0 } },
+            .indexBuffer = { .buffer = ib.Get(), .format = nvrhi::Format::R32_UINT, .offset = 0 }
+        };
+        gs.viewport.addViewportAndScissorRect(nvrhi::Viewport((float)width, (float)height));
+
+        nvrhi::DrawArguments da;
+        da.vertexCount = c_IndexCount;
+
+        const float t = (float)time;
+        float proj[16];
         float rotY[16];
         float rotX[16];
-        float move[16];
+        float translation[16];
         float tmp[16];
         Constants constants;
+        Perspective(1.0f, (float)width / (float)height, 0.1f, 100.f, proj);
         RotationY(t, rotY);
         RotationX(t * 0.6f, rotX);
-        Translation(0.f, 0.f, 5.f, move);
+        Translation(0.f, 0.f, 5.f, translation);
         Multiply(rotY, rotX, tmp);
-        Multiply(tmp, move, constants.world);
+        Multiply(tmp, translation, constants.world);
         Multiply(constants.world, proj, constants.mvp);
         constants.lightDir[0] = 0.3f;
         constants.lightDir[1] = -0.6f;
         constants.lightDir[2] = 0.7f;
         constants.lightDir[3] = 0.f;
 
+        const nvrhi::Color clearColor(0.08f, 0.08f, 0.12f, 1.f);
+
         nvrhi::open(cl);
         nvrhi::writeBuffer(cl, cb.Get(), &constants, sizeof(constants));
-        nvrhi::clearTextureFloat(cl, tex.Get(), nvrhi::AllSubresources, clearColor);
+        nvrhi::clearTextureFloat(cl, color.Get(), nvrhi::AllSubresources, clearColor);
         nvrhi::clearDepthStencilTexture(cl, depth.Get(), nvrhi::AllSubresources, true, 1.f, false, 0);
         nvrhi::setGraphicsState(cl, gs);
         nvrhi::drawIndexed(cl, da);
+        nvrhi::copyTexture(cl, backBuffer, nvrhi::TextureSlice(), color.Get(), nvrhi::TextureSlice());
         nvrhi::close(cl);
-        nvrhi::executeCommandList(dev, cl.Get());
-
-        swap->Present(1, 0);
-
-        // fps / ms in the title, twice a second
-        frames++;
-        QueryPerformanceCounter(&now);
-        const LONGLONG ticks = now.QuadPart - last.QuadPart;
-        if (ticks >= freq.QuadPart / 2)
-        {
-            const int fps = (int)((frames * freq.QuadPart + ticks / 2) / ticks);
-            const int us = (int)(ticks * 1000000 / (freq.QuadPart * frames));
-            char title[64];
-            wsprintfA(title, "nvrhi cube - %d fps, %d.%02d ms", fps, us / 1000, us % 1000 / 10);
-            SetWindowTextA(hwnd, title);
-            frames = 0;
-            last = now;
-        }
+        nvrhi::executeCommandList(device, cl.Get());
     }
+};
 
-    return 0;
+Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineArgs args)
+{
+    Core::ApplicationDesc desc;
+    desc.windowDesc.title = "engine cube";
+    desc.windowDesc.width = 1280;
+    desc.windowDesc.height = 720;
+    desc.commandLineArgs = args;
+
+    Core::ApplicationContext* app = new Core::ApplicationContext(desc);
+    CubeLayer* layer = new CubeLayer();
+    Core::Application::PushLayer(layer);
+    return app;
 }
