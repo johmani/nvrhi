@@ -2662,6 +2662,7 @@ namespace Core {
             return 0;
         }
         case WM_SETFOCUS:
+            GetAppContext().inputWindow = &window;
             ApplyCursorClip(window);
             WINDOW_EVENT(window, WindowFocus, windowFocus, true);
             return 0;
@@ -2917,6 +2918,9 @@ namespace Core {
         WindowState* state = (WindowState*)window.platform;
         window.platform = nullptr; // no more handling of messages for this window
 
+        if (GetAppContext().inputWindow == &window)
+            GetAppContext().inputWindow = &GetAppContext().mainWindow;
+
         ClipCursor(nullptr);
         ::DestroyWindow((HWND)window.handle);
         window.handle = nullptr;
@@ -3016,10 +3020,11 @@ namespace Core {
         SwitchToFiber(g_MessageFiber);
 
         HWND active = GetActiveWindow();
-        Window& window = GetAppContext().mainWindow;
-
+        Window& mainWindow = GetAppContext().mainWindow;
         if (g_GamepadsChanged)
-            RefreshGamepads(window.platform ? &window : nullptr);
+            RefreshGamepads(mainWindow.platform ? &mainWindow : nullptr);
+
+        Window& window = *GetAppContext().inputWindow;
 
         if (!window.handle || active != (HWND)window.handle)
             return;
@@ -3068,19 +3073,19 @@ namespace Core {
 
     bool Input::IsKeyDown(const Key key)
     {
-        WindowState* state = (WindowState*)GetAppContext().mainWindow.platform;
+        WindowState* state = (WindowState*)GetAppContext().inputWindow->platform;
         return state && key < Key_Count && state->keys[key];
     }
 
     bool Input::IsMouseButtonDown(const MouseKey button)
     {
-        WindowState* state = (WindowState*)GetAppContext().mainWindow.platform;
+        WindowState* state = (WindowState*)GetAppContext().inputWindow->platform;
         return state && button < MouseKey_Count && state->mouseButtons[button];
     }
 
     Math::float2 Input::GetMousePosition()
     {
-        Window& window = GetAppContext().mainWindow;
+        Window& window = *GetAppContext().inputWindow;
         WindowState& state = *(WindowState*)window.platform;
 
         POINT point = state.virtualCursor;
@@ -3095,7 +3100,7 @@ namespace Core {
 
     void Input::SetCursorMode(Cursor::Mode mode)
     {
-        Window& window = GetAppContext().mainWindow;
+        Window& window = *GetAppContext().inputWindow;
         WindowState& state = *(WindowState*)window.platform;
         Cursor::Mode previous = window.inputData.cursor.mode;
         if (mode == previous)

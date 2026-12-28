@@ -1074,7 +1074,7 @@ namespace Core {
 
     bool Input::IsKeyPressed(const Key key)
     {
-        auto& w = GetAppContext().mainWindow;
+        auto& w = *GetAppContext().inputWindow;
         bool down = IsKeyDown(key);
         bool pressed = down && !w.inputData.keyDownPrevFrame[key];
         w.inputData.keyDownPrevFrame[key] = down;
@@ -1084,7 +1084,7 @@ namespace Core {
 
     bool Input::IsKeyReleased(const Key key)
     {
-        auto& w = GetAppContext().mainWindow;
+        auto& w = *GetAppContext().inputWindow;
         bool up = !IsKeyDown(key);
         bool released = up && !w.inputData.keyUpPrevFrame[key];
         w.inputData.keyUpPrevFrame[key] = up;
@@ -1096,7 +1096,7 @@ namespace Core {
 
     bool Input::IsMouseButtonPressed(const MouseKey button)
     {
-        auto& w = GetAppContext().mainWindow;
+        auto& w = *GetAppContext().inputWindow;
         bool down = IsMouseButtonDown(button);
         bool pressed = down && !w.inputData.mouseButtonDownPrevFrame[button];
         w.inputData.mouseButtonDownPrevFrame[button] = down;
@@ -1106,7 +1106,7 @@ namespace Core {
 
     bool Input::IsMouseButtonReleased(const MouseKey button)
     {
-        auto& w = GetAppContext().mainWindow;
+        auto& w = *GetAppContext().inputWindow;
         bool up = !IsMouseButtonDown(button);
         bool released = up && !w.inputData.mouseButtonUpPrevFrame[button];
         w.inputData.mouseButtonUpPrevFrame[button] = up;
@@ -1185,7 +1185,7 @@ namespace Core {
 
     Cursor::Mode Input::GetCursorMode()
     {
-        auto& w = GetAppContext().mainWindow;
+        auto& w = *GetAppContext().inputWindow;
         return w.inputData.cursor.mode;
     }
 

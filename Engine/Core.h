@@ -891,6 +891,7 @@ namespace Core {
         ApplicationDesc applicationDesc;
         Array<RHI::DeviceManager*> managers;
         Window mainWindow;
+        Window* inputWindow = &mainWindow; // last focused window, read by Input
        
         LayerStack layerStack;
         HashMap<Modules::ModuleHandle, Modules::ModuleData*> modules; // owned
