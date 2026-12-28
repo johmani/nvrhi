@@ -112,7 +112,7 @@ struct TriangleLayer : Core::Layer
             Core::Application::Shutdown();
 
         if (Core::Input::IsKeyPressed(Core::Key_F11))
-            window.ToggleScreenState();
+            Core::ToggleWindowFullScreen(window);
 
         double time = Core::Application::GetTime();
         if (time - titleTime >= 0.5)
@@ -120,7 +120,7 @@ struct TriangleLayer : Core::Layer
             titleTime = (float)time;
             const Core::Stats& stats = Core::Application::GetStats();
             const String title = formatString("engine triangle - %u fps", stats.FPS);
-            window.SetTitle(title);
+            Core::SetWindowTitle(window, title);
         }
 
         nvrhi::Framebuffer* target = window.framebuffer;

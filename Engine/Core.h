@@ -468,38 +468,36 @@ namespace Core {
 
     struct Window
     {
+        bool isTitleBarHit = false; // set by the app while the mouse is over its custom title bar
+
+        // Owned by the engine. Reading is fine, don't write. A window the app creates sets its own event callback
         void* handle = nullptr;
         WindowDesc desc;
+        nvrhi::Framebuffer* framebuffer = nullptr; // back buffer of the frame, only set while the layers run
+        SwapChain* swapChain = nullptr;
+        void* platform = nullptr; // owned by the platform layer
+        InputState inputData;
 #ifdef ENABLE_WINDOW_EVENTS
         WindowEventCallback eventCallback = nullptr;
         void* eventUserData = nullptr;
 #endif // ENABLE_WINDOW_EVENTS
-        InputState inputData;
-        bool isTitleBarHit = false;
-        void* platform = nullptr; // owned by the platform layer
-        SwapChain* swapChain = nullptr;
-        nvrhi::Framebuffer* framebuffer = nullptr; // back buffer of the frame, only set while the layers run
-
-        CORE_API void Destroy();
-        CORE_API void Init(const WindowDesc& windowDesc);
-        CORE_API void* GetNativeHandle();
-        CORE_API void SetTitle(StringView title);
-        CORE_API void Maximize();
-        CORE_API void Minimize();
-        CORE_API void Restore();
-        CORE_API bool IsMaximize();
-        CORE_API bool IsMinimized();
-        CORE_API bool IsFullScreen();
-        CORE_API bool ToggleScreenState();
-        CORE_API void Focus();
-        CORE_API bool IsFocused();
-        CORE_API void Show();
-        CORE_API void Hide();
-        CORE_API Math::float2 GetWindowContentScale();
-        CORE_API void UpdateEvent();
-        inline uint32 GetWidth() const { return desc.width; }
-        inline uint32 GetHeight() const { return desc.height; }
     };
+
+    CORE_API void InitWindow(Window& window, const WindowDesc& windowDesc);
+    CORE_API void DestroyWindow(Window& window);
+    CORE_API void SetWindowTitle(Window& window, StringView title);
+    CORE_API void MaximizeWindow(Window& window);
+    CORE_API void MinimizeWindow(Window& window);
+    CORE_API void RestoreWindow(Window& window);
+    CORE_API void ShowWindow(Window& window);
+    CORE_API void HideWindow(Window& window);
+    CORE_API void FocusWindow(Window& window);
+    CORE_API void ToggleWindowFullScreen(Window& window);
+    CORE_API bool IsWindowMaximized(const Window& window);
+    CORE_API bool IsWindowMinimized(const Window& window);
+    CORE_API bool IsWindowFocused(const Window& window);
+    CORE_API Math::float2 GetWindowContentScale(const Window& window);
+    CORE_API void UpdateWindowEvents(Window& window);
 
     //////////////////////////////////////////////////////////////////////////
     // RHI

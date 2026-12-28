@@ -282,7 +282,7 @@ namespace Core {
 
             blockingEventsUntilNextFrame = false;
             bool headlessDevice = applicationDesc.deviceDesc.headlessDevice;
-            bool paused = (applicationDesc.pauseOnMinimize && mainWindow.IsMinimized()) || (applicationDesc.pauseOnFocusLoss && !mainWindow.IsFocused());
+            bool paused = (applicationDesc.pauseOnMinimize && IsWindowMinimized(mainWindow)) || (applicationDesc.pauseOnFocusLoss && !IsWindowFocused(mainWindow));
 
             {
                 CORE_PROFILE_SCOPE("Frame Work");
@@ -372,7 +372,7 @@ namespace Core {
                 }
 
                 if (!headlessDevice)
-                    mainWindow.UpdateEvent();
+                    UpdateWindowEvents(mainWindow);
             }
 
             if (!paused && applicationDesc.frameRateLimit > 0)
@@ -504,7 +504,7 @@ namespace Core {
 
         if (!applicationDesc.deviceDesc.headlessDevice)
         {
-            mainWindow.Init(applicationDesc.windowDesc);
+            InitWindow(mainWindow, applicationDesc.windowDesc);
 #ifdef ENABLE_WINDOW_EVENTS
             mainWindow.eventCallback = OnEvent;
 #endif // ENABLE_WINDOW_EVENTS
@@ -583,7 +583,7 @@ namespace Core {
         modules.clear();
 
         // the swap chain must be destroyed before its device
-        mainWindow.Destroy();
+        DestroyWindow(mainWindow);
 
         for (RHI::DeviceManager* manager : managers)
         {
@@ -1003,12 +1003,12 @@ namespace Core {
         return Math::clamp(v, Math::float2(-1.0f), Math::float2(1.0f));
     }
 
-    void Window::UpdateEvent()
+    void UpdateWindowEvents(Window& window)
     {
         CORE_PROFILE_FUNCTION();
 
 #ifdef ENABLE_WINDOW_EVENTS
-        if (desc.setJoystickCallback && eventCallback)
+        if (window.desc.setJoystickCallback && window.eventCallback)
         {
             for (int idIndex = Joystick_0; idIndex < Joystick_Count; idIndex++)
             {
@@ -1022,33 +1022,33 @@ namespace Core {
                     GamepadButton button = (GamepadButton)buttonIndex;
                     bool down = state.buttons[button];
 
-                    bool pressed = down && !inputData.gamepadEventButtonDownPrevFrame[id][button];
-                    inputData.gamepadEventButtonDownPrevFrame[id][button] = down;
+                    bool pressed = down && !window.inputData.gamepadEventButtonDownPrevFrame[id][button];
+                    window.inputData.gamepadEventButtonDownPrevFrame[id][button] = down;
                     if (pressed)
                     {
                         Event event = { EventType_GamepadButtonPressed };
                         event.gamepadButtonPressed = { id, button };
-                        eventCallback(event, eventUserData);
+                        window.eventCallback(event, window.eventUserData);
                     }
 
-                    bool released = !down && !inputData.gamepadEventButtonUpPrevFrame[id][button];
-                    inputData.gamepadEventButtonUpPrevFrame[id][button] = !down;
+                    bool released = !down && !window.inputData.gamepadEventButtonUpPrevFrame[id][button];
+                    window.inputData.gamepadEventButtonUpPrevFrame[id][button] = !down;
                     if (released)
                     {
                         Event event = { EventType_GamepadButtonReleased };
                         event.gamepadButtonReleased = { id, button };
-                        eventCallback(event, eventUserData);
+                        window.eventCallback(event, window.eventUserData);
                     }
                 }
 
-                auto sendAxis = [this, id](GamepadAxis axis, Math::float2 value) {
+                auto sendAxis = [&window, id](GamepadAxis axis, Math::float2 value) {
 
-                    value = ApplyDeadZone(value, inputData.deadZone);
+                    value = ApplyDeadZone(value, window.inputData.deadZone);
                     if (Math::length(value) > 0)
                     {
                         Event event = { EventType_GamepadAxisMoved };
                         event.gamepadAxisMoved = { id, axis, value.x, value.y };
-                        eventCallback(event, eventUserData);
+                        window.eventCallback(event, window.eventUserData);
                     }
                     };
 

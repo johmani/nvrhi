@@ -2618,7 +2618,7 @@ namespace Core {
                 Application::Shutdown();
 #endif // ENABLE_WINDOW_EVENTS
             }
-            return 0; // the window is destroyed by Window::Destroy
+            return 0; // the window is destroyed by DestroyWindow(Window&)
         case WM_SIZE:
         {
             if (!state.ready)
@@ -2810,13 +2810,13 @@ namespace Core {
         }
     }
 
-    void Window::Init(const WindowDesc& windowDesc)
+    void InitWindow(Window& window, const WindowDesc& windowDesc)
     {
         CORE_PROFILE_FUNCTION();
 
-        desc = windowDesc;
+        window.desc = windowDesc;
 
-        SetProcessDpiAwarenessContext(desc.perMonitorDPIAware ? DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 : DPI_AWARENESS_CONTEXT_UNAWARE);
+        SetProcessDpiAwarenessContext(window.desc.perMonitorDPIAware ? DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 : DPI_AWARENESS_CONTEXT_UNAWARE);
 
         HINSTANCE instance = GetModuleHandleW(nullptr);
 
@@ -2843,7 +2843,7 @@ namespace Core {
         }
 
         WindowState* state = new WindowState();
-        platform = state;
+        window.platform = state;
 
         POINT origin = { 0, 0 };
         HMONITOR monitor = MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
@@ -2856,70 +2856,70 @@ namespace Core {
         UINT dpi = GetMonitorDpi(monitor);
         float scale = dpi / (float)USER_DEFAULT_SCREEN_DPI;
 
-        if (desc.width == 0 || desc.height == 0)
+        if (window.desc.width == 0 || window.desc.height == 0)
         {
-            desc.width = int(monitorWidth * desc.sizeRatio / scale);
-            desc.height = int(monitorHeight * desc.sizeRatio / scale);
+            window.desc.width = int(monitorWidth * window.desc.sizeRatio / scale);
+            window.desc.height = int(monitorHeight * window.desc.sizeRatio / scale);
         }
 
-        float sizeScale = desc.scaleToMonitor ? scale : 1.0f;
-        int width = int(desc.width * sizeScale);
-        int height = int(desc.height * sizeScale);
-        ClientToWindowSize(desc, dpi, width, height);
+        float sizeScale = window.desc.scaleToMonitor ? scale : 1.0f;
+        int width = int(window.desc.width * sizeScale);
+        int height = int(window.desc.height * sizeScale);
+        ClientToWindowSize(window.desc, dpi, width, height);
 
-        int x = desc.centered ? area.left + (monitorWidth - width) / 2 : CW_USEDEFAULT;
-        int y = desc.centered ? area.top + (monitorHeight - height) / 2 : CW_USEDEFAULT;
+        int x = window.desc.centered ? area.left + (monitorWidth - width) / 2 : CW_USEDEFAULT;
+        int y = window.desc.centered ? area.top + (monitorHeight - height) / 2 : CW_USEDEFAULT;
 
         Array<wchar_t> title;
-        ToWide(desc.title, title);
+        ToWide(window.desc.title, title);
 
-        DWORD style = GetStyle(desc);
-        HWND hWnd = CreateWindowExW(WS_EX_APPWINDOW, c_WindowClassName, title.data(), style, x, y, width, height, nullptr, nullptr, instance, this);
+        DWORD style = GetStyle(window.desc);
+        HWND hWnd = CreateWindowExW(WS_EX_APPWINDOW, c_WindowClassName, title.data(), style, x, y, width, height, nullptr, nullptr, instance, &window);
         ASSERT(hWnd);
         ++g_WindowCount;
 
         // recalculate the frame, the first WM_NCCALCSIZE does not remove the caption
         SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-        UpdateTheme(*this);
+        UpdateTheme(window);
 
-        if (desc.fullScreen)
-            SetFullScreen(*this, true);
+        if (window.desc.fullScreen)
+            SetFullScreen(window, true);
 
         state->ready = true;
-        state->showMaximized = desc.maximized && !desc.fullScreen;
+        state->showMaximized = window.desc.maximized && !window.desc.fullScreen;
 
-        if (desc.startVisible)
-            Show();
+        if (window.desc.startVisible)
+            ShowWindow(window);
 
         int clientWidth, clientHeight;
         GetWindowClientSize(hWnd, clientWidth, clientHeight);
-        desc.width = clientWidth;
-        desc.height = clientHeight;
-        desc.swapChainDesc.backBufferWidth = clientWidth;
-        desc.swapChainDesc.backBufferHeight = clientHeight;
+        window.desc.width = clientWidth;
+        window.desc.height = clientHeight;
+        window.desc.swapChainDesc.backBufferWidth = clientWidth;
+        window.desc.swapChainDesc.backBufferHeight = clientHeight;
 
-        // events start after creation, the application sets its callback after Init returns
-        state->dispatch = desc.setCallbacks;
-        if (desc.setCallbacks)
+        // events start after creation, the application sets its callback after InitWindow returns
+        state->dispatch = window.desc.setCallbacks;
+        if (window.desc.setCallbacks)
             DragAcceptFiles(hWnd, TRUE);
     }
 
-    void Window::Destroy()
+    void DestroyWindow(Window& window)
     {
         CORE_PROFILE_FUNCTION();
 
-        delete swapChain;
-        swapChain = nullptr;
+        delete window.swapChain;
+        window.swapChain = nullptr;
 
-        if (!handle)
+        if (!window.handle)
             return;
 
-        WindowState* state = (WindowState*)platform;
-        platform = nullptr; // no more handling of messages for this window
+        WindowState* state = (WindowState*)window.platform;
+        window.platform = nullptr; // no more handling of messages for this window
 
         ClipCursor(nullptr);
-        DestroyWindow((HWND)handle);
-        handle = nullptr;
+        ::DestroyWindow((HWND)window.handle);
+        window.handle = nullptr;
         delete state;
 
         if (--g_WindowCount == 0)
@@ -2932,78 +2932,74 @@ namespace Core {
         }
     }
 
-    void Window::SetTitle(StringView title)
+    void SetWindowTitle(Window& window, StringView title)
     {
-        if (desc.title == title)
+        if (window.desc.title == title)
             return;
 
-        desc.title = String(title);
+        window.desc.title = String(title);
 
         Array<wchar_t> wide;
         ToWide(title, wide);
-        SetWindowTextW((HWND)handle, wide.data());
+        SetWindowTextW((HWND)window.handle, wide.data());
     }
 
-    void* Window::GetNativeHandle() { return handle; }
-
-    void Window::Maximize()
+    void MaximizeWindow(Window& window)
     {
         CORE_PROFILE_FUNCTION();
-        ShowWindow((HWND)handle, SW_MAXIMIZE);
+        ::ShowWindow((HWND)window.handle, SW_MAXIMIZE);
     }
 
-    void Window::Minimize()
+    void MinimizeWindow(Window& window)
     {
         CORE_PROFILE_FUNCTION();
-        ShowWindow((HWND)handle, SW_MINIMIZE);
+        ::ShowWindow((HWND)window.handle, SW_MINIMIZE);
     }
 
-    void Window::Restore()
+    void RestoreWindow(Window& window)
     {
         CORE_PROFILE_FUNCTION();
-        ShowWindow((HWND)handle, SW_RESTORE);
+        ::ShowWindow((HWND)window.handle, SW_RESTORE);
     }
 
-    bool Window::IsMaximize() { return IsZoomed((HWND)handle); }
-    bool Window::IsMinimized() { return IsIconic((HWND)handle); }
-    bool Window::IsFullScreen() { return desc.fullScreen; }
-    bool Window::IsFocused() { return GetActiveWindow() == (HWND)handle; }
+    bool IsWindowMaximized(const Window& window) { return IsZoomed((HWND)window.handle); }
+    bool IsWindowMinimized(const Window& window) { return IsIconic((HWND)window.handle); }
+    bool IsWindowFocused(const Window& window) { return GetActiveWindow() == (HWND)window.handle; }
 
-    bool Window::ToggleScreenState()
+    void ToggleWindowFullScreen(Window& window)
     {
         CORE_PROFILE_FUNCTION();
-        SetFullScreen(*this, !desc.fullScreen);
-        return true;
+        SetFullScreen(window, !window.desc.fullScreen);
     }
 
-    void Window::Focus()
+    void FocusWindow(Window& window)
     {
         CORE_PROFILE_FUNCTION();
-        BringWindowToTop((HWND)handle);
-        SetForegroundWindow((HWND)handle);
-        SetFocus((HWND)handle);
+        BringWindowToTop((HWND)window.handle);
+        SetForegroundWindow((HWND)window.handle);
+        SetFocus((HWND)window.handle);
     }
 
-    void Window::Show()
+    void ShowWindow(Window& window)
     {
         CORE_PROFILE_FUNCTION();
 
-        WindowState& state = *(WindowState*)platform;
-        ShowWindow((HWND)handle, state.showMaximized ? SW_SHOWMAXIMIZED : SW_SHOW);
+        WindowState& state = *(WindowState*)window.platform;
+        ::ShowWindow((HWND)window.handle, state.showMaximized ? SW_SHOWMAXIMIZED : SW_SHOW);
         state.showMaximized = false;
     }
 
-    void Window::Hide()
+    void HideWindow(Window& window)
     {
         CORE_PROFILE_FUNCTION();
-        ShowWindow((HWND)handle, SW_HIDE);
+        ::ShowWindow((HWND)window.handle, SW_HIDE);
     }
 
-    Math::float2 Window::GetWindowContentScale()
+    Math::float2 GetWindowContentScale(const Window& window)
     {
         CORE_PROFILE_FUNCTION();
 
-        float scale = GetDpiForWindow((HWND)handle) / (float)USER_DEFAULT_SCREEN_DPI;
+        float scale = GetDpiForWindow((HWND)window.handle) / (float)USER_DEFAULT_SCREEN_DPI;
         return { scale, scale };
     }
 
@@ -3223,7 +3219,7 @@ static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<P
             dialog->GetOptions(&current);
             dialog->SetOptions(current | options | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR);
 
-            result = dialog->Show((HWND)Core::Application::GetWindow().GetNativeHandle());
+            result = dialog->Show((HWND)Core::Application::GetWindow().handle);
 
             Microsoft::WRL::ComPtr<IShellItem> item;
             if (SUCCEEDED(result))
