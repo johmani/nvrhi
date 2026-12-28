@@ -482,8 +482,15 @@ namespace Core {
         WindowEventCallback eventCallback = nullptr;
         void* eventUserData = nullptr;
 #endif // ENABLE_WINDOW_EVENTS
+
+        // the engine and Win32 keep the address of an open window
+        Window() {}
+        Window(const Window&) = delete;
+        Window& operator=(const Window&) = delete;
+        ~Window() { ASSERT(!handle); }
     };
 
+    // don't open or close windows from an event callback
     CORE_API void InitWindow(Window& window, const WindowDesc& windowDesc);
     CORE_API void DestroyWindow(Window& window);
     CORE_API void SetWindowTitle(Window& window, StringView title);
