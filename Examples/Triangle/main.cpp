@@ -37,8 +37,6 @@ struct TriangleLayer : Core::Layer
 
         Core::InitWindow(tool, desc);
         tool.eventCallback = OnToolEvent;
-        Core::RHI::DeviceManager* manager = Core::RHI::GetDeviceManager();
-        tool.swapChain = manager->CreateSwapChain(tool.desc.swapChainDesc, tool.handle);
     }
 
     void OnDetach() override
@@ -178,15 +176,8 @@ struct TriangleLayer : Core::Layer
         if (window.framebuffer)
             Draw(window.framebuffer, nvrhi::Color(0.08f, 0.08f, 0.12f, 1.f));
 
-        if (tool.handle && !Core::IsWindowMinimized(tool) && tool.swapChain)
-        {
-            tool.swapChain->UpdateSize();
-            if (tool.swapChain->BeginFrame())
-            {
-                Draw(tool.swapChain->GetCurrentFramebuffer(), nvrhi::Color(0.12f, 0.2f, 0.12f, 1.f));
-                tool.swapChain->Present();
-            }
-        }
+        if (tool.framebuffer)
+            Draw(tool.framebuffer, nvrhi::Color(0.12f, 0.2f, 0.12f, 1.f));
     }
 
     void Draw(nvrhi::Framebuffer* target, const nvrhi::Color& clearColor)

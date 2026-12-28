@@ -2906,12 +2906,30 @@ namespace Core {
         state->dispatch = window.desc.setCallbacks;
         if (window.desc.setCallbacks)
             DragAcceptFiles(hWnd, TRUE);
+
+        ApplicationContext& context = GetAppContext();
+        context.windows.push_back(&window);
+
+        // the main window is created before the device, the application creates its swap chain
+        if (!context.managers.empty())
+            window.swapChain = RHI::GetDeviceManager()->CreateSwapChain(window.desc.swapChainDesc, window.handle);
     }
 
     void DestroyWindow(Window& window)
     {
         CORE_PROFILE_FUNCTION();
 
+        Array<Window*>& windows = GetAppContext().windows;
+        for (size_t i = 0; i < windows.size(); i++)
+        {
+            if (windows[i] == &window)
+            {
+                windows.erase(i);
+                break;
+            }
+        }
+
+        window.framebuffer = nullptr;
         delete window.swapChain;
         window.swapChain = nullptr;
 

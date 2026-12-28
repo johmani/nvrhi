@@ -282,7 +282,16 @@ namespace Core {
 
             blockingEventsUntilNextFrame = false;
             bool headlessDevice = applicationDesc.deviceDesc.headlessDevice;
-            bool paused = (applicationDesc.pauseOnMinimize && IsWindowMinimized(mainWindow)) || (applicationDesc.pauseOnFocusLoss && !IsWindowFocused(mainWindow));
+            bool minimized = !windows.empty();
+            bool focused = windows.empty();
+            for (Window* window : windows)
+            {
+                if (!IsWindowMinimized(*window))
+                    minimized = false;
+                if (IsWindowFocused(*window))
+                    focused = true;
+            }
+            bool paused = (applicationDesc.pauseOnMinimize && minimized) || (applicationDesc.pauseOnFocusLoss && !focused);
 
             {
                 CORE_PROFILE_SCOPE("Frame Work");
@@ -314,18 +323,15 @@ namespace Core {
 
                 if (!paused)
                 {
-                    if (!headlessDevice)
+                    for (Window* window : windows)
                     {
-                        auto sc = GetAppContext().mainWindow.swapChain;
+                        SwapChain* sc = window->swapChain;
+                        if (!sc || IsWindowMinimized(*window))
+                            continue;
 
-                        if (sc)
-                        {
-                            sc->UpdateSize();
-                            if (sc->BeginFrame())
-                            {
-                                mainWindow.framebuffer = sc->GetCurrentFramebuffer();
-                            }
-                        }
+                        sc->UpdateSize();
+                        if (sc->BeginFrame())
+                            window->framebuffer = sc->GetCurrentFramebuffer();
                     }
 
                     {
@@ -352,17 +358,17 @@ namespace Core {
                             layer->OnEnd(timestep);
                     }
 
-                    // Present and resizing change the back buffers
-                    mainWindow.framebuffer = nullptr;
-
-                    if (!headlessDevice)
                     {
                         BUILTIN_PROFILE_CPU("Present");
 
-                        auto sc = GetAppContext().mainWindow.swapChain;
-                        if (sc)
+                        // Present and resizing change the back buffers
+                        for (Window* window : windows)
                         {
-                            sc->Present();
+                            if (!window->framebuffer)
+                                continue;
+
+                            window->framebuffer = nullptr;
+                            window->swapChain->Present();
                         }
                     }
                 }
