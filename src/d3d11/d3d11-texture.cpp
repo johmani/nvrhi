@@ -254,7 +254,7 @@ namespace nvrhi
     
     StagingTextureHandle createStagingTexture(Device* device, const TextureDesc& d, CpuAccessMode cpuAccess)
     {
-        CORE_ASSERT(cpuAccess != CpuAccessMode::None);
+        ASSERT(cpuAccess != CpuAccessMode::None);
         StagingTexture *ret = new StagingTexture();
         ret->texture = device->createStagingBackingTexture(d, cpuAccess);
         ret->cpuAccess = cpuAccess;
@@ -266,8 +266,8 @@ namespace nvrhi
 
 #ifdef _DEBUG
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
-        CORE_ASSERT(!formatInfo.hasDepth && !formatInfo.hasStencil);
-        CORE_ASSERT(texture->desc.isUAV || texture->desc.isRenderTarget);
+        ASSERT(!formatInfo.hasDepth && !formatInfo.hasStencil);
+        ASSERT(texture->desc.isUAV || texture->desc.isRenderTarget);
 #endif
 
         subresources = subresources.resolve(texture->desc, false);
@@ -304,8 +304,8 @@ namespace nvrhi
 
 #ifdef _DEBUG
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
-        CORE_ASSERT(texture->desc.isRenderTarget);
-        CORE_ASSERT(formatInfo.hasDepth || formatInfo.hasStencil);
+        ASSERT(texture->desc.isRenderTarget);
+        ASSERT(formatInfo.hasDepth || formatInfo.hasStencil);
 #endif
 
         subresources = subresources.resolve(texture->desc, false);
@@ -330,9 +330,9 @@ namespace nvrhi
     {
         const FormatInfo& formatInfo = getFormatInfo(texture->desc.format);
 #ifdef _DEBUG
-        CORE_ASSERT(!formatInfo.hasDepth && !formatInfo.hasStencil);
-        CORE_ASSERT(texture->desc.isUAV || texture->desc.isRenderTarget);
-        CORE_ASSERT(formatInfo.blockSize == 1);
+        ASSERT(!formatInfo.hasDepth && !formatInfo.hasStencil);
+        ASSERT(texture->desc.isUAV || texture->desc.isRenderTarget);
+        ASSERT(formatInfo.blockSize == 1);
 #endif
 
         Format interpretFormat = texture->desc.format;
@@ -421,8 +421,8 @@ namespace nvrhi
         auto resolvedSrcSlice = srcSlice.resolve(srcDesc);
         auto resolvedDstSlice = dstSlice.resolve(dstDesc);
 
-        CORE_ASSERT(resolvedDstSlice.width == resolvedSrcSlice.width);
-        CORE_ASSERT(resolvedDstSlice.height == resolvedSrcSlice.height);
+        ASSERT(resolvedDstSlice.width == resolvedSrcSlice.width);
+        ASSERT(resolvedDstSlice.height == resolvedSrcSlice.height);
 
         UINT srcSubresource = D3D11CalcSubresource(resolvedSrcSlice.mipLevel, resolvedSrcSlice.arraySlice, srcDesc.mipLevels);
         UINT dstSubresource = D3D11CalcSubresource(resolvedDstSlice.mipLevel, resolvedDstSlice.arraySlice, dstDesc.mipLevels);
@@ -492,9 +492,9 @@ namespace nvrhi
 
     void * mapStagingTexture(Device* device, StagingTexture* stagingTexture, const TextureSlice& slice, CpuAccessMode cpuAccess, size_t *outRowPitch)
     {
-        CORE_ASSERT(slice.x == 0);
-        CORE_ASSERT(slice.y == 0);
-        CORE_ASSERT(cpuAccess != CpuAccessMode::None);
+        ASSERT(slice.x == 0);
+        ASSERT(slice.y == 0);
+        ASSERT(cpuAccess != CpuAccessMode::None);
 
         Texture *t = stagingTexture->texture;
         auto resolvedSlice = slice.resolve(t->desc);
@@ -503,12 +503,12 @@ namespace nvrhi
         switch(cpuAccess)  // NOLINT(clang-diagnostic-switch-enum)
         {
             case CpuAccessMode::Read:
-                CORE_ASSERT(stagingTexture->cpuAccess == CpuAccessMode::Read);
+                ASSERT(stagingTexture->cpuAccess == CpuAccessMode::Read);
                 mapType = D3D11_MAP_READ;
                 break;
 
             case CpuAccessMode::Write:
-                CORE_ASSERT(stagingTexture->cpuAccess == CpuAccessMode::Write);
+                ASSERT(stagingTexture->cpuAccess == CpuAccessMode::Write);
                 mapType = D3D11_MAP_WRITE;
                 break;
 
@@ -532,7 +532,7 @@ namespace nvrhi
 
     void unmapStagingTexture(Device* device, StagingTexture* t)
     {
-        CORE_ASSERT(t->mappedSubresource != UINT(-1));
+        ASSERT(t->mappedSubresource != UINT(-1));
         device->m_Context.immediateContext->Unmap(t->texture->resource, t->mappedSubresource);
         t->mappedSubresource = UINT(-1);
     }

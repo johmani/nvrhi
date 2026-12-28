@@ -14,7 +14,7 @@
 #include "stb_image_write.h"
 #endif
 
-#if defined(CORE_PLATFORM_WINDOWS)
+#if defined(PLATFORM_WINDOWS)
 
 
 
@@ -23,12 +23,12 @@
 #pragma comment(lib, "winmm.lib")
 
 #endif
-#if defined(CORE_PLATFORM_LINUX)
+#if defined(PLATFORM_LINUX)
 #  include <unistd.h>
 #  include <time.h>
 #endif
 
-#if defined(CORE_PLATFORM_WINDOWS) && CORE_FORCE_DISCRETE_GPU
+#if defined(PLATFORM_WINDOWS) && FORCE_DISCRETE_GPU
 extern "C"
 {
     // Declaring this symbol makes the OS run the app on the discrete GPU on NVIDIA Optimus laptops by default
@@ -50,7 +50,7 @@ namespace Core {
     static Mutex s_Mutex;
     static char s_ClientName[64] = {};
 
-#ifdef CORE_PLATFORM_WINDOWS
+#ifdef PLATFORM_WINDOWS
     constexpr const char* c_NewLine = "\r\n";
 #else
     constexpr const char* c_NewLine = "\n";
@@ -61,7 +61,7 @@ namespace Core {
         static const char* levels[] = { "trace", "info", "warning", "error", "critical" };
         static const char* colors[] = { "\033[37m", "\033[32m", "\033[33m\033[1m", "\033[31m\033[1m", "\033[1m\033[41m" };
 
-#ifdef CORE_PLATFORM_WINDOWS
+#ifdef PLATFORM_WINDOWS
         SYSTEMTIME now;
         GetLocalTime(&now);
         String time = formatString("%02u:%02u:%02u", now.wHour, now.wMinute, now.wSecond);
@@ -87,7 +87,7 @@ namespace Core {
 
     void Log::Init(StringView client)
     {
-#ifdef CORE_PLATFORM_WINDOWS
+#ifdef PLATFORM_WINDOWS
         HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
         DWORD mode;
         if (GetConsoleMode(h, &mode))
@@ -134,7 +134,7 @@ namespace Core {
 
     void LayerStack::PushLayer(Layer* layer)
     {
-        CORE_ASSERT(layer);
+        ASSERT(layer);
 
         layers.insert(layerInsertIndex, layer);
         layerInsertIndex++;
@@ -143,7 +143,7 @@ namespace Core {
 
     void LayerStack::PushOverlay(Layer* overlay)
     {
-        CORE_ASSERT(overlay);
+        ASSERT(overlay);
 
         layers.push_back(overlay);
         overlay->OnAttach();
@@ -151,7 +151,7 @@ namespace Core {
 
     void LayerStack::PopLayer(Layer* layer)
     {
-        CORE_ASSERT(layer);
+        ASSERT(layer);
 
         for (uint32 i = 0; i < layerInsertIndex; i++)
         {
@@ -167,7 +167,7 @@ namespace Core {
 
     void LayerStack::PopOverlay(Layer* overlay)
     {
-        CORE_ASSERT(overlay);
+        ASSERT(overlay);
 
         for (size_t i = layerInsertIndex; i < layers.size(); i++)
         {
@@ -257,7 +257,7 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
-#ifdef CORE_PLATFORM_WINDOWS
+#ifdef PLATFORM_WINDOWS
         struct TimePeriod 
         { 
             TimePeriod() { timeBeginPeriod(1); } 
@@ -436,7 +436,7 @@ namespace Core {
         return PCG32(seeds[0], seeds[1]);
     }
 
-#ifdef CORE_NO_CRT
+#ifdef NO_CRT
     // thread_local needs the C runtime, so each thread's generator lives in a fiber local slot
     static void WINAPI FreeGenerator(void* generator) { memFree(generator); }
     static const DWORD s_GeneratorSlot = FlsAlloc(FreeGenerator);
@@ -616,7 +616,7 @@ namespace Core {
         {
             auto& c = GetAppContext();
             LockGuard lock(c.mainThreadQueueMutex);
-            CORE_ASSERT(function);
+            ASSERT(function);
             c.mainThreadQueue.push({ function, userData });
         }
     }
@@ -1692,7 +1692,7 @@ namespace Core {
                 return false;
 
             size_t size = data.size();
-#ifdef CORE_PLATFORM_WINDOWS
+#ifdef PLATFORM_WINDOWS
             // line endings become "\n"
             size = 0;
             for (size_t i = 0; i < data.size(); i++)

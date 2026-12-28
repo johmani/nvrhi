@@ -11,18 +11,35 @@
 // Assert
 //////////////////////////////////////////////////////////////////////////
 
-#ifdef NDEBUG
-#define CORE_ASSERT(...) ((void)0)
+#if defined(_MSC_VER)
+extern "C" void __debugbreak(void);
+#define DEBUGBREAK() __debugbreak()
+#elif defined(__MINGW32__)
+#include <intrin.h>
+#define DEBUGBREAK() __debugbreak()
 #else
-void coreAssertFail(const char* expression, const char* file, int line);
-#define CORE_ASSERT(...) ((__VA_ARGS__) ? (void)0 : coreAssertFail(#__VA_ARGS__, __FILE__, __LINE__))
+#include <signal.h>
+#define DEBUGBREAK() raise(SIGTRAP)
+#endif
+
+// Off in Dist only
+#ifndef BUILD_DIST
+#define ENABLE_ASSERTS
+#endif
+
+// ASSERT(expression) or ASSERT(expression, "message")
+#ifdef ENABLE_ASSERTS
+void coreAssertFail(const char* expression, const char* file, int line, const char* message = nullptr);
+#define ASSERT(expression, ...) ((expression) ? (void)0 : coreAssertFail(#expression, __FILE__, __LINE__, ##__VA_ARGS__))
+#else
+#define ASSERT(...) ((void)0)
 #endif
 
 // For code that cannot be reached
 #ifdef _MSC_VER
-#define CORE_UNREACHABLE() __assume(0)
+#define UNREACHABLE() __assume(0)
 #else
-#define CORE_UNREACHABLE() __builtin_unreachable()
+#define UNREACHABLE() __builtin_unreachable()
 #endif
 
 //////////////////////////////////////////////////////////////////////////
@@ -186,7 +203,7 @@ struct Thread
     Thread() {}
     Thread(const Thread&) = delete;
     Thread& operator=(const Thread&) = delete;
-    ~Thread() { CORE_ASSERT(!handle); }
+    ~Thread() { ASSERT(!handle); }
 
     void start(void (*inFunction)(void*), void* inUserData);
     void join(); // does nothing if not started
@@ -198,7 +215,7 @@ uint32 hardwareThreadCount();
 // Memory
 //////////////////////////////////////////////////////////////////////////
 
-#ifdef CORE_NO_CRT
+#ifdef NO_CRT
 extern "C"
 {
     void* memcpy(void*, const void*, size_t);
@@ -350,19 +367,19 @@ struct Array
     T* end() { return m_data + m_size; }
     const T* begin() const { return m_data; }
     const T* end() const { return m_data + m_size; }
-    T& front() { CORE_ASSERT(m_size > 0); return m_data[0]; }
-    const T& front() const { CORE_ASSERT(m_size > 0); return m_data[0]; }
-    T& back() { CORE_ASSERT(m_size > 0); return m_data[m_size - 1]; }
-    const T& back() const { CORE_ASSERT(m_size > 0); return m_data[m_size - 1]; }
-    T& operator[](size_t i) { CORE_ASSERT(i < m_size); return m_data[i]; }
-    const T& operator[](size_t i) const { CORE_ASSERT(i < m_size); return m_data[i]; }
+    T& front() { ASSERT(m_size > 0); return m_data[0]; }
+    const T& front() const { ASSERT(m_size > 0); return m_data[0]; }
+    T& back() { ASSERT(m_size > 0); return m_data[m_size - 1]; }
+    const T& back() const { ASSERT(m_size > 0); return m_data[m_size - 1]; }
+    T& operator[](size_t i) { ASSERT(i < m_size); return m_data[i]; }
+    const T& operator[](size_t i) const { ASSERT(i < m_size); return m_data[i]; }
 
     void reserve(size_t n)
     {
         static_assert(alignof(T) <= 16, "Array: over-aligned types are not supported");
         if (n <= m_capacity)
             return;
-        CORE_ASSERT(n <= (size_t)-1 / sizeof(T));
+        ASSERT(n <= (size_t)-1 / sizeof(T));
         T* p = (T*)memAlloc(n * sizeof(T));
         for (size_t i = 0; i < m_size; i++)
         {
@@ -408,14 +425,14 @@ struct Array
 
     void pop_back()
     {
-        CORE_ASSERT(m_size > 0);
+        ASSERT(m_size > 0);
         m_data[--m_size].~T();
     }
 
     // value is taken by copy, so it may refer to an element of this array
     void insert(size_t index, T value)
     {
-        CORE_ASSERT(index <= m_size);
+        ASSERT(index <= m_size);
         push_back(::move(value));
         for (size_t i = m_size - 1; i > index; i--)
             ::swap(m_data[i], m_data[i - 1]);
@@ -423,7 +440,7 @@ struct Array
 
     void erase(size_t index)
     {
-        CORE_ASSERT(index < m_size);
+        ASSERT(index < m_size);
         for (size_t i = index + 1; i < m_size; i++)
             m_data[i - 1] = ::move(m_data[i]);
         pop_back();
@@ -523,10 +540,10 @@ struct Queue
     size_t size() const { return m_size; }
     size_t capacity() const { return m_capacity; }
     bool empty() const { return m_size == 0; }
-    T& front() { CORE_ASSERT(m_size > 0); return m_data[m_head]; }
-    const T& front() const { CORE_ASSERT(m_size > 0); return m_data[m_head]; }
-    T& back() { CORE_ASSERT(m_size > 0); return m_data[slot(m_size - 1)]; }
-    const T& back() const { CORE_ASSERT(m_size > 0); return m_data[slot(m_size - 1)]; }
+    T& front() { ASSERT(m_size > 0); return m_data[m_head]; }
+    const T& front() const { ASSERT(m_size > 0); return m_data[m_head]; }
+    T& back() { ASSERT(m_size > 0); return m_data[slot(m_size - 1)]; }
+    const T& back() const { ASSERT(m_size > 0); return m_data[slot(m_size - 1)]; }
 
     // v is copied before growing, so it may refer to an element of this queue
     void push(const T& v)
@@ -552,7 +569,7 @@ struct Queue
 
     void pop()
     {
-        CORE_ASSERT(m_size > 0);
+        ASSERT(m_size > 0);
         // destroyed on return, when the queue is consistent again
         T removed(::move(m_data[m_head]));
         m_data[m_head].~T();
@@ -617,7 +634,7 @@ struct StaticArray
     StaticArray(size_t size)
         : current_size(size)
     {
-        CORE_ASSERT(size <= max_elements);
+        ASSERT(size <= max_elements);
     }
 
     StaticArray(std::initializer_list<T> il)
@@ -629,13 +646,13 @@ struct StaticArray
 
     reference operator[] (size_type pos)
     {
-        CORE_ASSERT(pos < current_size);
+        ASSERT(pos < current_size);
         return m_data[pos];
     }
 
     const_reference operator[] (size_type pos) const
     {
-        CORE_ASSERT(pos < current_size);
+        ASSERT(pos < current_size);
         return m_data[pos];
     }
 
@@ -673,27 +690,27 @@ struct StaticArray
 
     void push_back(const T& value) noexcept
     {
-        CORE_ASSERT(current_size < max_elements);
+        ASSERT(current_size < max_elements);
         *(data() + current_size) = value;
         current_size++;
     }
 
     void push_back(T&& value) noexcept
     {
-        CORE_ASSERT(current_size < max_elements);
+        ASSERT(current_size < max_elements);
         *(data() + current_size) = ::move(value);
         current_size++;
     }
 
     void pop_back() noexcept
     {
-        CORE_ASSERT(current_size > 0);
+        ASSERT(current_size > 0);
         current_size--;
     }
 
     void resize(size_type new_size) noexcept
     {
-        CORE_ASSERT(new_size <= max_elements);
+        ASSERT(new_size <= max_elements);
 
         if (current_size > new_size)
         {
@@ -711,7 +728,7 @@ struct StaticArray
 
     reference emplace_back() noexcept
     {
-        CORE_ASSERT(current_size < max_elements);
+        ASSERT(current_size < max_elements);
         ++current_size;
         back() = T{};
         return back();
@@ -926,16 +943,16 @@ struct StringView
 
     StringView() {}
     StringView(const char* s) : m_data(s), m_size(s ? strlen(s) : 0) {}
-    StringView(const char* s, size_t n) : m_data(s), m_size(n) { CORE_ASSERT(s || n == 0); }
+    StringView(const char* s, size_t n) : m_data(s), m_size(n) { ASSERT(s || n == 0); }
 
     const char* data() const { return m_data; }
     size_t size() const { return m_size; }
     bool empty() const { return m_size == 0; }
     const char* begin() const { return m_data; }
     const char* end() const { return m_data + m_size; }
-    char front() const { CORE_ASSERT(m_size > 0); return m_data[0]; }
-    char back() const { CORE_ASSERT(m_size > 0); return m_data[m_size - 1]; }
-    char operator[](size_t i) const { CORE_ASSERT(i < m_size); return m_data[i]; }
+    char front() const { ASSERT(m_size > 0); return m_data[0]; }
+    char back() const { ASSERT(m_size > 0); return m_data[m_size - 1]; }
+    char operator[](size_t i) const { ASSERT(i < m_size); return m_data[i]; }
 
     // pos and n are clamped to the view
     StringView substr(size_t pos, size_t n = npos) const
@@ -974,7 +991,7 @@ struct String
 
     String(const char* s, size_t n)
     {
-        CORE_ASSERT(s || n == 0);
+        ASSERT(s || n == 0);
         assign(s, n);
     }
 
@@ -1171,7 +1188,7 @@ struct HashMap
     const V& at(const K& key) const
     {
         const Entry* e = find(key);
-        CORE_ASSERT(e != end());
+        ASSERT(e != end());
         return e->second;
     }
 

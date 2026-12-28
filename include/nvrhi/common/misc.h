@@ -47,8 +47,8 @@ namespace nvrhi
 
     template<typename T, typename U> [[nodiscard]] uint32 arrayDifferenceMask(const T& a, const U& b)
     {
-        CORE_ASSERT(a.size() <= 32);
-        CORE_ASSERT(b.size() <= 32);
+        ASSERT(a.size() <= 32);
+        ASSERT(b.size() <= 32);
 
         if (a.size() != b.size())
             return ~0u;
@@ -77,7 +77,7 @@ namespace nvrhi
 #if defined(_DEBUG) && (defined(_CPPRTTI) || defined(__GXX_RTTI))
         if (!u) return nullptr;
         T t = dynamic_cast<T>(u);
-        if (!t) CORE_ASSERT(!"Invalid type cast");  // NOLINT(clang-diagnostic-string-conversion)
+        if (!t) ASSERT(!"Invalid type cast");  // NOLINT(clang-diagnostic-string-conversion)
         return t;
 #else
         return static_cast<T>(u);

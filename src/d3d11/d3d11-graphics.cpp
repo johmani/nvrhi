@@ -38,7 +38,7 @@ namespace nvrhi
         
         for(auto colorAttachment : desc.colorAttachments)
         {
-            CORE_ASSERT(colorAttachment.valid());
+            ASSERT(colorAttachment.valid());
             ret->RTVs.push_back(device->getRTVForAttachment(colorAttachment));
         }
 
@@ -307,7 +307,7 @@ namespace nvrhi
                 if (binding.slot >= c_MaxVertexAttributes)
                     continue;
                 
-                CORE_ASSERT(binding.offset <= c_MaxUint32);
+                ASSERT(binding.offset <= c_MaxUint32);
 
                 pVertexBuffers[binding.slot] = binding.buffer->resource;
                 pVertexBufferStrides[binding.slot] = inputLayout->elementStrides.at(binding.slot);

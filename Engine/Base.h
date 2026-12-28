@@ -8,7 +8,7 @@
 
 #if defined(_WIN32)
     #if defined(_WIN64)
-        #define CORE_PLATFORM_WINDOWS
+        #define PLATFORM_WINDOWS
         constexpr const char* c_SharedLibExtension = ".dll";
         constexpr const char* c_System = "Windows";
         constexpr const char* c_Architecture = "x86_64";
@@ -17,7 +17,7 @@
         #error "x86 Builds are not supported!"
     #endif
 #elif defined(__linux__)
-    #define CORE_PLATFORM_LINUX
+    #define PLATFORM_LINUX
     constexpr const char* c_SharedLibExtension = ".so";
     constexpr const char* c_System = "Linux";
     constexpr const char* c_Architecture = "x86_64";
@@ -59,18 +59,14 @@
 #	define EXPORT extern "C"
 #endif
 
-#if CORE_DEBUG
+#if defined(BUILD_DEBUG)
     constexpr const char* c_BuildConfig = "Debug";
-#   define ENABLE_ASSERTS
-#   define ENABLE_VERIFY
 #	define LOG_LEVEL 5
-#elif CORE_RELEASE
+#elif defined(BUILD_RELEASE)
     constexpr const char* c_BuildConfig = "Release";
-#   define ENABLE_VERIFY
 #	define LOG_LEVEL 5
-#elif CORE_PROFILE
+#elif defined(BUILD_PROFILE)
     constexpr const char* c_BuildConfig = "Profile";
-#   define ENABLE_VERIFY
 #	define LOG_LEVEL 5
 #else
     constexpr const char* c_BuildConfig = "Dist";
@@ -79,9 +75,9 @@
 
 #define CORE_EXPAND_MACRO(x) x
 #define CORE_STRINGIFY_MACRO(x) #x
-#define CORE_BIND_EVENT_FN(fn) [this](auto&&... args) -> decltype(auto) { return this->fn(::forward<decltype(args)>(args)...); }
 
-#define NOT_YET_IMPLEMENTED() LOG_ERROR("%s, %d, %s not implemented yet\n", __FILE__, __LINE__, __func__); CORE_VERIFY(false)
+
+#define NOT_YET_IMPLEMENTED() do { LOG_ERROR("%s, %d, %s not implemented yet\n", __FILE__, __LINE__, __func__); ASSERT(false); } while (0)
 
 //////////////////////////////////////////////////////////////////////////
 // Log
@@ -135,40 +131,6 @@
 #define MESSAGE_INFO(...)    CORE_MESSAGE_IMPL(Info, __VA_ARGS__)
 
 //////////////////////////////////////////////////////////////////////////
-// Assert && Verify
-//////////////////////////////////////////////////////////////////////////
-
-#if defined(CORE_PLATFORM_WINDOWS)
-#   define CORE_DEBUGBREAK() __debugbreak()
-#elif defined(CORE_PLATFORM_LINUX)
-#   include <signal.h>
-#   define CORE_DEBUGBREAK() raise(SIGTRAP)
-#else
-#   error "Platform doesn't support debugbreak yet!"
-#endif
-
-#define CORE_INTERNAL_ASSERT_IMPL(check, ...) { if(!(check)) { LOG_ERROR(__VA_ARGS__); CORE_DEBUGBREAK(); } }
-#define CORE_INTERNAL_ASSERT_WITH_MSG(check, msg) CORE_INTERNAL_ASSERT_IMPL(check, "Check failed: %s", msg)
-#define CORE_INTERNAL_ASSERT_NO_MSG(check) CORE_INTERNAL_ASSERT_IMPL(check, "Check '%s' failed at %.*s:%d", CORE_STRINGIFY_MACRO(check), (int)pathFileName(__FILE__).size(), pathFileName(__FILE__).data(), __LINE__)
-#define CORE_INTERNAL_ASSERT_GET_MACRO_NAME(arg1, arg2, macro, ...) macro
-#define CORE_INTERNAL_ASSERT_GET_MACRO(...) CORE_EXPAND_MACRO( CORE_INTERNAL_ASSERT_GET_MACRO_NAME(__VA_ARGS__, CORE_INTERNAL_ASSERT_WITH_MSG, CORE_INTERNAL_ASSERT_NO_MSG) )
-
-// CORE_ASSERT in NVRHI has no message support. The NVRHI headers are included above, so only code after this point changes
-#undef CORE_ASSERT
-
-#ifdef ENABLE_ASSERTS
-#   define CORE_ASSERT(...) CORE_EXPAND_MACRO( CORE_INTERNAL_ASSERT_GET_MACRO(__VA_ARGS__)(__VA_ARGS__) )
-#else
-#   define CORE_ASSERT(...)
-#endif
-
-#ifdef ENABLE_VERIFY
-#   define CORE_VERIFY(...) CORE_EXPAND_MACRO( CORE_INTERNAL_ASSERT_GET_MACRO(__VA_ARGS__)(__VA_ARGS__) )
-#else
-#   define CORE_VERIFY(...)
-#endif
-
-//////////////////////////////////////////////////////////////////////////
 // Profiler
 //////////////////////////////////////////////////////////////////////////
 
@@ -200,10 +162,7 @@
     BUILTIN_PROFILE_CPU(name); \
     BUILTIN_PROFILE_GPU(device, commandList, name)
 
-#if CORE_PROFILE 
-#   ifndef TRACY_ENABLE
-#       define TRACY_ENABLE
-#   endif
+#ifdef TRACY_ENABLE
 #   include "tracy/Tracy.hpp"
 #   define CORE_PROFILE_SCOPE(name) ZoneScopedN(name)
 #   define CORE_PROFILE_SCOPE_COLOR(color) ZoneScopedC(color)
@@ -213,8 +172,8 @@
 #   define CORE_PROFILE_TAG(y, x) ZoneText(x, strlen(x))
 #   define CORE_PROFILE_LOG(text, size) TracyMessage(text, size)
 #   define CORE_PROFILE_VALUE(text, value) TracyPlot(text, value)
-#   define CORE_PROFILE_ALLOC(p, size) TracyAlloc(ptr, size)
-#   define CORE_PROFILE_FREE(p) TracyFree(ptr);
+#   define CORE_PROFILE_ALLOC(ptr, size) TracyAlloc(ptr, size)
+#   define CORE_PROFILE_FREE(ptr) TracyFree(ptr)
 #else
 #   define CORE_PROFILE_SCOPE(name)
 #   define CORE_PROFILE_SCOPE_COLOR(color)

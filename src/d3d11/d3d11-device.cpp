@@ -466,60 +466,60 @@ namespace nvrhi
     // Unsupported types in D3D11
     //////////////////////////////////////////////////////////////////////////
 
-    uint32 AddRef(Heap*)                                 { CORE_UNREACHABLE(); }
-    uint32 Release(Heap*)                                { CORE_UNREACHABLE(); }
-    uint32 AddRef(SamplerFeedbackTexture*)               { CORE_UNREACHABLE(); }
-    uint32 Release(SamplerFeedbackTexture*)              { CORE_UNREACHABLE(); }
-    uint32 AddRef(ShaderLibrary*)                        { CORE_UNREACHABLE(); }
-    uint32 Release(ShaderLibrary*)                       { CORE_UNREACHABLE(); }
-    uint32 AddRef(MeshletPipeline*)                      { CORE_UNREACHABLE(); }
-    uint32 Release(MeshletPipeline*)                     { CORE_UNREACHABLE(); }
-    uint32 AddRef(CommandListLifetimeTracker*)           { CORE_UNREACHABLE(); }
-    uint32 Release(CommandListLifetimeTracker*)          { CORE_UNREACHABLE(); }
+    uint32 AddRef(Heap*)                                 { UNREACHABLE(); }
+    uint32 Release(Heap*)                                { UNREACHABLE(); }
+    uint32 AddRef(SamplerFeedbackTexture*)               { UNREACHABLE(); }
+    uint32 Release(SamplerFeedbackTexture*)              { UNREACHABLE(); }
+    uint32 AddRef(ShaderLibrary*)                        { UNREACHABLE(); }
+    uint32 Release(ShaderLibrary*)                       { UNREACHABLE(); }
+    uint32 AddRef(MeshletPipeline*)                      { UNREACHABLE(); }
+    uint32 Release(MeshletPipeline*)                     { UNREACHABLE(); }
+    uint32 AddRef(CommandListLifetimeTracker*)           { UNREACHABLE(); }
+    uint32 Release(CommandListLifetimeTracker*)          { UNREACHABLE(); }
 
-    const HeapDesc& getDesc(Heap*)                              { CORE_UNREACHABLE(); }
-    const SamplerFeedbackTextureDesc& getDesc(SamplerFeedbackTexture*) { CORE_UNREACHABLE(); }
-    TextureHandle getPairedTexture(SamplerFeedbackTexture*)     { CORE_UNREACHABLE(); }
-    void getBytecode(ShaderLibrary*, const void**, size_t*)     { CORE_UNREACHABLE(); }
-    ShaderHandle getShader(ShaderLibrary*, const char*, ShaderType) { CORE_UNREACHABLE(); }
-    uint32 getCapacity(DescriptorTable*)                        { CORE_UNREACHABLE(); }
-    uint32 getFirstDescriptorIndexInHeap(DescriptorTable*)      { CORE_UNREACHABLE(); }
-    const MeshletPipelineDesc& getDesc(MeshletPipeline*)        { CORE_UNREACHABLE(); }
-    const FramebufferInfo& getFramebufferInfo(MeshletPipeline*) { CORE_UNREACHABLE(); }
-    void runGarbageCollection(CommandListLifetimeTracker*)      { CORE_UNREACHABLE(); }
+    const HeapDesc& getDesc(Heap*)                              { UNREACHABLE(); }
+    const SamplerFeedbackTextureDesc& getDesc(SamplerFeedbackTexture*) { UNREACHABLE(); }
+    TextureHandle getPairedTexture(SamplerFeedbackTexture*)     { UNREACHABLE(); }
+    void getBytecode(ShaderLibrary*, const void**, size_t*)     { UNREACHABLE(); }
+    ShaderHandle getShader(ShaderLibrary*, const char*, ShaderType) { UNREACHABLE(); }
+    uint32 getCapacity(DescriptorTable*)                        { UNREACHABLE(); }
+    uint32 getFirstDescriptorIndexInHeap(DescriptorTable*)      { UNREACHABLE(); }
+    const MeshletPipelineDesc& getDesc(MeshletPipeline*)        { UNREACHABLE(); }
+    const FramebufferInfo& getFramebufferInfo(MeshletPipeline*) { UNREACHABLE(); }
+    void runGarbageCollection(CommandListLifetimeTracker*)      { UNREACHABLE(); }
 
     namespace rt
     {
-        uint32 AddRef(OpacityMicromap*)                  { CORE_UNREACHABLE(); }
-        uint32 Release(OpacityMicromap*)                 { CORE_UNREACHABLE(); }
-        uint32 AddRef(AccelStruct*)                      { CORE_UNREACHABLE(); }
-        uint32 Release(AccelStruct*)                     { CORE_UNREACHABLE(); }
-        uint32 AddRef(ShaderTable*)                      { CORE_UNREACHABLE(); }
-        uint32 Release(ShaderTable*)                     { CORE_UNREACHABLE(); }
-        uint32 AddRef(Pipeline*)                         { CORE_UNREACHABLE(); }
-        uint32 Release(Pipeline*)                        { CORE_UNREACHABLE(); }
+        uint32 AddRef(OpacityMicromap*)                  { UNREACHABLE(); }
+        uint32 Release(OpacityMicromap*)                 { UNREACHABLE(); }
+        uint32 AddRef(AccelStruct*)                      { UNREACHABLE(); }
+        uint32 Release(AccelStruct*)                     { UNREACHABLE(); }
+        uint32 AddRef(ShaderTable*)                      { UNREACHABLE(); }
+        uint32 Release(ShaderTable*)                     { UNREACHABLE(); }
+        uint32 AddRef(Pipeline*)                         { UNREACHABLE(); }
+        uint32 Release(Pipeline*)                        { UNREACHABLE(); }
 
-        const OpacityMicromapDesc& getDesc(OpacityMicromap*)    { CORE_UNREACHABLE(); }
-        bool isCompacted(OpacityMicromap*)                      { CORE_UNREACHABLE(); }
-        uint64 getDeviceAddress(OpacityMicromap*)               { CORE_UNREACHABLE(); }
+        const OpacityMicromapDesc& getDesc(OpacityMicromap*)    { UNREACHABLE(); }
+        bool isCompacted(OpacityMicromap*)                      { UNREACHABLE(); }
+        uint64 getDeviceAddress(OpacityMicromap*)               { UNREACHABLE(); }
 
-        const AccelStructDesc& getDesc(AccelStruct*)            { CORE_UNREACHABLE(); }
-        bool isCompacted(AccelStruct*)                          { CORE_UNREACHABLE(); }
-        uint64 getDeviceAddress(AccelStruct*)                   { CORE_UNREACHABLE(); }
+        const AccelStructDesc& getDesc(AccelStruct*)            { UNREACHABLE(); }
+        bool isCompacted(AccelStruct*)                          { UNREACHABLE(); }
+        uint64 getDeviceAddress(AccelStruct*)                   { UNREACHABLE(); }
 
-        ShaderTableDesc const& getDesc(ShaderTable*)            { CORE_UNREACHABLE(); }
-        uint32 getNumEntries(ShaderTable*)                      { CORE_UNREACHABLE(); }
-        Pipeline* getPipeline(ShaderTable*)                     { CORE_UNREACHABLE(); }
-        void setRayGenerationShader(ShaderTable*, const char*, BindingSet*) { CORE_UNREACHABLE(); }
-        int addMissShader(ShaderTable*, const char*, BindingSet*)           { CORE_UNREACHABLE(); }
-        int addHitGroup(ShaderTable*, const char*, BindingSet*)             { CORE_UNREACHABLE(); }
-        int addCallableShader(ShaderTable*, const char*, BindingSet*)       { CORE_UNREACHABLE(); }
-        void clearMissShaders(ShaderTable*)                     { CORE_UNREACHABLE(); }
-        void clearHitShaders(ShaderTable*)                      { CORE_UNREACHABLE(); }
-        void clearCallableShaders(ShaderTable*)                 { CORE_UNREACHABLE(); }
+        ShaderTableDesc const& getDesc(ShaderTable*)            { UNREACHABLE(); }
+        uint32 getNumEntries(ShaderTable*)                      { UNREACHABLE(); }
+        Pipeline* getPipeline(ShaderTable*)                     { UNREACHABLE(); }
+        void setRayGenerationShader(ShaderTable*, const char*, BindingSet*) { UNREACHABLE(); }
+        int addMissShader(ShaderTable*, const char*, BindingSet*)           { UNREACHABLE(); }
+        int addHitGroup(ShaderTable*, const char*, BindingSet*)             { UNREACHABLE(); }
+        int addCallableShader(ShaderTable*, const char*, BindingSet*)       { UNREACHABLE(); }
+        void clearMissShaders(ShaderTable*)                     { UNREACHABLE(); }
+        void clearHitShaders(ShaderTable*)                      { UNREACHABLE(); }
+        void clearCallableShaders(ShaderTable*)                 { UNREACHABLE(); }
 
-        const PipelineDesc& getDesc(Pipeline*)                  { CORE_UNREACHABLE(); }
-        ShaderTableHandle createShaderTable(Pipeline*, ShaderTableDesc const&) { CORE_UNREACHABLE(); }
+        const PipelineDesc& getDesc(Pipeline*)                  { UNREACHABLE(); }
+        ShaderTableHandle createShaderTable(Pipeline*, ShaderTableDesc const&) { UNREACHABLE(); }
     }
 
 } // namespace nvrhi

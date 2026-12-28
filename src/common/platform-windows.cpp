@@ -1,4 +1,4 @@
-// Windows-specific runtime code: threads, plus heap, entry point and compiler hooks for CORE_NO_CRT builds
+// Windows-specific runtime code: threads, plus heap, entry point and compiler hooks for NO_CRT builds
 #include <nvrhi/common/core.h>
 
 #if defined(_WIN32)
@@ -21,11 +21,11 @@ static DWORD WINAPI threadEntry(void* parameter)
 
 void Thread::start(void (*inFunction)(void*), void* inUserData)
 {
-    CORE_ASSERT(!handle);
+    ASSERT(!handle);
     function = inFunction;
     userData = inUserData;
     handle = CreateThread(nullptr, 0, threadEntry, this, 0, nullptr);
-    CORE_ASSERT(handle);
+    ASSERT(handle);
 }
 
 void Thread::join()
@@ -40,7 +40,7 @@ void Thread::join()
 
 uint32 hardwareThreadCount() { return GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); }
 
-#ifdef CORE_NO_CRT
+#ifdef NO_CRT
 
 #pragma comment(lib, "kernel32.lib")
 
@@ -91,10 +91,10 @@ void memFree(void* ptr)
 // Assert
 //////////////////////////////////////////////////////////////////////////
 
-#ifndef NDEBUG
+#ifdef ENABLE_ASSERTS
 
 // no formatString here: it can assert itself
-void coreAssertFail(const char* expression, const char* file, int line)
+void coreAssertFail(const char* expression, const char* file, int line, const char* message)
 {
     char number[12];
     char* digits = number + sizeof(number) - 1;
@@ -106,14 +106,12 @@ void coreAssertFail(const char* expression, const char* file, int line)
         value /= 10;
     } while (value);
 
-    const char* parts[] = { file, "(", digits, "): assertion failed: ", expression, "\n" };
+    const char* parts[] = { file, "(", digits, "): assertion failed: ", expression, " ", message ? message : "", "\n" };
     for (const char* part : parts)
         OutputDebugStringA(part);
 
-#if defined(_MSC_VER)
-    __debugbreak();
-#endif
-    CORE_TRAP();
+    // execution continues when the debugger resumes, without a debugger the break ends the program
+    DEBUGBREAK();
 }
 
 #endif

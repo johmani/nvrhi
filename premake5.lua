@@ -81,6 +81,8 @@ newoption {
     allowed = {
         { "Debug", "Debug build" },
         { "Release", "Release build" },
+        { "Profile", "Profile build" },
+        { "Dist", "Distribution build" },
     },
     default = "Release",
 }
@@ -266,7 +268,7 @@ newaction {
 
 newaction {
     trigger = "build",
-    description = "Amalgamate nvrhi.h, generate projects, and build with MSBuild (--config=Debug|Release, --target=Name)",
+    description = "Amalgamate nvrhi.h, generate projects, and build with MSBuild (--config=Debug|Release|Profile|Dist, --target=Name)",
     execute = function()
         Amalgamate()
         AmalgamateEngine()

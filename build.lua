@@ -1,4 +1,5 @@
 local Build = {}
+local rootDir = _SCRIPT_DIR
 
 function Build.capitalize(str)
     return str:sub(1, 1):upper() .. str:sub(2)
@@ -35,7 +36,7 @@ function Build.findDxc()
 end
 
 function Build.noCRT()
-    defines "CORE_NO_CRT"
+    defines "NO_CRT"
     flags { "NoBufferSecurityCheck", "NoRuntimeChecks" }
     justmycode "Off"
     buildoptions { "/Zc:threadSafeInit-", "/Gs1048576" }
@@ -52,7 +53,7 @@ function Build.workspace(name, opts)
         if opts.startproject then startproject (opts.startproject) end
         staticruntime "on"
         flags { "MultiProcessorCompile" }
-        configurations { "Debug", "Release" }
+        configurations { "Debug", "Release", "Profile", "Dist" }
         location (opts.location or "Build")
 
         filter "system:windows"
@@ -64,11 +65,30 @@ function Build.workspace(name, opts)
             runtime "Debug"
             defines "BUILD_DEBUG"
         filter "configurations:Release"
+            optimize "On"
+            symbols "Off"
+            runtime "Release"
+            defines "BUILD_RELEASE"
+            buildoptions { "/Gw" }
+        filter "configurations:Profile"
+            optimize "On"
+            symbols "On"
+            runtime "Release"
+            defines "BUILD_PROFILE"
+        filter "configurations:Dist"
             optimize "Size"
             symbols "Off"
             runtime "Release"
-            defines { "BUILD_RELEASE", "NDEBUG" }
+            defines { "BUILD_DIST", "NDEBUG" }
             buildoptions { "/Gw" }
+        -- Tracy is used only when it is present
+        local tracy = path.join(rootDir, "ThirdParty/tracy/public")
+        if os.isdir(tracy) then
+            filter "configurations:Profile"
+                defines "TRACY_ENABLE"
+                includedirs { tracy }
+                files { tracy .. "/TracyClient.cpp" }
+        end
         filter {}
 
         if opts.noCRT then

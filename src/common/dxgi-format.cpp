@@ -107,7 +107,7 @@ namespace nvrhi
             "The format mapping table doesn't have the right number of elements");
 
         const DxgiFormatMapping& mapping = c_FormatMappings[uint32(abstractFormat)];
-        CORE_ASSERT(mapping.abstractFormat == abstractFormat);
+        ASSERT(mapping.abstractFormat == abstractFormat);
         return mapping;
     }
 }

@@ -853,7 +853,7 @@ bool DX12DeviceManager::CreateDevice()
 
         if (pInfoQueue)
         {
-#ifdef CORE_DEBUG
+#ifdef BUILD_DEBUG
             if (desc.enableWarningsAsErrors)
                 pInfoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, true);
 
@@ -2129,7 +2129,7 @@ Core::OS::DateTime Core::OS::LocalTime(int64 unixSeconds)
 void Core::OS::FillRandom(void* data, size_t size)
 {
     NTSTATUS status = BCryptGenRandom(nullptr, (PUCHAR)data, (ULONG)size, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
-    CORE_VERIFY(status >= 0);
+    ASSERT(status >= 0);
 }
 
 void Core::OS::Exit(int code) { ExitProcess((UINT)code); }
@@ -2833,11 +2833,11 @@ namespace Core {
             windowClass.lpszClassName = c_WindowClassName;
 
             ATOM atom = RegisterClassExW(&windowClass);
-            CORE_VERIFY(atom);
+            ASSERT(atom);
 
             g_MainFiber = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(nullptr);
             g_MessageFiber = CreateFiber(0, MessageFiberMain, nullptr);
-            CORE_VERIFY(g_MainFiber && g_MessageFiber);
+            ASSERT(g_MainFiber && g_MessageFiber);
 
             RefreshGamepads(nullptr);
         }
@@ -2875,7 +2875,7 @@ namespace Core {
 
         DWORD style = GetStyle(desc);
         HWND hWnd = CreateWindowExW(WS_EX_APPWINDOW, c_WindowClassName, title.data(), style, x, y, width, height, nullptr, nullptr, instance, this);
-        CORE_VERIFY(hWnd);
+        ASSERT(hWnd);
         ++g_WindowCount;
 
         // recalculate the frame, the first WM_NCCALCSIZE does not remove the caption
@@ -3181,7 +3181,7 @@ static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<P
         if (SUCCEEDED(result))
         {
             static constexpr UINT c_MaxFilters = 32;
-            CORE_ASSERT(filters.size() <= c_MaxFilters);
+            ASSERT(filters.size() <= c_MaxFilters);
 
             Array<wchar_t> names[c_MaxFilters];
             Array<wchar_t> patterns[c_MaxFilters];

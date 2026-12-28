@@ -22,7 +22,7 @@ void operator delete[](void* ptr, size_t) noexcept { memFree(ptr); }
 
 #endif
 
-#ifndef CORE_NO_CRT
+#ifndef NO_CRT
 #include <stdlib.h>
 
 void* memAlloc(size_t size)
@@ -40,27 +40,25 @@ void memFree(void* ptr) { free(ptr); }
 // Assert
 //////////////////////////////////////////////////////////////////////////
 
-// the CORE_NO_CRT version is in platform-windows.cpp
-#if !defined(NDEBUG) && !defined(CORE_NO_CRT)
+// the NO_CRT version is in platform-windows.cpp
+#if defined(ENABLE_ASSERTS) && !defined(NO_CRT)
 #include <stdio.h>
 
-void coreAssertFail(const char* expression, const char* file, int line)
+void coreAssertFail(const char* expression, const char* file, int line, const char* message)
 {
-    fprintf(stderr, "%s(%d): assertion failed: %s\n", file, line, expression);
+    fprintf(stderr, "%s(%d): assertion failed: %s %s\n", file, line, expression, message ? message : "");
     fflush(stderr);
-#if defined(_MSC_VER)
-    __debugbreak();
-#endif
-    abort();
+    // execution continues when the debugger resumes, without a debugger the break ends the program
+    DEBUGBREAK();
 }
 #endif
 
 
 //////////////////////////////////////////////////////////////////////////
-// C runtime replacement (CORE_NO_CRT)
+// C runtime replacement (NO_CRT)
 //////////////////////////////////////////////////////////////////////////
 
-#ifdef CORE_NO_CRT
+#ifdef NO_CRT
 
 #if defined(_MSC_VER)
 extern "C"
@@ -835,7 +833,7 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
         }
         else
         {
-            CORE_ASSERT(!"formatString: unsupported conversion");
+            ASSERT(!"formatString: unsupported conversion");
             out.put('%');
             out.put(spec);
         }

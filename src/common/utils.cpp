@@ -153,8 +153,8 @@ namespace nvrhi::utils
 
     Format ChooseFormat(Device* device, nvrhi::FormatSupport requiredFeatures, const nvrhi::Format* requestedFormats, size_t requestedFormatCount)
     {
-        CORE_ASSERT(device);
-        CORE_ASSERT(requestedFormats || requestedFormatCount == 0);
+        ASSERT(device);
+        ASSERT(requestedFormats || requestedFormatCount == 0);
 
         for (size_t i = 0; i < requestedFormatCount; i++)
         {
@@ -350,17 +350,17 @@ namespace nvrhi::utils
 
     void NotImplemented()
     {
-        CORE_ASSERT(!"Not Implemented");  // NOLINT(clang-diagnostic-string-conversion)
+        ASSERT(!"Not Implemented");  // NOLINT(clang-diagnostic-string-conversion)
     }
 
     void NotSupported()
     {
-        CORE_ASSERT(!"Not Supported");  // NOLINT(clang-diagnostic-string-conversion)
+        ASSERT(!"Not Supported");  // NOLINT(clang-diagnostic-string-conversion)
     }
 
     void InvalidEnum()
     {
-        CORE_ASSERT(!"Invalid Enumeration Value");  // NOLINT(clang-diagnostic-string-conversion)
+        ASSERT(!"Invalid Enumeration Value");  // NOLINT(clang-diagnostic-string-conversion)
     }
 
     BitSetAllocator::BitSetAllocator(const size_t capacity, bool multithreaded)

@@ -75,7 +75,7 @@ int Core::Main(int argc, char** argv)
     return 0;
 }
 
-#if defined(_WIN32) && (defined(CORE_DIST) || defined(CORE_NO_CRT))
+#if defined(_WIN32) && (defined(BUILD_DIST) || defined(NO_CRT))
 int WINAPI WinMain(HINSTANCE, HINSTANCE, PSTR, int)
 {
     return Core::Main(0, nullptr); // Main reads the command line itself

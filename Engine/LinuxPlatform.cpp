@@ -77,7 +77,7 @@ void Core::OS::FillRandom(void* data, size_t size)
             if (errno == EINTR)
                 continue;
 
-            CORE_VERIFY(false);
+            ASSERT(false);
             return;
         }
 

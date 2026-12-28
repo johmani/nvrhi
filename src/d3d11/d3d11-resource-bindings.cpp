@@ -53,7 +53,7 @@ static void addRefResource(const BindingSetItem& item)
         AddRef(static_cast<Sampler*>(item.resourceHandle));
         break;
     default:
-        CORE_ASSERT(!"binding type without a D3D11 resource");
+        ASSERT(!"binding type without a D3D11 resource");
         break;
     }
 }
@@ -80,7 +80,7 @@ static void releaseResource(const BindingSetItem& item)
         Release(static_cast<Sampler*>(item.resourceHandle));
         break;
     default:
-        CORE_ASSERT(!"binding type without a D3D11 resource");
+        ASSERT(!"binding type without a D3D11 resource");
         break;
     }
 }
@@ -128,7 +128,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
             if (!resolveComponentMapping(binding.overrideComponentMapping, texture->desc.defaultComponentMapping).isIdentity())
                 utils::NotSupported();
 
-            CORE_ASSERT(ret->SRVs[slot] == nullptr);
+            ASSERT(ret->SRVs[slot] == nullptr);
             ret->SRVs[slot] = texture->getSRV(binding.format, binding.subresources, binding.dimension);
 
             ret->minSRVSlot = min(ret->minSRVSlot, slot);
@@ -155,7 +155,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
         {
             const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
 
-            CORE_ASSERT(ret->SRVs[slot] == nullptr);
+            ASSERT(ret->SRVs[slot] == nullptr);
             ret->SRVs[slot] = buffer->getSRV(binding.format, binding.range, binding.type);
 
             ret->minSRVSlot = min(ret->minSRVSlot, slot);
@@ -181,7 +181,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
         case ResourceType::ConstantBuffer:
         case ResourceType::VolatileConstantBuffer:
         {
-            CORE_ASSERT(ret->constantBuffers[slot] == nullptr);
+            ASSERT(ret->constantBuffers[slot] == nullptr);
 
             const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
             const BufferRange range = binding.range.resolve(buffer->desc);
@@ -200,7 +200,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         case ResourceType::Sampler:
         {
-            CORE_ASSERT(ret->samplers[slot] == nullptr);
+            ASSERT(ret->samplers[slot] == nullptr);
 
             const auto sampler = static_cast<Sampler*>(binding.resourceHandle);
             ret->samplers[slot] = sampler->sampler.Get();
@@ -290,7 +290,7 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
     if (currentResourceSets)
     {
-        CORE_ASSERT(currentPipeline);
+        ASSERT(currentPipeline);
 
         BindingSetVector setsToUnbind;
         

@@ -70,7 +70,7 @@ namespace nvrhi::d3d11
     template <typename T>
     uint32 releaseImpl(T* object)
     {
-        CORE_ASSERT(object->refCount > 0);
+        ASSERT(object->refCount > 0);
         const uint32 result = atomicDecrement(&object->refCount);
         if (result == 0)
             delete object;

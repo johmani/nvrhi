@@ -101,7 +101,7 @@ void waitEventQuery(Device* device, EventQuery* query)
         hr = device->m_Context.immediateContext->GetData(query->query.Get(), nullptr, 0, 0);
     } while (hr == S_FALSE);
 
-    CORE_ASSERT(SUCCEEDED(hr));
+    ASSERT(SUCCEEDED(hr));
 }
 
 void resetEventQuery(Device* device, EventQuery* query)
@@ -144,14 +144,14 @@ TimerQueryHandle createTimerQuery(Device* device)
 
 void beginTimerQuery(CommandList* commandList, TimerQuery* query)
 {
-    CORE_ASSERT(!query->resolved);
+    ASSERT(!query->resolved);
     commandList->m_Context.immediateContext->Begin(query->disjoint.Get());
     commandList->m_Context.immediateContext->End(query->start.Get());
 }
 
 void endTimerQuery(CommandList* commandList, TimerQuery* query)
 {
-    CORE_ASSERT(!query->resolved);
+    ASSERT(!query->resolved);
     commandList->m_Context.immediateContext->End(query->end.Get());
     commandList->m_Context.immediateContext->End(query->disjoint.Get());
 }
@@ -186,7 +186,7 @@ float getTimerQueryTime(Device* device, TimerQuery* query)
         do {
             hr = device->m_Context.immediateContext->GetData(query->disjoint.Get(), &disjointData, sizeof(disjointData), 0);
         } while (hr == S_FALSE);
-        CORE_ASSERT(SUCCEEDED(hr));
+        ASSERT(SUCCEEDED(hr));
 
         query->resolved = true;
 
@@ -199,12 +199,12 @@ float getTimerQueryTime(Device* device, TimerQuery* query)
             do {
                 hr = device->m_Context.immediateContext->GetData(query->start.Get(), &startTime, sizeof(startTime), 0);
             } while (hr == S_FALSE);
-            CORE_ASSERT(SUCCEEDED(hr));
+            ASSERT(SUCCEEDED(hr));
 
             do {
                 hr = device->m_Context.immediateContext->GetData(query->end.Get(), &endTime, sizeof(endTime), 0);
             } while (hr == S_FALSE);
-            CORE_ASSERT(SUCCEEDED(hr));
+            ASSERT(SUCCEEDED(hr));
 
             double delta = double(endTime - startTime);
             double frequency = double(disjointData.Frequency);

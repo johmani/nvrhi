@@ -108,7 +108,7 @@ namespace nvrhi
             return c_FormatInfo[0]; // UNKNOWN
 
         const FormatInfo& info = c_FormatInfo[uint32(format)];
-        CORE_ASSERT(info.format == format);
+        ASSERT(info.format == format);
         return info;
     }
 

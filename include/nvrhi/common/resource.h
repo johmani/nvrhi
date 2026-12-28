@@ -316,7 +316,7 @@ namespace nvrhi
 
                 // Attaching to the same object only works if duplicate references are being coalesced. Otherwise
                 // re-attaching will cause the pointer to be released and may cause a crash on a subsequent dereference.
-                CORE_ASSERT(ref != 0 || ptr_ != other);
+                ASSERT(ref != 0 || ptr_ != other);
             }
 
             ptr_ = other;

@@ -40,31 +40,6 @@ namespace Core {
         CORE_API void Info(const char* s);
     }
 
-    template <typename EnumType>
-    constexpr bool HasFlags(EnumType value, EnumType group)
-    {
-        using UnderlyingType = __underlying_type(EnumType);
-        return (static_cast<UnderlyingType>(value) & static_cast<UnderlyingType>(group)) != 0;
-    }
-
-    template <typename... Args>
-    inline size_t Hash(const Args&... args)
-    {
-        size_t seed = 0;
-        (..., hash_combine(seed, args));
-        return seed;
-    }
-
-    // Aligns 'size' up to the next multiple of 'alignment' (power of two).
-    template<typename T>
-    constexpr T AlignUp(T size, T alignment)
-    {
-        CORE_ASSERT(size >= 0, "'size' must be non-negative");
-        CORE_ASSERT(alignment != 0 && (alignment & (alignment - 1)) == 0, "Alignment must be a power of two");
-
-        return (size + alignment - 1) & ~(alignment - 1);
-    }
-
     struct Timestep
     {
         float time;
@@ -702,7 +677,7 @@ namespace Core {
             template<typename T> T& GetVariable(const char* symbolName) const { return *reinterpret_cast<T*>(GetSymbol(symbolName)); }
             void* GetSymbol(const char* symbolName) const
             {
-                CORE_ASSERT(handle, "Modules::SharedLib::GetSymbol failed : The dynamic library handle is null");
+                ASSERT(handle, "Modules::SharedLib::GetSymbol failed : The dynamic library handle is null");
 
                 auto symbol = GetSymbolAddress(handle, symbolName);
 
@@ -877,7 +852,7 @@ namespace Core {
         char** args = nullptr;
         int count = 0;
 
-        inline const char* operator[](int index) const { CORE_ASSERT(index < count); return args[index]; }
+        inline const char* operator[](int index) const { ASSERT(index < count); return args[index]; }
     };
 
     struct ApplicationDesc

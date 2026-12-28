@@ -325,7 +325,7 @@ namespace nvrhi
         {
             inputLayout->attributes[i] = d[i];
 
-            CORE_ASSERT(d[i].arraySize > 0);
+            ASSERT(d[i].arraySize > 0);
 
             const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(d[i].format);
             const FormatInfo& formatInfo = getFormatInfo(d[i].format);
@@ -360,7 +360,7 @@ namespace nvrhi
             {
                 inputLayout->elementStrides[index] = d[i].elementStride;
             } else {
-                CORE_ASSERT(inputLayout->elementStrides[index] == d[i].elementStride);
+                ASSERT(inputLayout->elementStrides[index] == d[i].elementStride);
             }
         }
 

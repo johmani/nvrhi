@@ -356,7 +356,7 @@ bool VKDeviceManager::CreateInstance()
         // add any extensions required by GLFW
         uint32 glfwExtCount;
         const char** glfwExt = glfwGetRequiredInstanceExtensions(&glfwExtCount);
-        CORE_ASSERT(glfwExt);
+        ASSERT(glfwExt);
 
         for (uint32 i = 0; i < glfwExtCount; i++)
         {
@@ -665,7 +665,7 @@ void VKDeviceManager::InstallDebugCallback()
         .setPUserData(this);
 
     vk::Result res = vulkanInstance.createDebugReportCallbackEXT(&info, nullptr, &debugReportCallback);
-    CORE_ASSERT(res == vk::Result::eSuccess);
+    ASSERT(res == vk::Result::eSuccess);
 }
 
 bool VKDeviceManager::PickPhysicalDevice()
@@ -1388,7 +1388,7 @@ bool VKSwapChain::Present()
     if (!(res == vk::Result::eSuccess || res == vk::Result::eErrorOutOfDateKHR || res == vk::Result::eSuboptimalKHR))
         return false;
 
-#ifndef CORE_PLATFORM_WINDOWS
+#ifndef PLATFORM_WINDOWS
     if (desc.vsync || vkDeviceManager->desc.enableDebugRuntime)
     {
         // according to vulkan-tutorial.com, "the validation layer implementation expects

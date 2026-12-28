@@ -47,7 +47,7 @@ namespace nvrhi
 
     BufferHandle createBuffer(Device* device, const BufferDesc& d)
     {
-        CORE_ASSERT(d.byteSize <= c_MaxUint32);
+        ASSERT(d.byteSize <= c_MaxUint32);
 
         D3D11_BUFFER_DESC desc11 = {};
         desc11.ByteWidth = (UINT)d.byteSize;
@@ -143,7 +143,7 @@ namespace nvrhi
 
     void writeBuffer(CommandList* commandList, Buffer* buffer, const void* data, size_t dataSize, uint64 destOffsetBytes)
     {
-        CORE_ASSERT(destOffsetBytes + dataSize <= c_MaxUint32);
+        ASSERT(destOffsetBytes + dataSize <= c_MaxUint32);
 
         if (buffer->desc.cpuAccess == CpuAccessMode::Write)
         {
@@ -188,8 +188,8 @@ namespace nvrhi
 
     void copyBuffer(CommandList* commandList, Buffer* dest, uint64 destOffsetBytes, Buffer* src, uint64 srcOffsetBytes, uint64 dataSizeBytes)
     {
-        CORE_ASSERT(destOffsetBytes + dataSizeBytes <= c_MaxUint32);
-        CORE_ASSERT(srcOffsetBytes + dataSizeBytes <= c_MaxUint32);
+        ASSERT(destOffsetBytes + dataSizeBytes <= c_MaxUint32);
+        ASSERT(srcOffsetBytes + dataSizeBytes <= c_MaxUint32);
 
         //Do a 1D copy
         D3D11_BOX srcBox;
@@ -208,12 +208,12 @@ namespace nvrhi
         switch(flags)  // NOLINT(clang-diagnostic-switch-enum)
         {
             case CpuAccessMode::Read:
-                CORE_ASSERT(buffer->desc.cpuAccess == CpuAccessMode::Read);
+                ASSERT(buffer->desc.cpuAccess == CpuAccessMode::Read);
                 mapType = D3D11_MAP_READ;
                 break;
 
             case CpuAccessMode::Write:
-                CORE_ASSERT(buffer->desc.cpuAccess == CpuAccessMode::Write);
+                ASSERT(buffer->desc.cpuAccess == CpuAccessMode::Write);
                 mapType = D3D11_MAP_WRITE_DISCARD;
                 break;
 
@@ -285,7 +285,7 @@ namespace nvrhi
         switch (type)  // NOLINT(clang-diagnostic-switch-enum)
         {
         case ResourceType::StructuredBuffer_SRV:
-            CORE_ASSERT(desc.structStride != 0);
+            ASSERT(desc.structStride != 0);
             desc11.Format = DXGI_FORMAT_UNKNOWN;
             desc11.BufferEx.FirstElement = (UINT)(range.byteOffset / desc.structStride);
             desc11.BufferEx.NumElements = (UINT)(range.byteSize / desc.structStride);
@@ -300,7 +300,7 @@ namespace nvrhi
 
         case ResourceType::TypedBuffer_SRV:
         {
-            CORE_ASSERT(format != Format::UNKNOWN);
+            ASSERT(format != Format::UNKNOWN);
             const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
             const FormatInfo& formatInfo = getFormatInfo(format);
 
@@ -344,7 +344,7 @@ namespace nvrhi
         switch (type)  // NOLINT(clang-diagnostic-switch-enum)
         {
         case ResourceType::StructuredBuffer_UAV:
-            CORE_ASSERT(desc.structStride != 0);
+            ASSERT(desc.structStride != 0);
             desc11.Format = DXGI_FORMAT_UNKNOWN;
             desc11.Buffer.FirstElement = (UINT)(range.byteOffset / desc.structStride);
             desc11.Buffer.NumElements = (UINT)(range.byteSize / desc.structStride);
@@ -359,7 +359,7 @@ namespace nvrhi
 
         case ResourceType::TypedBuffer_UAV:
         {
-            CORE_ASSERT(format != Format::UNKNOWN);
+            ASSERT(format != Format::UNKNOWN);
             const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
             const FormatInfo& formatInfo = getFormatInfo(format);
 

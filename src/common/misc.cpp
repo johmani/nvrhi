@@ -34,7 +34,7 @@ namespace nvrhi
     {
         TextureSlice ret(*this);
 
-        CORE_ASSERT(mipLevel < desc.mipLevels);
+        ASSERT(mipLevel < desc.mipLevels);
 
         if (width == uint32(-1))
             ret.width = max(desc.width >> mipLevel, 1u);

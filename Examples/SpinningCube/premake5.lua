@@ -22,7 +22,9 @@ project (name)
     if NoCRT then
         Build.noCRT()
     else
-        entrypoint "mainCRTStartup" -- the engine provides main
+        filter "configurations:not Dist"
+            entrypoint "mainCRTStartup" -- the engine provides main, Dist uses WinMain
+        filter {}
     end
     targetdir (binOutputDir)
     objdir (IntermediatesOutputDir)
