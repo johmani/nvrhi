@@ -392,6 +392,129 @@ static void TestLifetimes(nvrhi::Device* dev)
     Check("released with the binding set", nvrhi::getLiveResourceCount() == before);
 }
 
+struct WatchState
+{
+    volatile int32 added = 0;
+    volatile int32 modified = 0;
+    volatile int32 overflow = 0;
+    volatile int32 slow = 0; // makes the next callback block, so that changes pile up
+};
+
+static void OnFileChange(StringView file, Core::FileSystem::FileWatcherEvent event, void* userData)
+{
+    WatchState& state = *(WatchState*)userData;
+    if (atomicLoad(&state.slow))
+    {
+        atomicStore(&state.slow, 0);
+        Core::OS::SleepSeconds(0.5);
+    }
+
+    if (event == Core::FileSystem::FileWatcherEvent_Overflow)
+        atomicStore(&state.overflow, 1);
+    if (pathFileName(file) != "watched.txt")
+        return;
+    if (event == Core::FileSystem::FileWatcherEvent_Added)
+        atomicStore(&state.added, 1);
+    if (event == Core::FileSystem::FileWatcherEvent_Modified)
+        atomicStore(&state.modified, 1);
+}
+
+static bool WaitFor(const volatile int32* flag)
+{
+    for (int i = 0; i < 200 && !atomicLoad(flag); i++)
+        Core::OS::SleepSeconds(0.01);
+    return atomicLoad(flag) != 0;
+}
+
+struct Counter
+{
+    Mutex mutex;
+    int value = 0;
+};
+
+static void Count(void* userData)
+{
+    Counter& counter = *(Counter*)userData;
+    for (int i = 0; i < 10000; i++)
+    {
+        LockGuard lock(counter.mutex);
+        counter.value++;
+    }
+}
+
+static void TestEngine()
+{
+    namespace fs = Core::FileSystem;
+
+    Check("path helpers", pathFileName("a/b.tar.gz") == "b.tar.gz" && pathExtension("a/b.tar.gz") == ".gz" && pathStem("a/b.txt") == "b" && pathParent("a/b.txt") == "a");
+
+    const String executable = fs::ExecutablePath();
+    const String root = pathJoin(pathParent(executable), "feature-test-\xC3\xA9\xD8\xAA");
+    fs::Delete(root);
+
+    const String source = pathJoin(root, "source");
+    const String nested = pathJoin(source, "nested");
+    const String file = pathJoin(nested, "text.txt");
+    const String copy = pathJoin(root, "copy");
+    const String copied = pathJoin(copy, "nested/text.txt");
+
+    Check("create directories", fs::CreateDirectories(nested) && fs::IsDirectory(nested));
+
+    String text;
+    bool written = fs::WriteBinaryFile(file, "one\r\ntwo", 8);
+    Check("write and read text, CRLF to LF", written && fs::ReadTextFile(file, text) && text == "one\ntwo");
+
+    Array<uint8> data;
+    Check("read binary", fs::ReadBinaryFile(file, data) && data.size() == 8 && data[0] == 'o' && data[7] == 'o');
+
+    Check("recursive copy", fs::Copy(source, copy) && fs::Exists(copied));
+    Check("copy does not overwrite by default", !fs::Copy(source, copy));
+    Check("copy overwrite", fs::Copy(source, copy, fs::CopyMode_Overwrite));
+
+    const String renamed = pathJoin(root, "renamed");
+    Check("rename", fs::Rename(copy, renamed) && fs::IsDirectory(renamed) && !fs::Exists(copy));
+    Check("recursive delete", fs::Delete(renamed) && !fs::Exists(renamed));
+    Check("read a missing file fails", !fs::ReadTextFile(copied, text));
+
+    {
+        WatchState state;
+        fs::FileWatcher watcher;
+        watcher.Start(source, false, OnFileChange, &state);
+        watcher.Stop();
+        Check("watcher stops right after start", true);
+
+        watcher.Start(source, false, OnFileChange, &state);
+        Core::OS::SleepSeconds(0.2); // the thread issues its first read
+
+        const String watched = pathJoin(source, "watched.txt");
+        fs::WriteBinaryFile(watched, "a", 1);
+        Check("watcher reports an added file", WaitFor(&state.added));
+        Core::OS::SleepSeconds(0.1);
+        fs::WriteBinaryFile(watched, "ab", 2);
+        Check("watcher reports a modified file", WaitFor(&state.modified));
+
+        atomicStore(&state.slow, 1);
+        for (int i = 0; i < 500; i++)
+        {
+            const String name = formatString("overflow-file-number-%d.txt", i);
+            const String path = pathJoin(source, name);
+            fs::WriteBinaryFile(path, "x", 1);
+        }
+        Check("watcher reports overflow", WaitFor(&state.overflow));
+        watcher.Stop();
+    }
+
+    Counter counter;
+    Thread threads[4];
+    for (Thread& thread : threads)
+        thread.start(Count, &counter);
+    for (Thread& thread : threads)
+        thread.join();
+    Check("threads and mutex", counter.value == 40000);
+
+    Check("test directory removed", fs::Delete(root) && !fs::Exists(root));
+}
+
 // Runs the tests on a headless engine app. The leak checks run after it is destroyed,
 // so this exits from here instead of returning an app to run
 Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineArgs args)
@@ -412,6 +535,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
         nvrhi::DeviceHandle dev = Core::RHI::GetDevice();
         RunTests(dev.Get());
         TestLifetimes(dev.Get());
+        TestEngine();
     }
     delete app;
 
