@@ -845,7 +845,9 @@ namespace nvrhi
         return uavPtr;
     }
 
-
+    bool queryMemoryRequirements(Texture*, MemoryRequirements&) { utils::NotSupported(); return false; }
+    const TextureDesc& getDesc(Texture* object) { return object->desc; }
+    const TextureDesc& getDesc(StagingTexture* object) { return object->texture->desc; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

@@ -367,6 +367,9 @@ namespace nvrhi
         return InputLayoutHandle::Create(inputLayout);
     }
 
+    const ShaderDesc& getDesc(Shader* object) { return object->desc; }
+    const SamplerDesc& getDesc(Sampler* object) { return object->desc; }
+    uint32 getNumAttributes(InputLayout* inputLayout) { return uint32(inputLayout->attributes.size()); }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

@@ -71,8 +71,9 @@ extern "C"
     float tanf(float);
     float atan2f(float, float);
     float fabsf(float);
+    float expf(float);
 }
-#pragma function(memcpy, memmove, memset, memcmp, strlen, strcmp, floorf, ceilf, sqrtf, sinf, cosf, tanf, atan2f)
+#pragma function(memcpy, memmove, memset, memcmp, strlen, strcmp, floorf, ceilf, sqrtf, sinf, cosf, tanf, atan2f, expf)
 #define CORE_NO_IDIOM
 #else
 #if defined(__GNUC__) && !defined(__clang__)
@@ -385,6 +386,37 @@ extern "C"
         double s = coreSinPoly(r);
         double c = coreCosPoly(r);
         return (float)((n & 1) ? -c / s : s / c);
+    }
+
+    float expf(float x)
+    {
+        if (x != x)
+            return x;
+        if (x > 88.722839f)
+        {
+            uint32 infBits = 0x7f800000u;
+            float result;
+            memcpy(&result, &infBits, sizeof(result));
+            return result;
+        }
+        if (x < -103.97208f)
+            return 0.0f;
+
+        const double invLn2 = 1.44269504088896340736;
+        const double ln2 = 0.69314718055994530942;
+
+        double xd = (double)x;
+        double kf = xd * invLn2;
+        int k = (int)(kf >= 0.0 ? kf + 0.5 : kf - 0.5);
+        double r = xd - (double)k * ln2;
+
+        double p = 1.0 + r * (1.0 + r * (0.5 + r * (1.0 / 6.0 + r * (1.0 / 24.0 + r * (1.0 / 120.0 + r * (1.0 / 720.0))))));
+
+        // multiply by 2^k using IEEE-754 double exponent
+        uint64 scaleBits = (uint64)(k + 1023) << 52;
+        double scale;
+        memcpy(&scale, &scaleBits, sizeof(scale));
+        return (float)(p * scale);
     }
 }
 

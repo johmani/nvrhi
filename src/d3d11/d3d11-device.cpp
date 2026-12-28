@@ -522,6 +522,12 @@ namespace nvrhi
         ShaderTableHandle createShaderTable(Pipeline*, ShaderTableDesc const&) { UNREACHABLE(); }
     }
 
+    ShaderLibraryHandle createShaderLibrary(Device*, const void*, size_t) { return nullptr; }
+    uint64 executeCommandLists(Device*, CommandList* const*, size_t, CommandQueue) { return 0; }
+    void queueWaitForCommandList(Device*, CommandQueue, CommandQueue, uint64) { }
+    void runGarbageCollection(Device*) { }
+    Object getNativeQueue(Device*, ObjectType, CommandQueue) { return nullptr; }
+    MessageCallback getMessageCallback(Device* device) { return device->m_Context.messageCallback; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

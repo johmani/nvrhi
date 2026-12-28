@@ -382,8 +382,10 @@ namespace nvrhi
 
         return uav;
     }
-    
-	
+
+    bool queryMemoryRequirements(Buffer*, MemoryRequirements&) { utils::NotSupported(); return false; }
+    const BufferDesc& getDesc(Buffer* object) { return object->desc; }
+    GpuVirtualAddress getGpuVirtualAddress(Buffer*) { utils::NotImplemented(); return 0; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

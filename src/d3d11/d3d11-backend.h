@@ -44,7 +44,6 @@
 #include <nvShaderExtnEnums.h>
 #endif
 
-
 namespace nvrhi::d3d11
 {
 #ifndef NDEBUG
@@ -156,7 +155,6 @@ namespace nvrhi::d3d11
 
 } // namespace nvrhi::d3d11
 
-
 namespace nvrhi
 {
     struct Texture
@@ -182,9 +180,6 @@ namespace nvrhi
         TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11UnorderedAccessView>> m_UnorderedAccessViews;
     };
 
-    inline bool queryMemoryRequirements(Texture*, MemoryRequirements&) { utils::NotSupported(); return false; }
-    inline const TextureDesc& getDesc(Texture* object) { return object->desc; }
-
     struct StagingTexture
     {
         volatile uint32 refCount = 1; // changed atomically
@@ -194,8 +189,6 @@ namespace nvrhi
         CpuAccessMode cpuAccess = CpuAccessMode::None;
         UINT mappedSubresource = UINT(-1);
     };
-
-    inline const TextureDesc& getDesc(StagingTexture* object) { return object->texture->desc; }
 
     struct Buffer
     {
@@ -216,10 +209,6 @@ namespace nvrhi
         HashMap<BufferBindingKey, d3d11::ComPtr<ID3D11UnorderedAccessView>> m_UnorderedAccessViews;
     };
 
-    inline bool queryMemoryRequirements(Buffer*, MemoryRequirements&) { utils::NotSupported(); return false; }
-    inline const BufferDesc& getDesc(Buffer* object) { return object->desc; }
-    inline GpuVirtualAddress getGpuVirtualAddress(Buffer*) { utils::NotImplemented(); return 0; }
-
     struct Shader
     {
         volatile uint32 refCount = 1; // changed atomically
@@ -235,8 +224,6 @@ namespace nvrhi
         Array<char> bytecode;
     };
 
-    inline const ShaderDesc& getDesc(Shader* object) { return object->desc; }
-
     struct Sampler
     {
         volatile uint32 refCount = 1; // changed atomically
@@ -245,8 +232,6 @@ namespace nvrhi
         SamplerDesc desc;
         d3d11::ComPtr<ID3D11SamplerState> sampler;
     };
-
-    inline const SamplerDesc& getDesc(Sampler* object) { return object->desc; }
 
     struct EventQuery
     {
@@ -281,8 +266,6 @@ namespace nvrhi
         HashMap<uint32, uint32> elementStrides;
     };
 
-    inline uint32 getNumAttributes(InputLayout* inputLayout) { return uint32(inputLayout->attributes.size()); }
-
     struct Framebuffer
     {
         volatile uint32 refCount = 1; // changed atomically
@@ -293,9 +276,6 @@ namespace nvrhi
         StaticArray<d3d11::ComPtr<ID3D11RenderTargetView>, c_MaxRenderTargets> RTVs;
         d3d11::ComPtr<ID3D11DepthStencilView> DSV;
     };
-
-    inline const FramebufferDesc& getDesc(Framebuffer* object) { return object->desc; }
-    inline const FramebufferInfoEx& getFramebufferInfo(Framebuffer* object) { return object->framebufferInfo; }
 
     struct GraphicsPipeline
     {
@@ -323,9 +303,6 @@ namespace nvrhi
         d3d11::ComPtr<ID3D11PixelShader> pPS;
     };
 
-    inline const GraphicsPipelineDesc& getDesc(GraphicsPipeline* object) { return object->desc; }
-    inline const FramebufferInfo& getFramebufferInfo(GraphicsPipeline* object) { return object->framebufferInfo; }
-
     struct ComputePipeline
     {
         volatile uint32 refCount = 1; // changed atomically
@@ -336,8 +313,6 @@ namespace nvrhi
         d3d11::ComPtr<ID3D11ComputeShader> shader;
     };
 
-    inline const ComputePipelineDesc& getDesc(ComputePipeline* object) { return object->desc; }
-
     struct BindingLayout
     {
         volatile uint32 refCount = 1; // changed atomically
@@ -345,9 +320,6 @@ namespace nvrhi
 
         BindingLayoutDesc desc;
     };
-
-    inline const BindingLayoutDesc* getDesc(BindingLayout* object) { return &object->desc; }
-    inline const BindlessLayoutDesc* getBindlessDesc(BindingLayout*) { return nullptr; }
 
     struct BindingSet
     {
@@ -383,9 +355,6 @@ namespace nvrhi
 
         bool isSupersetOf(const BindingSet& other) const;
     };
-
-    inline const BindingSetDesc* getDesc(BindingSet* object) { return &object->desc; }
-    inline BindingLayout* getLayout(BindingSet* object) { return object->layout; }
 
     struct CommandList
     {
@@ -442,22 +411,6 @@ namespace nvrhi
         void bindComputeResourceSets(const BindingSetVector& resourceSets, const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets) const;
     };
 
-    inline void setEnableAutomaticBarriers(CommandList*, bool) { }
-    inline void setResourceStatesForBindingSet(CommandList*, BindingSet*) { }
-    inline void beginTrackingTextureState(CommandList*, Texture*, TextureSubresourceSet, ResourceStates) { }
-    inline void beginTrackingBufferState(CommandList*, Buffer*, ResourceStates) { }
-    inline void setTextureState(CommandList*, Texture*, TextureSubresourceSet, ResourceStates) { }
-    inline void setBufferState(CommandList*, Buffer*, ResourceStates) { }
-    inline void setAccelStructState(CommandList*, rt::AccelStruct*, ResourceStates) { }
-    inline void setPermanentTextureState(CommandList*, Texture*, ResourceStates) { }
-    inline void setPermanentBufferState(CommandList*, Buffer*, ResourceStates) { }
-    inline void commitBarriers(CommandList*) { }
-    inline ResourceStates getTextureSubresourceState(CommandList*, Texture*, ArraySlice, MipLevel) { return ResourceStates::Common; }
-    inline ResourceStates getBufferState(CommandList*, Buffer*) { return ResourceStates::Common; }
-    inline Device* getDevice(CommandList* commandList) { return commandList->m_Device; }
-    inline const CommandListParameters& getDesc(CommandList* commandList) { return commandList->m_Desc; }
-    inline CommandListMemoryUsage getInternalMemoryUsage(CommandList*) { return CommandListMemoryUsage(); }
-
     struct Device
     {
         volatile uint32 refCount = 1; // changed atomically
@@ -487,13 +440,6 @@ namespace nvrhi
         ID3D11DepthStencilState* getDepthStencilState(const DepthStencilState& depthStencilState);
         ID3D11RasterizerState* getRasterizerState(const RasterState& rasterState);
     };
-
-    inline ShaderLibraryHandle createShaderLibrary(Device*, const void*, size_t) { return nullptr; }
-    inline uint64 executeCommandLists(Device*, CommandList* const*, size_t, CommandQueue) { return 0; }
-    inline void queueWaitForCommandList(Device*, CommandQueue, CommandQueue, uint64) { }
-    inline void runGarbageCollection(Device*) { }
-    inline Object getNativeQueue(Device*, ObjectType, CommandQueue) { return nullptr; }
-    inline MessageCallback getMessageCallback(Device* device) { return device->m_Context.messageCallback; }
 
 } // namespace nvrhi
 

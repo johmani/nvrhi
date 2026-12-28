@@ -636,7 +636,10 @@ namespace nvrhi
         return d3dRasterizerState;
     }
 
-
+    const FramebufferDesc& getDesc(Framebuffer* object) { return object->desc; }
+    const FramebufferInfoEx& getFramebufferInfo(Framebuffer* object) { return object->framebufferInfo; }
+    const GraphicsPipelineDesc& getDesc(GraphicsPipeline* object) { return object->desc; }
+    const FramebufferInfo& getFramebufferInfo(GraphicsPipeline* object) { return object->framebufferInfo; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

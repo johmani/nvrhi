@@ -555,6 +555,10 @@ void CommandList::bindComputeResourceSets(
 #undef D3D11_SET_ARRAY
 #undef D3D11_SET_ARRAY1
 
+    const BindingLayoutDesc* getDesc(BindingLayout* object) { return &object->desc; }
+    const BindlessLayoutDesc* getBindlessDesc(BindingLayout*) { return nullptr; }
+    const BindingSetDesc* getDesc(BindingSet* object) { return &object->desc; }
+    BindingLayout* getLayout(BindingSet* object) { return object->layout; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

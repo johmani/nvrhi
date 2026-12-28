@@ -232,6 +232,21 @@ namespace nvrhi
         utils::NotSupported();
     }
 
+    void setEnableAutomaticBarriers(CommandList*, bool) { }
+    void setResourceStatesForBindingSet(CommandList*, BindingSet*) { }
+    void beginTrackingTextureState(CommandList*, Texture*, TextureSubresourceSet, ResourceStates) { }
+    void beginTrackingBufferState(CommandList*, Buffer*, ResourceStates) { }
+    void setTextureState(CommandList*, Texture*, TextureSubresourceSet, ResourceStates) { }
+    void setBufferState(CommandList*, Buffer*, ResourceStates) { }
+    void setAccelStructState(CommandList*, rt::AccelStruct*, ResourceStates) { }
+    void setPermanentTextureState(CommandList*, Texture*, ResourceStates) { }
+    void setPermanentBufferState(CommandList*, Buffer*, ResourceStates) { }
+    void commitBarriers(CommandList*) { }
+    ResourceStates getTextureSubresourceState(CommandList*, Texture*, ArraySlice, MipLevel) { return ResourceStates::Common; }
+    ResourceStates getBufferState(CommandList*, Buffer*) { return ResourceStates::Common; }
+    Device* getDevice(CommandList* commandList) { return commandList->m_Device; }
+    const CommandListParameters& getDesc(CommandList* commandList) { return commandList->m_Desc; }
+    CommandListMemoryUsage getInternalMemoryUsage(CommandList*) { return CommandListMemoryUsage(); }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

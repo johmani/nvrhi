@@ -89,6 +89,7 @@ namespace nvrhi
         }
     }
 
+    const ComputePipelineDesc& getDesc(ComputePipeline* object) { return object->desc; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

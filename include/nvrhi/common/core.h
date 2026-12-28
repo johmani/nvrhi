@@ -42,6 +42,14 @@ void coreAssertFail(const char* expression, const char* file, int line, const ch
 #define UNREACHABLE() __builtin_unreachable()
 #endif
 
+#ifndef offsetof
+#if defined(_MSC_VER)
+#define offsetof(s, m) ((size_t)&reinterpret_cast<char const volatile&>((((s*)0)->m)))
+#else
+#define offsetof(s, m) __builtin_offsetof(s, m)
+#endif
+#endif
+
 //////////////////////////////////////////////////////////////////////////
 // Types
 //////////////////////////////////////////////////////////////////////////
@@ -229,6 +237,7 @@ extern "C"
     float cosf(float);
     float atan2f(float, float);
     float fabsf(float);
+    float expf(float);
 }
 #else
 #include <math.h>
@@ -859,6 +868,10 @@ namespace Math
     constexpr float3 operator/(float3 a, float s) { return { a.x / s, a.y / s, a.z / s }; }
     constexpr float3& operator*=(float3& a, float s) { a.x *= s; a.y *= s; a.z *= s; return a; }
     constexpr float2& operator*=(float2& a, float s) { a.x *= s; a.y *= s; return a; }
+    constexpr float3 operator-(float3 a) { return { -a.x, -a.y, -a.z }; }
+    constexpr float3 operator*(float3 a, float3 b) { return { a.x * b.x, a.y * b.y, a.z * b.z }; }
+    constexpr float4 operator+(float4 a, float4 b) { return { a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w }; }
+    constexpr float4 operator*(float4 a, float s) { return { a.x * s, a.y * s, a.z * s, a.w * s }; }
 
     using ::min;
     using ::max;
@@ -871,10 +884,12 @@ namespace Math
     constexpr float dot(float2 a, float2 b) { return a.x * b.x + a.y * b.y; }
     constexpr float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
     constexpr float3 cross(float3 a, float3 b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
+    constexpr float radians(float degrees) { return degrees * (pi / 180.0f); }
     inline float abs(float v) { return fabsf(v); }
     inline float sin(float v) { return sinf(v); }
     inline float cos(float v) { return cosf(v); }
     inline float atan2(float y, float x) { return atan2f(y, x); }
+    inline float exp(float v) { return expf(v); }
 
     inline float length(float2 v) { return sqrtf(v.x * v.x + v.y * v.y); }
 
@@ -890,6 +905,128 @@ namespace Math
     {
         float len = length(v);
         return len > 0.0f ? float3{ v.x / len, v.y / len, v.z / len } : float3{};
+    }
+
+    // Rotation, stored as x, y, z, w. The default is identity
+    struct quat
+    {
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+        float w = 1.0f;
+
+        constexpr quat() = default;
+        constexpr quat(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
+    };
+
+    inline float length(quat q) { return sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w); }
+
+    inline quat normalize(quat q)
+    {
+        float len = length(q);
+        return len > 0.0f ? quat{ q.x / len, q.y / len, q.z / len, q.w / len } : quat{};
+    }
+
+    // axis must be normalized, angle is in radians
+    inline quat angleAxis(float angle, float3 axis)
+    {
+        const float halfAngle = angle * 0.5f;
+        const float s = sin(halfAngle);
+        const float c = cos(halfAngle);
+        return { axis.x * s, axis.y * s, axis.z * s, c };
+    }
+
+    // a * b rotates by b first, then by a
+    constexpr quat operator*(quat a, quat b)
+    {
+        return {
+            a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+            a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+        };
+    }
+
+    // q must be normalized
+    constexpr float3 operator*(quat q, float3 v)
+    {
+        const float3 axis = { q.x, q.y, q.z };
+        const float3 first = cross(axis, v);
+        const float3 second = cross(axis, first);
+        return v + (first * q.w + second) * 2.0f;
+    }
+
+    // Column-major, for column vectors (m * v), same layout as an HLSL column_major float4x4
+    struct float4x4
+    {
+        float4 columns[4] = {
+            { 1.0f, 0.0f, 0.0f, 0.0f },
+            { 0.0f, 1.0f, 0.0f, 0.0f },
+            { 0.0f, 0.0f, 1.0f, 0.0f },
+            { 0.0f, 0.0f, 0.0f, 1.0f }
+        };
+    };
+
+    constexpr float4 operator*(const float4x4& m, float4 v)
+    {
+        return m.columns[0] * v.x + m.columns[1] * v.y + m.columns[2] * v.z + m.columns[3] * v.w;
+    }
+
+    constexpr float4x4 operator*(const float4x4& a, const float4x4& b)
+    {
+        float4x4 result;
+        for (int i = 0; i < 4; i++)
+            result.columns[i] = a * b.columns[i];
+        return result;
+    }
+
+    // Scale, then rotate, then translate
+    constexpr float4x4 transformMatrix(float3 translation, quat rotation, float3 scale)
+    {
+        const float3 x = rotation * float3(scale.x, 0.0f, 0.0f);
+        const float3 y = rotation * float3(0.0f, scale.y, 0.0f);
+        const float3 z = rotation * float3(0.0f, 0.0f, scale.z);
+
+        float4x4 result;
+        result.columns[0] = { x.x, x.y, x.z, 0.0f };
+        result.columns[1] = { y.x, y.y, y.z, 0.0f };
+        result.columns[2] = { z.x, z.y, z.z, 0.0f };
+        result.columns[3] = { translation.x, translation.y, translation.z, 1.0f };
+        return result;
+    }
+
+    // Right handed view matrix
+    inline float4x4 lookAt(float3 eye, float3 center, float3 up)
+    {
+        const float3 toCenter = center - eye;
+        const float3 forward = normalize(toCenter);
+        const float3 side = cross(forward, up);
+        const float3 right = normalize(side);
+        const float3 trueUp = cross(right, forward);
+
+        float4x4 result;
+        result.columns[0] = { right.x, trueUp.x, -forward.x, 0.0f };
+        result.columns[1] = { right.y, trueUp.y, -forward.y, 0.0f };
+        result.columns[2] = { right.z, trueUp.z, -forward.z, 0.0f };
+        result.columns[3] = { -dot(right, eye), -dot(trueUp, eye), dot(forward, eye), 1.0f };
+        return result;
+    }
+
+    // Right handed, depth 0 to 1, fovY is in radians
+    inline float4x4 perspective(float fovY, float aspect, float zNear, float zFar)
+    {
+        const float halfFov = fovY * 0.5f;
+        const float s = sin(halfFov);
+        const float c = cos(halfFov);
+        const float focal = c / s;
+        const float depthScale = zFar / (zNear - zFar);
+
+        float4x4 result;
+        result.columns[0] = { focal / aspect, 0.0f, 0.0f, 0.0f };
+        result.columns[1] = { 0.0f, focal, 0.0f, 0.0f };
+        result.columns[2] = { 0.0f, 0.0f, depthScale, -1.0f };
+        result.columns[3] = { 0.0f, 0.0f, zNear * depthScale, 0.0f };
+        return result;
     }
 }
 
