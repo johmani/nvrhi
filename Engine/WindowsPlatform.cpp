@@ -2609,13 +2609,15 @@ namespace Core {
                 SwitchToFiber(g_MainFiber);
             break;
         case WM_CLOSE:
+            window.closeRequested = true;
             if (window.desc.setCallbacks)
             {
 #ifdef ENABLE_WINDOW_EVENTS
                 Event event = { EventType_WindowClose };
                 SendEvent(window, event);
 #else
-                Application::Shutdown();
+                if (&window == &GetAppContext().mainWindow)
+                    Application::Shutdown();
 #endif // ENABLE_WINDOW_EVENTS
             }
             return 0; // the window is destroyed by DestroyWindow(Window&)
@@ -2816,6 +2818,7 @@ namespace Core {
         CORE_PROFILE_FUNCTION();
 
         window.desc = windowDesc;
+        window.closeRequested = false;
 
         SetProcessDpiAwarenessContext(window.desc.perMonitorDPIAware ? DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 : DPI_AWARENESS_CONTEXT_UNAWARE);
 

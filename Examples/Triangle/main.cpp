@@ -15,6 +15,36 @@ struct TriangleLayer : Core::Layer
     nvrhi::ShaderHandle pixelShader;
     nvrhi::GraphicsPipelineHandle pipeline;
     float titleTime = 0.0f;
+    Core::Window tool; // second window, F2
+
+    static void OnToolEvent(const Core::Event& event, void*)
+    {
+        if (event.type == Core::EventType_WindowClose)
+            LOG_INFO("tool: WindowClose");
+        else if (event.type == Core::EventType_WindowFocus)
+            LOG_INFO("tool: WindowFocus: %d", event.windowFocus.focused);
+        else if (event.type == Core::EventType_KeyPressed)
+            LOG_INFO("tool: KeyPressed: %u", event.keyPressed.code);
+    }
+
+    void OpenTool()
+    {
+        Core::WindowDesc desc;
+        desc.title = "tool";
+        desc.width = 640;
+        desc.height = 360;
+        desc.swapChainDesc.vsync = false; // the main window already waits for vsync
+
+        Core::InitWindow(tool, desc);
+        tool.eventCallback = OnToolEvent;
+        Core::RHI::DeviceManager* manager = Core::RHI::GetDeviceManager();
+        tool.swapChain = manager->CreateSwapChain(tool.desc.swapChainDesc, tool.handle);
+    }
+
+    void OnDetach() override
+    {
+        Core::DestroyWindow(tool);
+    }
 
     void OnAttach() override
     {
@@ -103,7 +133,7 @@ struct TriangleLayer : Core::Layer
         return false;
     }
 
-    // F11 toggles full screen, Escape quits
+    // F2 opens / closes the tool window, F3 locks the cursor, F11 toggles full screen, Escape quits
     void OnUpdate(Core::Timestep ts) override
     {
         Core::Window& window = Core::Application::GetWindow();
@@ -111,22 +141,56 @@ struct TriangleLayer : Core::Layer
         if (Core::Input::IsKeyPressed(Core::Key_Escape))
             Core::Application::Shutdown();
 
+        if (Core::Input::IsKeyPressed(Core::Key_F2))
+        {
+            if (tool.handle)
+                Core::DestroyWindow(tool);
+            else
+                OpenTool();
+        }
+
+        if (tool.closeRequested && tool.handle)
+            Core::DestroyWindow(tool);
+
+        bool toolFocused = tool.handle && Core::IsWindowFocused(tool);
+
+        if (Core::Input::IsKeyPressed(Core::Key_F3))
+        {
+            bool locked = Core::Input::GetCursorMode() == Core::Cursor::Mode_Disabled;
+            Core::Input::SetCursorMode(locked ? Core::Cursor::Mode_Normal : Core::Cursor::Mode_Disabled);
+        }
+
         if (Core::Input::IsKeyPressed(Core::Key_F11))
-            Core::ToggleWindowFullScreen(window);
+            Core::ToggleWindowFullScreen(toolFocused ? tool : window);
 
         double time = Core::Application::GetTime();
-        if (time - titleTime >= 0.5)
+        if (time - titleTime >= 0.1)
         {
             titleTime = (float)time;
             const Core::Stats& stats = Core::Application::GetStats();
-            const String title = formatString("engine triangle - %u fps", stats.FPS);
+            const Math::float2 mouse = Core::Input::GetMousePosition();
+            const int space = Core::Input::IsKeyDown(Core::Key_Space);
+            const char* input = toolFocused ? "tool" : "main";
+            const String title = formatString("engine triangle - %u fps - input: %s, mouse %.0f %.0f, space %d", stats.FPS, input, mouse.x, mouse.y, space);
             Core::SetWindowTitle(window, title);
         }
 
-        nvrhi::Framebuffer* target = window.framebuffer;
-        if (!target)
-            return;
+        if (window.framebuffer)
+            Draw(window.framebuffer, nvrhi::Color(0.08f, 0.08f, 0.12f, 1.f));
 
+        if (tool.handle && !Core::IsWindowMinimized(tool) && tool.swapChain)
+        {
+            tool.swapChain->UpdateSize();
+            if (tool.swapChain->BeginFrame())
+            {
+                Draw(tool.swapChain->GetCurrentFramebuffer(), nvrhi::Color(0.12f, 0.2f, 0.12f, 1.f));
+                tool.swapChain->Present();
+            }
+        }
+    }
+
+    void Draw(nvrhi::Framebuffer* target, const nvrhi::Color& clearColor)
+    {
         const nvrhi::FramebufferInfoEx& framebufferInfo = nvrhi::getFramebufferInfo(target);
         if (!pipeline)
         {
@@ -163,7 +227,7 @@ struct TriangleLayer : Core::Layer
         nvrhi::Texture* backBuffer = framebufferDesc.colorAttachments[0].texture;
 
         nvrhi::open(commandList);
-        nvrhi::clearTextureFloat(commandList, backBuffer, nvrhi::AllSubresources, nvrhi::Color(0.08f, 0.08f, 0.12f, 1.f));
+        nvrhi::clearTextureFloat(commandList, backBuffer, nvrhi::AllSubresources, clearColor);
         nvrhi::setGraphicsState(commandList, state);
         nvrhi::draw(commandList, drawArguments);
         nvrhi::close(commandList);

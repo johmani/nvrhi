@@ -477,6 +477,7 @@ namespace Core {
         SwapChain* swapChain = nullptr;
         void* platform = nullptr; // owned by the platform layer
         InputState inputData;
+        bool closeRequested = false; // the user asked to close it, the app destroys its own windows
 #ifdef ENABLE_WINDOW_EVENTS
         WindowEventCallback eventCallback = nullptr;
         void* eventUserData = nullptr;
