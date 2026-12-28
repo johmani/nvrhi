@@ -7,7 +7,6 @@ State as of 2026-12-28 (step 54). Read this whole file before changing code.
 - This file.
 
 Repo: https://github.com/johmani/nvrhi, branch `r3` (commit `4881942`, includes steps 1–54).
-Historical NVRHI restyle notes are in `temp/NVRHI-progress.md`.
 
 ```sh
 git clone -b r3 https://github.com/johmani/nvrhi.git && cd nvrhi
@@ -291,7 +290,7 @@ Watch out:
 - Optional: make `Mutex` use `SRWLOCK` on Windows, in a separate patch. Not decided.
 - Optional: high-resolution waitable timer for the frame limiter. Not decided.
 
-### c. NVRHI core & backend limits (from `temp/NVRHI-progress.md`)
+### c. NVRHI core & backend limits
 - 64-bit only; `size_t` and `ptrdiff_t` keep their names.
 - `NO_CRT` trig functions return NaN beyond ±1,048,576 rad; other libm functions need adding as needed (added so far: `atan2f`, `fabsf`, `expf`).
 - `_mm_pause` is not in the `#pragma intrinsic` list (check on MSVC if `Mutex::lock` is compiled in).
@@ -419,3 +418,31 @@ Since patch 7:
 Check on MSVC: window opens, resizes and closes; shutdown with a module loaded.
 
 To repeat the `Core.cpp` check: copy `Core.h` and `Base.h` into a temp `Core/` folder, then run `g++ -std=c++23 -fsyntax-only` on `Core.cpp` with `-DLOG_LEVEL=1 -DGLFW_INCLUDE_NONE -DNVRHI_HAS_D3D11`, and include paths for the temp folder, `nvrhi/include`, GLFW and ShaderMake. Compare errors before and after each change, with `ENABLE_WINDOW_EVENTS` and `ENABLE_JOPES` both off and on.
+
+## 9. NVRHI restyle background (historical, from `NVRHI-progress.md`)
+
+> Note: These notes are from the earlier NVRHI restyle before the engine port renamed macros (e.g. `CORE_ASSERT` is now `ASSERT`, `CORE_NO_CRT` is now `NO_CRT`).
+
+**Base:** NVIDIA-RTX/NVRHI commit `bf0bbd9b666a7297492beb1999a4ddc0dfded143`, the last commit that still has the DX11 backend (upstream removed it in `9b1d021`).
+**Goal:** A DX11-first RHI based on nvrhi: no std, API kept compatible with DX12/Vulkan for later, smallest possible Release exe, shipped as a single header.
+
+### What the NVRHI restyle did
+- **std removed** from the common layer and the D3D11 backend. `core.h` has its own containers (`Array`, `StaticArray`, `HashMap`, `Pair`), `String` and `formatString`, atomics and `Mutex`, all with no namespace.
+- **Own types and assert:** `int32`/`uint32`/`uint64`... instead of `<stdint.h>`, and `ASSERT` (originally `CORE_ASSERT`). `core.h` includes only `<stdarg.h>`, `<initializer_list>` and `<string.h>` (CRT mode).
+- **`core.cpp`:** global `new`/`delete`, and in no-CRT mode `memcpy`/`memset`/`strlen`... and `floorf`/`ceilf`/`sqrtf`/`sinf`/`cosf`/`tanf` (later plus `atan2f`, `fabsf`, `expf`).
+- **`platform-windows.cpp`:** heap allocator, `WinMainCRTStartup` entry point, compiler hooks (`_fltused`, `_purecall`).
+- **Config macros:** `NO_CRT` (originally `CORE_NO_CRT`), `CORE_NO_GLOBAL_NEW`, `CORE_NO_ENTRY`.
+- **Removed:** Aftermath, `containers.h`, CMake, `tests/` and the GitHub workflows.
+- **Other fixes:** nvrhi no longer calls libm (`floorToInt`/`ceilToInt`). `checked_cast` only uses `dynamic_cast` when RTTI is on.
+- **D3D11 backend files** stay split by object type. `core.h`, `core.cpp` and `platform-windows.cpp` are grouped with banner comments.
+- **Free-function API:** converted the API to free functions.
+- **No CRT in Debug and Release:** removed the `NDEBUG` requirement. Asserts now print to the Visual Studio Output window and break.
+- **`premake5.lua`:** `NoCRT = true/false` switches the CRT off or on. Upgraded to C++20.
+- **Builder pattern removed:** fields are assigned directly or with `= {}`. 18 methods that do extra work remain, all `void`, so nothing chains.
+- **Examples:** `Triangle`, `SpinningCube`, and `FeatureTest` updated to the new style.
+- **Plain structs:** OOP removed from `nvrhi.h`, `d3d11.h`, and `src/d3d11/` (`IResource`, `RefCounter`, `IMessageCallback`, virtuals, access specifiers).
+- **Ref counting & bindings:** opaque structs with free `AddRef`/`Release`, `ComPtr` for COM, `MessageCallback` struct, `BindingSetItem` releases by type.
+
+### Original build & test notes
+- **Release flags:** size optimization, `NDEBUG`, `NO_CRT`, `/NODEFAULTLIB:libcmt.lib /NODEFAULTLIB:msvcrt.lib`, `/Gs1048576` plus a fully committed 1 MB stack, `/Zc:threadSafeInit-`, no `/GL`, RTTI and exceptions off.
+- **Earlier tests:** 3.2M-case `formatString` check against `snprintf`, mem/str functions against libc, math against libm (within 1 ULP), containers under ASan/UBSan/TSan, and `new`/`delete`.
