@@ -7,13 +7,13 @@ State as of 2026-12-28 (step 54). Read this whole file before changing code.
 - This file.
 
 Repo: https://github.com/johmani/nvrhi, branch `r3` (commit `4881942`, includes steps 1–54).
-NVRHI progress notes are in `temp/NVRHI-progress.md`.
+Historical NVRHI restyle notes are in `temp/NVRHI-progress.md`.
 
 ```sh
 git clone -b r3 https://github.com/johmani/nvrhi.git && cd nvrhi
 ```
 
-Deliver each new step as a patch on top of `r3` that includes the code changes **and** the updated `temp/engine-port-combined/ENGINE-PORT-HANDOFF.md` (with the new step added to Section 5, updated remaining items in Section 6, and updated testing status in Section 8).
+Deliver each new step as a patch on top of `r3` that includes the code changes **and** the updated `temp/ENGINE-PORT-HANDOFF.md` (with the new step added to Section 5, updated remaining items in Section 6, and updated testing status in Section 8).
 
 ## 2. The task
 
@@ -290,6 +290,13 @@ Watch out:
 - Vulkan still references GLFW.
 - Optional: make `Mutex` use `SRWLOCK` on Windows, in a separate patch. Not decided.
 - Optional: high-resolution waitable timer for the frame limiter. Not decided.
+
+### c. NVRHI core & backend limits (from `temp/NVRHI-progress.md`)
+- 64-bit only; `size_t` and `ptrdiff_t` keep their names.
+- `NO_CRT` trig functions return NaN beyond ±1,048,576 rad; other libm functions need adding as needed (added so far: `atan2f`, `fabsf`, `expf`).
+- `_mm_pause` is not in the `#pragma intrinsic` list (check on MSVC if `Mutex::lock` is compiled in).
+- `d3d12/`, `vulkan/`, and `validation/` are untouched and do not build; `state-tracking.*` and `versioning.h` are unused by the DX11 build.
+- Planned later: arena allocator; remove remaining `private:` labels in `core.h` (`StaticArray`, `String`, `HashMap`).
 
 ## 7. Open risk
 
