@@ -13,7 +13,7 @@ NVRHI progress notes are in `temp/NVRHI-progress.md`.
 git clone -b r3 https://github.com/johmani/nvrhi.git && cd nvrhi
 ```
 
-Deliver each new step as a patch on top of `r3` (holding only the new changes), along with an updated `ENGINE-PORT-HANDOFF.md` (with the new step added to Section 5, updated remaining items in Section 6, and updated testing status in Section 8).
+Deliver each new step as a patch on top of `r3` that includes the code changes **and** the updated `temp/engine-port-combined/ENGINE-PORT-HANDOFF.md` (with the new step added to Section 5, updated remaining items in Section 6, and updated testing status in Section 8).
 
 ## 2. The task
 
