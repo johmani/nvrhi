@@ -23,8 +23,8 @@ While fixing one problem, keep the same patch number. Increment only when the st
 | 55 | Arena, scratch, `Slice` | done |
 | 56 | `Stack`, `Queue` | done |
 | 57 | `HashMap` to `Map` | done |
-| 58 | Engine string APIs to arenas | delivered, waiting for Windows build |
-| 59 | Engine-owned strings and lifetimes | not started |
+| 58 | Engine string APIs to arenas | delivered, no Windows result reported |
+| 59 | Engine-owned strings and lifetimes | delivered, waiting for Windows build |
 | 60 | NVRHI strings; resources copy their desc | not started |
 | 61 | Engine arrays | not started |
 | 62 | NVRHI arrays and desc slices | not started |
@@ -194,10 +194,9 @@ Replace `ToWide`, `ToUtf8` and `Widen` with `PushWide` / `PushUtf8`. Replace old
 | permanent (added in step 56) | `ApplicationContext` | shutdown |
 | job (added in step 56) | main-thread queue | shutdown |
 | frame | `ApplicationContext` | start of each frame |
-| window | each `Window` | `DestroyWindow` |
 | module | each `ModuleData` | unload, after its layers are deleted |
 
-- `WindowDesc::title`, `iconFilePath`: `StringView`, copied by `InitWindow`. `SetWindowTitle` writes a fixed buffer, because repeated pushes would grow the arena.
+- `WindowDesc::title`: `StringView`, read by `InitWindow` and not kept. No window arena. `iconFilePath` removed. Decided with the user.
 - `ApplicationDesc::workingDirectory`, `logFile`, adapter names, `ModuleData::name`: `StringView` copied into the owning arena.
 - `FileWatcher::target`: fixed path buffer. The callback's path is valid only during the callback.
 - Do not open or close windows from an event callback (existing rule).

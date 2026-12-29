@@ -53,6 +53,10 @@ struct TriangleLayer : Core::Layer
 
         Core::InitWindow(tool, desc);
         tool.eventCallback = OnToolEvent;
+
+        // the same after every F2 reopen: a closed window gives its memory back
+        Core::ApplicationContext& context = Core::GetAppContext();
+        LOG_INFO("tool opened, permanent arena position: %llu", (unsigned long long)ArenaPos(context.permanentArena));
     }
 
     void OnDetach() override

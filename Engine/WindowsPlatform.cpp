@@ -126,18 +126,18 @@ struct DX11DeviceManager : public Core::RHI::DeviceManager
     Microsoft::WRL::ComPtr<ID3D11Device>        device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> immediateContext;
     nvrhi::DeviceHandle                     nvrhiDevice;
-    String                                  rendererString;
+    StringView                              rendererString = ""; // in the application's permanent arena
 
     ~DX11DeviceManager();
     StringView GetRendererString() const override { return rendererString; }
     nvrhi::Device* GetDevice() const override { return nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
     void ReportLiveObjects() override;
-    bool EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
 
-    static String GetAdapterName(DXGI_ADAPTER_DESC const& aDesc);
+    static StringView GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc);
     static bool IsNvDeviceID(UINT id) { return id == 0x10DE; }
 };
 
@@ -269,7 +269,7 @@ void DX11DeviceManager::ReportLiveObjects()
         pDebug->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_DETAIL);
 }
 
-bool DX11DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters)
+bool DX11DeviceManager::EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -291,7 +291,7 @@ bool DX11DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdap
             return false;
 
         Core::RHI::AdapterInfo adapterInfo;
-        adapterInfo.name = GetAdapterName(desc);
+        adapterInfo.name = GetAdapterName(arena, desc);
         //adapterInfo.adapter = adapter;
         adapterInfo.vendorID = desc.VendorId;
         adapterInfo.deviceID = desc.DeviceId;
@@ -347,9 +347,9 @@ bool DX11DeviceManager::CreateDevice()
         DXGI_ADAPTER_DESC aDesc;
         dxgiAdapter->GetDesc(&aDesc);
 
-        rendererString = GetAdapterName(aDesc);
+        rendererString = GetAdapterName(Core::GetAppContext().permanentArena, aDesc);
         isNvidia = IsNvDeviceID(aDesc.VendorId);
-        LOG_INFO("Adapter %s", rendererString.c_str());
+        LOG_INFO("Adapter %s", rendererString.data());
     }
 
     UINT createFlags = 0;
@@ -401,11 +401,10 @@ bool DX11DeviceManager::CreateDevice()
     return true;
 }
 
-String DX11DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
+StringView DX11DeviceManager::GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc)
 {
     size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
-    ArenaScope scratch(ScratchBegin());
-    return String(PushUtf8(scratch, aDesc.Description, length));
+    return PushUtf8(arena, aDesc.Description, length);
 }
 
 Core::RHI::DeviceManager* Core::RHI::CreateD3D11() { return new DX11DeviceManager(); }
@@ -534,19 +533,19 @@ struct DX12DeviceManager : public Core::RHI::DeviceManager
     nvrhi::RefCountPtr<ID3D12CommandQueue> copyQueue;
     nvrhi::RefCountPtr<IDXGIAdapter>       dxgiAdapter;
     nvrhi::DeviceHandle                    nvrhiDevice;
-    String                                 rendererString;
+    StringView                             rendererString = "";
 
     ~DX12DeviceManager();
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
     StringView GetRendererString() const override;
     nvrhi::IDevice* GetDevice() const override;
     void ReportLiveObjects() override;
-    bool EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
     
     static bool IsNvDeviceID(UINT id);
-    static String GetAdapterName(DXGI_ADAPTER_DESC const& aDesc);
+    static StringView GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc);
 };
 
 struct DX12SwapChain : public Core::SwapChain
@@ -727,7 +726,7 @@ void DX12DeviceManager::ReportLiveObjects()
     }
 }
 
-bool DX12DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters)
+bool DX12DeviceManager::EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -749,7 +748,7 @@ bool DX12DeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdap
             return false;
 
         Core::RHI::AdapterInfo adapterInfo;
-        adapterInfo.name = GetAdapterName(desc);
+        adapterInfo.name = GetAdapterName(arena, desc);
         //adapterInfo.adapter = adapter;
         adapterInfo.vendorID = desc.VendorId;
         adapterInfo.deviceID = desc.DeviceId;
@@ -824,10 +823,10 @@ bool DX12DeviceManager::CreateDevice()
         DXGI_ADAPTER_DESC aDesc;
         dxgiAdapter->GetDesc(&aDesc);
 
-        rendererString = GetAdapterName(aDesc);
+        rendererString = GetAdapterName(Core::GetAppContext().permanentArena, aDesc);
         isNvidia = IsNvDeviceID(aDesc.VendorId);
 
-        LOG_INFO("Adapter %s", rendererString.c_str());
+        LOG_INFO("Adapter %s", rendererString.data());
     }
 
 
@@ -932,11 +931,10 @@ bool DX12DeviceManager::CreateDevice()
 
 bool DX12DeviceManager::IsNvDeviceID(UINT id) { return id == 0x10DE; }
 
-String DX12DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
+StringView DX12DeviceManager::GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc)
 {
     size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
-    ArenaScope scratch(ScratchBegin());
-    return String(PushUtf8(scratch, aDesc.Description, length));
+    return PushUtf8(arena, aDesc.Description, length);
 }
 
 Core::RHI::DeviceManager* Core::RHI::CreateD3D12() { return new DX12DeviceManager(); }
@@ -1706,26 +1704,36 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 
     if (atomicLoad(&running))
     {
-        LOG_ERROR("FileWatcher : is already watching : %s", target.c_str());
+        LOG_ERROR("FileWatcher : is already watching : %s", target.data());
         return;
     }
 
     Stop(); // releases a watcher whose thread exited on its own
 
-    target = String(pTarget);
+    if (pTarget.size() >= c_TargetCapacity)
+    {
+        LOG_ERROR("FileWatcher : path is too long: %llu bytes", (unsigned long long)pTarget.size());
+        return;
+    }
+
+    // pTarget may be the current target
+    if (!pTarget.empty())
+        memmove(targetBuffer, pTarget.data(), pTarget.size());
+    targetBuffer[pTarget.size()] = 0;
+    target = StringView(targetBuffer, pTarget.size());
     watchSubtree = pWatchSubtree;
     callback = pCallback;
     userData = pUserData;
 
     if (!Exists(target))
     {
-        LOG_ERROR("FileWatcher : does not exist: %s", target.c_str());
+        LOG_ERROR("FileWatcher : does not exist: %s", target.data());
         return;
     }
 
     const bool isDir = IsDirectory(target);
     ArenaScope scratch(ScratchBegin());
-    const wchar_t* dirW = PushWide(scratch, isDir ? StringView(target) : pathParent(target));
+    const wchar_t* dirW = PushWide(scratch, isDir ? target : pathParent(target));
 
     HANDLE handle = CreateFileW(
         dirW,
@@ -1739,7 +1747,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 
     if (handle == INVALID_HANDLE_VALUE)
     {
-        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.c_str(), GetLastError());
+        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.data(), GetLastError());
         return;
     }
 
@@ -1762,7 +1770,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 void Core::FileSystem::FileWatcher::Watch()
 {
     const bool isDir = IsDirectory(target);
-    const String directory(isDir ? StringView(target) : pathParent(target));
+    const StringView directory = isDir ? target : pathParent(target);
 
     OVERLAPPED overlapped = {};
     overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -1817,7 +1825,7 @@ void Core::FileSystem::FileWatcher::Watch()
         // too many changes for the buffer: it holds nothing to read
         if (error == ERROR_NOTIFY_ENUM_DIR || (error == ERROR_SUCCESS && bytesReturned == 0))
         {
-            LOG_WARN("FileWatcher : changes lost for: %s", target.c_str());
+            LOG_WARN("FileWatcher : changes lost for: %s", target.data());
             callback(target, FileWatcherEvent_Overflow, userData);
             continue;
         }
@@ -2013,7 +2021,7 @@ StringView Core::OS::QuerySystemFontFamilyName(Arena* arena)
     return PushUtf8(arena, ncm.lfMessageFont.lfFaceName, length);
 }
 
-Core::OS::FontInfo Core::OS::QueryFont(StringView family, int weight, bool italic)
+Core::OS::FontInfo Core::OS::QueryFont(Arena* arena, StringView family, int weight, bool italic)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -2022,7 +2030,7 @@ Core::OS::FontInfo Core::OS::QueryFont(StringView family, int weight, bool itali
 
     Core::OS::FontInfo info{};
 
-    ArenaScope scratch(ScratchBegin());
+    ArenaScope scratch(ScratchBegin(arena));
     const wchar_t* wfamily = PushWide(scratch, family);
 
     Microsoft::WRL::ComPtr<IDWriteFactory> factory;
@@ -2086,7 +2094,7 @@ Core::OS::FontInfo Core::OS::QueryFont(StringView family, int weight, bool itali
     if (FAILED(localLoader->GetFilePathFromKey(refKey, refKeySize, wpath.data(), pathLength + 1)))
         return info;
 
-    info.filePath = String(PushUtf8(scratch, wpath.data(), pathLength));
+    info.filePath = PushUtf8(arena, wpath.data(), pathLength);
 
     return info;
 }
@@ -2799,6 +2807,8 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
+        ASSERT(!window.handle);
+
         window.desc = windowDesc;
         window.closeRequested = false;
 
@@ -2863,6 +2873,9 @@ namespace Core {
         HWND hWnd = CreateWindowExW(WS_EX_APPWINDOW, c_WindowClassName, title, style, x, y, width, height, nullptr, nullptr, instance, &window);
         ASSERT(hWnd);
         ++g_WindowCount;
+
+        // the caller's string may not outlive this call, and Windows keeps its own copy of the title
+        window.desc.title = "";
 
         // recalculate the frame, the first WM_NCCALCSIZE does not remove the caption
         SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -2941,11 +2954,6 @@ namespace Core {
 
     void SetWindowTitle(Window& window, StringView title)
     {
-        if (window.desc.title == title)
-            return;
-
-        window.desc.title = String(title);
-
         ArenaScope scratch(ScratchBegin());
         SetWindowTextW((HWND)window.handle, PushWide(scratch, title));
     }

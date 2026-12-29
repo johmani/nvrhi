@@ -277,6 +277,7 @@ namespace Core {
             CORE_PROFILE_FRAME();
             CORE_PROFILE_SCOPE("Core Loop");
 
+            ArenaClear(frameArena);
             Profiler::BeginFrame();
 
             double time = Application::GetTime();
@@ -496,11 +497,20 @@ namespace Core {
         jobDesc.name = "job";
         jobArena = ArenaAlloc(jobDesc);
 
+        ArenaDesc frameDesc;
+        frameDesc.name = "frame";
+        frameArena = ArenaAlloc(frameDesc);
+
+        // the caller's strings only have to live until here
+        applicationDesc.workingDirectory = PushString(permanentArena, desc.workingDirectory);
+        applicationDesc.logFile = PushString(permanentArena, desc.logFile);
+        applicationDesc.windowDesc.title = PushString(permanentArena, desc.windowDesc.title);
+
 #if LOG_LEVEL > 0
-        Log::Init(desc.logFile);
+        Log::Init(applicationDesc.logFile);
 #endif
 
-        LOG_INFO("Creat Application [%s]", applicationDesc.windowDesc.title.c_str());
+        LOG_INFO("Creat Application [%s]", applicationDesc.windowDesc.title.data());
 
         s_Instance = this;
         
@@ -614,6 +624,7 @@ namespace Core {
             }
         }
 
+        ArenaRelease(frameArena);
         ArenaRelease(jobArena);
         ArenaRelease(permanentArena);
     }
@@ -938,7 +949,7 @@ namespace Core {
                 }
             }
 
-            LOG_ERROR("LoadModule failed: OnModuleLoaded function not found in module %s.", newModule->name.c_str());
+            LOG_ERROR("LoadModule failed: OnModuleLoaded function not found in module %s.", newModule->name.data());
             delete newModule;
             return false;
         }
@@ -962,7 +973,7 @@ namespace Core {
             if (auto func = moduleData.lib.GetFunction<void()>("OnModuleShutdown"))
                 func();
             else
-                LOG_WARN("Module %s does not define an OnModuleShutdown function.", moduleData.name.c_str());
+                LOG_WARN("Module %s does not define an OnModuleShutdown function.", moduleData.name.data());
             moduleData.shuttingDown = false;
         }
 
@@ -984,7 +995,7 @@ namespace Core {
             // its code is running, so it can not be unloaded now
             if (moduleData->shuttingDown)
             {
-                LOG_ERROR("UnloadModule failed: Module %s is shutting down.", moduleData->name.c_str());
+                LOG_ERROR("UnloadModule failed: Module %s is shutting down.", moduleData->name.data());
                 return false;
             }
 

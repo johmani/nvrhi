@@ -367,8 +367,7 @@ namespace Core {
 
     struct WindowDesc
     {
-        String title = "Hydra Engine";
-        String iconFilePath;
+        StringView title = "Hydra Engine"; // read by InitWindow, window.desc does not keep it
         uint32 width = 0, height = 0;
         int minWidth = -1, minHeight = -1;
         int maxWidth = -1, maxHeight = -1;
@@ -566,7 +565,7 @@ namespace Core {
             struct UUID { uint8 bytes[16]; };
             struct LUID { uint8 bytes[8]; };
 
-            String name;
+            StringView name = ""; // in the arena given to EnumerateAdapters
             uint32 vendorID = 0;
             uint32 deviceID = 0;
             uint64 dedicatedVideoMemory = 0;
@@ -591,7 +590,7 @@ namespace Core {
             CORE_API bool CreateDevice(const DeviceDesc& desc);
             CORE_API bool CreateInstance(const DeviceInstanceDesc& desc);
             virtual SwapChain* CreateSwapChain(const SwapChainDesc& swapChainDesc, void* windowHandle) = 0;
-            virtual bool EnumerateAdapters(Array<AdapterInfo>& outAdapters) = 0;
+            virtual bool EnumerateAdapters(Arena* arena, Array<AdapterInfo>& outAdapters) = 0; // the names go in arena
             virtual nvrhi::Device* GetDevice() const = 0;
             virtual StringView GetRendererString() const = 0;
             virtual bool CreateInstanceInternal() = 0;
@@ -720,7 +719,8 @@ namespace Core {
 
         struct ModuleData
         {
-            String name;
+            Arena* arena; // lives as long as the module
+            StringView name;
             SharedLib lib;
 
             uint32 loadOrder;
@@ -729,7 +729,11 @@ namespace Core {
             inline static uint32 currentLoadOrder = 0;
 
             ModuleData() = delete;
-            ModuleData(StringView filePath) : name(pathStem(filePath)), lib(filePath), loadOrder(currentLoadOrder++) {}
+            ModuleData(StringView filePath)
+                : arena(ArenaAlloc({ .name = "module" })), name(PushString(arena, pathStem(filePath))), lib(filePath), loadOrder(currentLoadOrder++) {}
+            ModuleData(const ModuleData&) = delete;
+            ModuleData& operator=(const ModuleData&) = delete;
+            ~ModuleData() { ArenaRelease(arena); }
         };
 
         CORE_API bool LoadModule(StringView filePath);
@@ -867,14 +871,14 @@ namespace Core {
         WindowDesc windowDesc;
         RHI::DeviceDesc deviceDesc;
         ApplicationCommandLineArgs commandLineArgs;
-        String workingDirectory;
+        StringView workingDirectory = ""; // the application copies the strings of its desc
         bool createDefaultDevice = true;
         bool pauseOnMinimize = true;
         bool pauseOnFocusLoss = false;
         bool allowMultipleWindows = true;
         int frameRateLimit = 0;
         uint32 workersNumber = hardwareThreadCount() - 1;
-        String logFile = "Core";
+        StringView logFile = "Core";
     };
 
     struct Stats
@@ -900,6 +904,7 @@ namespace Core {
         ApplicationDesc applicationDesc;
         Arena* permanentArena = nullptr; // lives as long as the application
         Arena* jobArena = nullptr;       // main thread queue, only touched with mainThreadQueueMutex held
+        Arena* frameArena = nullptr;     // cleared at the start of each frame, main thread only
         Array<RHI::DeviceManager*> managers;
         Window mainWindow;
         Array<Window*> windows; // every open window, not owned
@@ -1064,8 +1069,11 @@ namespace Core {
         {
             using Callback = void (*)(StringView file, FileWatcherEvent event, void* userData);
 
+            static constexpr size_t c_TargetCapacity = 4096; // Start fails for longer paths
+
             // internals
-            String target;
+            char targetBuffer[c_TargetCapacity] = {};
+            StringView target = ""; // in targetBuffer
             Thread thread;
             volatile int32 running = 0; // cleared by the thread when it exits
             Callback callback = nullptr;
@@ -1074,6 +1082,10 @@ namespace Core {
             void* stopEvent = nullptr;
             bool watchSubtree = false;
 
+            // the thread keeps the address of a running watcher
+            FileWatcher() {}
+            FileWatcher(const FileWatcher&) = delete;
+            FileWatcher& operator=(const FileWatcher&) = delete;
             CORE_API ~FileWatcher();
 
             CORE_API void Start(StringView target, bool watchSubtree, Callback callback, void* userData);
@@ -1145,7 +1157,7 @@ namespace Core {
 
         struct FontInfo 
         {
-            String filePath;
+            StringView filePath = "";
             uint16 xHeight = 0;
             uint16 designUnitsPerEm = 0;
         };
@@ -1172,7 +1184,7 @@ namespace Core {
         CORE_API AccentPalette QueryAccentPalette();
 
         CORE_API StringView QuerySystemFontFamilyName(Arena* arena);
-        CORE_API FontInfo QueryFont(StringView family, int weight, bool italic);
+        CORE_API FontInfo QueryFont(Arena* arena, StringView family, int weight, bool italic);
         CORE_API float FontSizeForXHeight(const FontInfo& fontInfo, float targetXHeightPx);
 
         CORE_API Slice<StringView> GetCommandLineUtf8(Arena* arena); // Windows, argv of main is not UTF-8

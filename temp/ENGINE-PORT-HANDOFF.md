@@ -1,6 +1,6 @@
 # Engine port: handoff
 
-State as of 2026-12-29 (step 58). Read this whole file before changing code.
+State as of 2026-12-29 (step 59). Read this whole file before changing code.
 
 ## 1. Start here
 
@@ -170,8 +170,15 @@ Small reviewable patches, no unrelated changes, document each one, and don't go 
 | 56 | `Stack` and `Queue` in `core.h` are now linked lists on an arena with `StackPush` / `StackPop` / `QueuePush` / `QueuePop`; the old templates are gone. `ApplicationContext` has `permanentArena` (profiler stacks) and `jobArena` (main-thread queue, under its mutex). Tests in `FeatureTest`; `Triangle` logs a main-thread job test. Fixed in the same step: `Stack` and `Queue` members were uninitialized inside `ApplicationContext` (intermittent crash in `NodeAlloc`); containers now default to empty. |
 | 57 | `HashMap` is gone; `core.h` has `Map` on an arena. Modules use it in `permanentArena`; the D3D11 blend, depth stencil and rasterizer caches use it in a device arena and release their COM objects in `~Device`. Texture and buffer view caches are `d3d11::ViewCache`, a heap list that dies with the resource. `elementStrides` is a plain array. `state-tracking.*` is out of the amalgamation (files kept). Module load and unload still has never been run. |
 | 58 | Engine string APIs use arenas: `PushString`, `PushFormat`, `PushPathJoin`, `ChunkList` (`PushWide` / `PushUtf8` are private to `WindowsPlatform.cpp`). File, directory, dialog, command line, HTTP, font name, app data and `SharedLib::GetError` functions take `Arena*`. `pathJoin`, `ToWide`, `ToUtf8` and `Widen` are removed; `formatString` stays for NVRHI. `LOG_*` and `MESSAGE_*` format into scratch. Fixed: `ScratchSlots` keeps the last error, which `FlsGetValue` cleared before `LOG_*` read `LastError()`. New `FeatureTest` checks. Fixed D3D11 `beginMarker`: names are converted as UTF-8 and stay terminated when too long. |
+| 59 | Engine-owned strings and lifetimes. `ApplicationContext::frameArena` (cleared each frame), `ModuleData::arena`. Strings of `WindowDesc`, `ApplicationDesc`, `ModuleData`, `AdapterInfo`, `FontInfo` and the renderer name are `StringView`s copied into the owning arena. Windows do not store their title (`Plan.md` had a window arena) and `WindowDesc::iconFilePath` is removed, both decided with the user. `FileWatcher::target` uses a fixed 4096 byte buffer. `EnumerateAdapters` and `QueryFont` take `Arena*` (`QueryFont` was missed in step 58). `FileWatcher` cannot be copied. `InitWindow` asserts the window is not open. New checks in `FeatureTest`; `Triangle` logs the permanent arena position when the tool window opens. |
 
 Behavior to know:
+- Since step 59 the engine copies the strings of `ApplicationDesc` and `WindowDesc` in the `ApplicationContext` constructor and `InitWindow`. They only have to be valid until then.
+- Since step 59 `window.desc.title` is empty after `InitWindow`, so set it again when reopening a window with its old desc. `WindowDesc::iconFilePath` is gone: the icon is the `ENGINE_ICON` resource. The Windows layer does not read `iconFilePath` (the icon is the `ENGINE_ICON` resource).
+- Since step 59 `FileWatcher::Start` fails for paths of 4096 bytes or more.
+- Since step 59 `ModuleData::name` is valid until the module is unloaded, and `AdapterInfo::name` and `FontInfo::filePath` live in the arena passed to the call. Replace `.c_str()` on these with `.data()`.
+- `frameArena` is for the main thread only. Anything pushed to it is gone at the start of the next frame.
+- Profiler record names are not copied: the `StringView` passed to `CPUBegin` / `GPUBegin` or a scope must outlive the record.
 - Since step 58 a returned `StringView` / `Slice` is valid until its arena is popped below it or released. Strings from these functions are zero terminated, so `.data()` works with `%s`.
 - Since step 58 app code passes an arena: `ReadTextFile`, `ReadBinaryFile`, `ListDirectory`, `ExecutablePath`, `GetAppDataPath`, `GetExecutableVersion`, the file dialogs, `QuerySystemFontFamilyName`, `GetCommandLineUtf8`, `HttpGet`, `SharedLib::GetError`.
 - Since step 58 `LOG_*` and `MESSAGE_*` are statements (`do { } while (0)`), not expressions.
@@ -307,13 +314,17 @@ Watch out:
 - `NO_CRT` trig functions return NaN beyond ±1,048,576 rad; other libm functions need adding as needed (added so far: `atan2f`, `fabsf`, `expf`).
 - `_mm_pause` is not in the `#pragma intrinsic` list (check on MSVC if `Mutex::lock` is compiled in).
 - `d3d12/`, `vulkan/`, and `validation/` are untouched and do not build; `state-tracking.*` and `versioning.h` are unused by the DX11 build.
-- Arena conversion: follow `temp/Plan.md`, next is step 59 after step 58 is built on Windows. Later: remove remaining `private:` labels in `core.h` (`StaticArray`, `String`). D3D12 and Vulkan still name `HashMap` and `TextureBindingKey_HashMap`, so they need `Map` when ported.
+- Arena conversion: follow `temp/Plan.md`, next is step 60 after step 59 is built on Windows. Step 60 needs the user's answer on non-owning descs first. `DeviceInstanceDesc::vulkanLibraryName` is still a `String` (Vulkan port or step 63). Later: remove remaining `private:` labels in `core.h` (`StaticArray`, `String`). D3D12 and Vulkan still name `HashMap` and `TextureBindingKey_HashMap`, so they need `Map` when ported.
 
 ## 7. Open risk
 
 None blocking. The `FileWatcher::Stop` hang was fixed in patch 36. The module unload / layer order problem was fixed in patch 18.
 
 ## 8. Testing status
+
+Step 59 was started on the user's request; no separate Windows result for patch 58 was reported.
+
+Patch 59: MinGW syntax check of the five examples against regenerated `engine.h` / `nvrhi.h`, with and without `NO_CRT`, gives the same 5 D3D11 header gap errors before and after. With a temporary header shim all five compile and link (C runtime, static), with and without `ENABLE_WINDOW_EVENTS`. `LinuxPlatform.cpp` GCC syntax check: same result before and after. Not run (Wine fails in the sandbox), not built with MSVC. Module load and unload has still never been run: there is no module project. Check on Windows: `Debug` and `Dist` with `NoCRT` true and false, `FeatureTest` passes, all examples draw and exit with no device leak message, titles of `Triangle` and `SpinningCube` update, and reopening the `Triangle` tool window (F2) many times logs the same permanent arena position.
 
 Step 58 was started on the user's request for the next step; no separate Windows result for patch 57 was reported.
 

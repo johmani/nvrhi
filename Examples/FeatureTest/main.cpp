@@ -651,9 +651,20 @@ static void TestEngine()
     {
         WatchState state;
         fs::FileWatcher watcher;
-        watcher.Start(source, false, OnFileChange, &state);
-        watcher.Stop();
+        {
+            ArenaTemp temp = ArenaTempBegin(scratch);
+            StringView copyOfSource = PushString(scratch, source);
+            watcher.Start(copyOfSource, false, OnFileChange, &state);
+            watcher.Stop();
+            ArenaTempEnd(temp);
+            PushString(scratch, "overwrites the popped path, which the watcher must not point to");
+        }
         Check("watcher stops right after start", true);
+        Check("watcher keeps its own target", watcher.target == source);
+
+        watcher.Start(watcher.target, false, OnFileChange, &state);
+        Check("watcher restarts with its own target", watcher.target == source);
+        watcher.Stop();
 
         watcher.Start(source, false, OnFileChange, &state);
         Core::OS::SleepSeconds(0.2); // the thread issues its first read
@@ -700,7 +711,10 @@ static void TestEngine()
     fs::RemovePath(first);
 
     Check("command line", Core::OS::GetCommandLineUtf8(scratch).count >= 1);
-    Check("system font name", !Core::OS::QuerySystemFontFamilyName(scratch).empty());
+    StringView family = Core::OS::QuerySystemFontFamilyName(scratch);
+    Check("system font name", !family.empty());
+    Core::OS::FontInfo font = Core::OS::QueryFont(scratch, family, 400, false);
+    Check("system font file", fs::Exists(font.filePath));
 
     Counter counter;
     Thread threads[4];

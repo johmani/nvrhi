@@ -129,7 +129,7 @@ struct VKDeviceManager : public Core::RHI::DeviceManager
     ~VKDeviceManager();
     nvrhi::IDevice* GetDevice() const override { return validationLayer ? validationLayer : nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
-    bool EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstance();
     bool CreateInstanceInternal();
     bool CreateDevice() override;
@@ -287,7 +287,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL VKDeviceManager::vulkanDebugCallback(vk::DebugRep
     return VK_FALSE;
 }
 
-bool VKDeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapters)
+bool VKDeviceManager::EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -307,7 +307,7 @@ bool VKDeviceManager::EnumerateAdapters(Array<Core::RHI::AdapterInfo>& outAdapte
         auto const& properties = properties2.properties;
 
         Core::RHI::AdapterInfo adapterInfo;
-        adapterInfo.name = properties.deviceName.data();
+        adapterInfo.name = PushString(arena, properties.deviceName.data());
         adapterInfo.vendorID = properties.vendorID;
         adapterInfo.deviceID = properties.deviceID;
         //adapterInfo.adapter = physicalDevice;
@@ -527,7 +527,6 @@ bool VKDeviceManager::CreateDevice()
         winDesc.startVisible = false;
         winDesc.setCallbacks = false;
         winDesc.title = "tempWindow";
-        winDesc.iconFilePath.clear();
         tempWindow->Init(winDesc);
         tempWindow->swapChain = new VKSwapChain();
         ((VKSwapChain*)tempWindow->swapChain)->vkDeviceManager = this;
