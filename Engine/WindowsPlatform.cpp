@@ -69,6 +69,16 @@ static void ToWide(StringView text, Array<wchar_t>& out)
         MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), length);
 }
 
+// zero terminated
+static wchar_t* PushWide(Arena* arena, StringView text)
+{
+    int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
+    wchar_t* out = PushArray<wchar_t>(arena, (size_t)length + 1);
+    if (length)
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), out, length);
+    return out;
+}
+
 static String ToUtf8(const wchar_t* text, size_t size)
 {
     int length = size ? WideCharToMultiByte(CP_UTF8, 0, text, (int)size, nullptr, 0, nullptr, nullptr) : 0;
@@ -1453,11 +1463,12 @@ bool Core::FileSystem::ListDirectory(StringView path, Array<String>& names)
     names.clear();
 
     String pattern = pathJoin(path, "*");
-    Array<wchar_t> wide;
-    ToWide(pattern, wide);
+    ArenaTemp temp = ScratchBegin();
+    ArenaScope scratch(temp);
+    const wchar_t* wide = PushWide(scratch, pattern);
 
     WIN32_FIND_DATAW data;
-    HANDLE find = FindFirstFileW(wide.data(), &data);
+    HANDLE find = FindFirstFileW(wide, &data);
     if (find == INVALID_HANDLE_VALUE)
         return GetLastError() == ERROR_FILE_NOT_FOUND; // an empty drive root
 

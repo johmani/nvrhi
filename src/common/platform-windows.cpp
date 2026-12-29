@@ -40,6 +40,70 @@ void Thread::join()
 
 uint32 hardwareThreadCount() { return GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); }
 
+//////////////////////////////////////////////////////////////////////////
+// Arena: virtual memory, per fiber scratch slots, fatal error
+//////////////////////////////////////////////////////////////////////////
+
+void* ReserveMemory(size_t size) { return VirtualAlloc(nullptr, size, MEM_RESERVE, PAGE_READWRITE); }
+bool CommitMemory(void* memory, size_t size) { return VirtualAlloc(memory, size, MEM_COMMIT, PAGE_READWRITE) != nullptr; }
+void ReleaseMemory(void* memory, size_t) { VirtualFree(memory, 0, MEM_RELEASE); }
+
+// runs when a thread or fiber ends
+static void WINAPI ReleaseScratch(void* data)
+{
+    Arena** slots = (Arena**)data;
+    for (int i = 0; i < 2; i++)
+        if (slots[i])
+            ArenaRelease(slots[i]);
+    memFree(slots);
+}
+
+// not a function local static: the build uses /Zc:threadSafeInit-
+static DWORD g_ScratchIndex = FlsAlloc(ReleaseScratch);
+
+Arena** ScratchSlots()
+{
+    Arena** slots = (Arena**)FlsGetValue(g_ScratchIndex);
+    if (!slots)
+    {
+        slots = (Arena**)memAlloc(2 * sizeof(Arena*));
+        slots[0] = nullptr;
+        slots[1] = nullptr;
+        BOOL stored = FlsSetValue(g_ScratchIndex, slots);
+        if (!stored)
+            ArenaFatal("scratch slots", 0, __FILE__, __LINE__);
+    }
+    return slots;
+}
+
+// digits must hold 21 bytes, returns the first digit
+static const char* WriteDecimal(char* digits, size_t value)
+{
+    char* at = digits + 20;
+    *at = 0;
+    do
+    {
+        *--at = (char)('0' + value % 10);
+        value /= 10;
+    } while (value);
+    return at;
+}
+
+// no formatString here: this must work when memory has run out
+void ArenaFatal(const char* name, size_t size, const char* file, int line)
+{
+    char lineDigits[21];
+    char sizeDigits[21];
+    const char* lineText = WriteDecimal(lineDigits, (size_t)line);
+    const char* sizeText = WriteDecimal(sizeDigits, size);
+    const char* parts[] = { file, "(", lineText, "): arena '", name ? name : "", "' failed to get ", sizeText, " bytes\n" };
+    for (const char* part : parts)
+        OutputDebugStringA(part);
+
+    DEBUGBREAK();
+    ExitProcess(3);
+}
+
 #ifdef NO_CRT
 
 #pragma comment(lib, "kernel32.lib")

@@ -1008,3 +1008,182 @@ uint32 PCG32::Next(uint32 bound)
             return r % bound;
     }
 }
+
+//////////////////////////////////////////////////////////////////////////
+// Arena
+//////////////////////////////////////////////////////////////////////////
+
+#if defined(__SANITIZE_ADDRESS__)
+extern "C" void __asan_poison_memory_region(void const volatile*, size_t);
+extern "C" void __asan_unpoison_memory_region(void const volatile*, size_t);
+#define ASAN_POISON(p, n) __asan_poison_memory_region(p, n)
+#define ASAN_UNPOISON(p, n) __asan_unpoison_memory_region(p, n)
+#else
+#define ASAN_POISON(p, n) ((void)0)
+#define ASAN_UNPOISON(p, n) ((void)0)
+#endif
+
+static size_t AlignUpPow2(size_t v, size_t a) { return (v + a - 1) & ~(a - 1); }
+
+Arena* ArenaAlloc(const ArenaDesc& desc, const char* file, int line)
+{
+    const size_t page = 4096; // Windows: GetSystemInfo
+    size_t reserve = desc.reserveSize;
+    size_t commit = desc.reserveSize;
+    uint32 flags = desc.flags;
+    void* base = desc.backingBuffer;
+    if (base)
+    {
+        flags |= ArenaFlag_NoChain | ArenaFlag_Backing;
+        bool usable = reserve >= c_ArenaHeaderSize && ((size_t)base & (alignof(Arena) - 1)) == 0;
+        if (!usable) ArenaFatal(desc.name, reserve, file, line);
+    }
+    else
+    {
+        reserve = AlignUpPow2(desc.reserveSize, page);
+        commit = AlignUpPow2(desc.commitSize, page);
+        if (commit > reserve) commit = reserve;
+        base = ReserveMemory(reserve);
+        if (!base || !CommitMemory(base, commit)) ArenaFatal(desc.name, reserve, file, line);
+    }
+
+    Arena* arena = (Arena*)base;
+    *arena = Arena{};
+    arena->current = arena;
+    arena->flags = flags;
+    arena->commitSize = desc.commitSize;
+    arena->reserveSize = desc.reserveSize;
+    arena->pos = c_ArenaHeaderSize;
+    arena->committed = commit;
+    arena->reserved = reserve;
+    arena->name = desc.name;
+    arena->file = file;
+    arena->line = line;
+    ASAN_POISON((uint8*)base + c_ArenaHeaderSize, commit - c_ArenaHeaderSize);
+    return arena;
+}
+
+static void ReleaseChain(Arena* last)
+{
+    for (Arena* block = last, *prev = nullptr; block; block = prev)
+    {
+        prev = block->prev;
+        ASAN_UNPOISON(block, block->committed);
+        if (!(block->flags & ArenaFlag_Backing)) ReleaseMemory(block, block->reserved);
+    }
+}
+
+void ArenaRelease(Arena* arena)
+{
+#if ARENA_FREE_LIST
+    ReleaseChain(arena->freeLast); // before the chain, which holds 'arena'
+#endif
+    ReleaseChain(arena->current);
+}
+
+void* ArenaPush(Arena* arena, size_t size, size_t align, bool zero)
+{
+    if (size > (size_t)-1 / 2) ArenaFatal(arena->name, size, arena->file, arena->line);
+    Arena* current = arena->current;
+    size_t start = AlignUpPow2((size_t)current + current->pos, align) - (size_t)current;
+    size_t end = start + size;
+
+    if (current->reserved < end && !(arena->flags & ArenaFlag_NoChain))
+    {
+        Arena* block = nullptr;
+#if ARENA_FREE_LIST
+        for (Arena* b = arena->freeLast, *above = nullptr; b; above = b, b = b->prev)
+        {
+            if (b->reserved >= AlignUpPow2(b->pos, align) + size)
+            {
+                if (above) above->prev = b->prev; else arena->freeLast = b->prev;
+                block = b;
+                break;
+            }
+        }
+#endif
+        if (!block)
+        {
+            ArenaDesc desc = { arena->reserveSize, arena->commitSize, arena->flags, arena->name };
+            if (size + c_ArenaHeaderSize + align > desc.reserveSize)
+                desc.reserveSize = desc.commitSize = AlignUpPow2(size + c_ArenaHeaderSize + align, align);
+            block = ArenaAlloc(desc, arena->file, arena->line);
+        }
+        block->basePos = current->basePos + current->reserved;
+        block->prev = arena->current;
+        arena->current = block;
+        current = block;
+        start = AlignUpPow2((size_t)current + current->pos, align) - (size_t)current;
+        end = start + size;
+    }
+
+    if (current->reserved < end) ArenaFatal(arena->name, size, arena->file, arena->line);
+
+    if (current->committed < end)
+    {
+        size_t step = AlignUpPow2(current->commitSize, 4096);
+        size_t target = AlignUpPow2(end, step);
+        if (target > current->reserved) target = current->reserved;
+        uint8* at = (uint8*)current + current->committed;
+        if (!CommitMemory(at, target - current->committed)) ArenaFatal(arena->name, size, arena->file, arena->line);
+        ASAN_POISON(at, target - current->committed);
+        current->committed = target;
+    }
+
+    void* result = (uint8*)current + start;
+    current->pos = end;
+    ASAN_UNPOISON(result, size);
+    if (zero) memset(result, 0, size);
+    return result;
+}
+
+size_t ArenaPos(Arena* arena) { return arena->current->basePos + arena->current->pos; }
+
+void ArenaPopTo(Arena* arena, size_t pos)
+{
+    size_t target = pos < c_ArenaHeaderSize ? c_ArenaHeaderSize : pos;
+    Arena* current = arena->current;
+    for (Arena* prev = nullptr; current->basePos >= target; current = prev)
+    {
+        prev = current->prev;
+#if ARENA_FREE_LIST
+        current->pos = c_ArenaHeaderSize;
+        current->prev = arena->freeLast;
+        arena->freeLast = current;
+        ASAN_POISON((uint8*)current + c_ArenaHeaderSize, current->committed - c_ArenaHeaderSize);
+#else
+        ASAN_UNPOISON(current, current->committed);
+        ReleaseMemory(current, current->reserved);
+#endif
+    }
+    arena->current = current;
+    size_t newPos = target - current->basePos;
+    if (newPos < c_ArenaHeaderSize) newPos = c_ArenaHeaderSize; // ArenaPop can land in a block header
+    ASSERT(newPos <= current->pos);
+    ASAN_POISON((uint8*)current + newPos, current->pos - newPos);
+    current->pos = newPos;
+}
+
+void ArenaPop(Arena* arena, size_t amount)
+{
+    size_t pos = ArenaPos(arena);
+    ArenaPopTo(arena, amount < pos ? pos - amount : 0);
+}
+void ArenaClear(Arena* arena) { ArenaPopTo(arena, 0); }
+ArenaTemp ArenaTempBegin(Arena* arena) { return ArenaTemp{ arena, ArenaPos(arena) }; }
+void ArenaTempEnd(ArenaTemp temp) { ArenaPopTo(temp.arena, temp.pos); }
+
+ArenaTemp ScratchBegin(Arena* const* conflicts, size_t count)
+{
+    Arena** slots = ScratchSlots();
+    for (size_t slot = 0; slot < 2; slot++)
+    {
+        Arena*& scratch = slots[slot];
+        if (!scratch) scratch = ArenaAlloc({ .name = "scratch" });
+        bool used = false;
+        for (size_t i = 0; i < count; i++)
+            used |= conflicts[i] == scratch;
+        if (!used) return ArenaTempBegin(scratch);
+    }
+    ArenaFatal("scratch (every one conflicts)", 0, "?", 0);
+}

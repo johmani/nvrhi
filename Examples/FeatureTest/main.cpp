@@ -442,6 +442,84 @@ static void Count(void* userData)
     }
 }
 
+static void ScratchOnThread(void* userData)
+{
+    ArenaTemp temp = ScratchBegin();
+    ArenaScope scratch(temp);
+    *(Arena**)userData = scratch;
+}
+
+static void TestArena()
+{
+    constexpr size_t c_BlockSize = 64 * 1024;
+
+    ArenaDesc desc;
+    desc.reserveSize = c_BlockSize;
+    desc.commitSize = 4096;
+    desc.name = "test";
+    Arena* arena = ArenaAlloc(desc);
+
+    size_t start = ArenaPos(arena);
+    uint8* dirty = PushArray<uint8>(arena, 256);
+    memset(dirty, 0xFF, 256);
+    ArenaPopTo(arena, start);
+    uint8* clean = PushArray<uint8>(arena, 256);
+    bool zeroed = clean == dirty;
+    for (int i = 0; i < 256; i++)
+        zeroed = zeroed && clean[i] == 0;
+    Check("arena push is zeroed", zeroed);
+
+    ArenaPush(arena, 1, 1);
+    void* aligned = ArenaPush(arena, 8, 64);
+    Check("arena push is aligned", ((size_t)aligned & 63) == 0);
+
+    ArenaTemp temp = ArenaTempBegin(arena);
+    for (int i = 0; i < 10; i++)
+        PushArray<uint8>(arena, 16 * 1024);
+    Check("arena chains blocks", arena->current != arena);
+    uint8* large = PushArray<uint8>(arena, 4 * c_BlockSize);
+    large[4 * c_BlockSize - 1] = 1;
+    Check("arena push larger than a block", large[4 * c_BlockSize - 1] == 1);
+    ArenaTempEnd(temp);
+    Check("ArenaTemp restores the position", ArenaPos(arena) == temp.pos && arena->current == arena);
+
+    {
+        ArenaTemp inner = ArenaTempBegin(arena);
+        ArenaScope scope(inner);
+        PushArray<uint8>(scope, 1024);
+    }
+    Check("ArenaScope restores the position", ArenaPos(arena) == temp.pos);
+
+    Slice<uint32> slice = PushSlice<uint32>(arena, 16);
+    uint32 sum = 0;
+    for (uint32 value : slice)
+        sum += value;
+    Check("PushSlice", slice.count == 16 && sum == 0);
+    ArenaRelease(arena);
+
+    alignas(16) static uint8 s_Buffer[4096];
+    ArenaDesc backed;
+    backed.reserveSize = sizeof(s_Buffer);
+    backed.backingBuffer = s_Buffer;
+    backed.name = "backed";
+    Arena* fixed = ArenaAlloc(backed);
+    uint8* inside = PushArray<uint8>(fixed, 1024);
+    Check("caller owned buffer", inside >= s_Buffer && inside + 1024 <= s_Buffer + sizeof(s_Buffer));
+    ArenaRelease(fixed);
+
+    ArenaTemp firstTemp = ScratchBegin();
+    ArenaScope first(firstTemp);
+    ArenaTemp secondTemp = ScratchBegin(first);
+    ArenaScope second(secondTemp);
+    Check("scratch avoids its conflict", (Arena*)first != (Arena*)second);
+
+    Arena* other = nullptr;
+    Thread thread;
+    thread.start(ScratchOnThread, &other);
+    thread.join();
+    Check("scratch is per thread", other && other != (Arena*)first && other != (Arena*)second);
+}
+
 static void TestEngine()
 {
     namespace fs = Core::FileSystem;
@@ -535,6 +613,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
         nvrhi::DeviceHandle dev = Core::RHI::GetDevice();
         RunTests(dev.Get());
         TestLifetimes(dev.Get());
+        TestArena();
         TestEngine();
     }
     delete app;

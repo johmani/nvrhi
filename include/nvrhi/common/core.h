@@ -252,6 +252,118 @@ void* memAlloc(size_t size);
 void memFree(void* ptr);
 
 //////////////////////////////////////////////////////////////////////////
+// Arena
+//////////////////////////////////////////////////////////////////////////
+
+constexpr size_t c_ArenaHeaderSize = 128;
+#if defined(__EMSCRIPTEN__)
+constexpr size_t c_ArenaReserveSize = 256 * 1024;
+#else
+constexpr size_t c_ArenaReserveSize = 64 * 1024 * 1024;
+#endif
+constexpr size_t c_ArenaCommitSize = 64 * 1024;
+
+enum ArenaFlags { ArenaFlag_None = 0, ArenaFlag_NoChain = 1 << 0, ArenaFlag_Backing = 1 << 1 };
+
+struct ArenaDesc
+{
+    size_t reserveSize = c_ArenaReserveSize;
+    size_t commitSize = c_ArenaCommitSize;
+    uint32 flags = ArenaFlag_None;
+    const char* name = nullptr;
+    void* backingBuffer = nullptr; // caller memory of reserveSize bytes; the arena never chains or frees it
+};
+
+struct Arena
+{
+    Arena* prev;        // previous block in the chain
+    Arena* current;     // block being pushed to (valid on the first block)
+#if ARENA_FREE_LIST
+    Arena* freeLast;    // popped blocks kept for reuse (valid on the first block)
+#endif
+    uint32 flags;
+    size_t commitSize;
+    size_t reserveSize;
+    size_t basePos;
+    size_t pos;
+    size_t committed;
+    size_t reserved;
+    const char* name;
+    const char* file;   // where the arena was created
+    int line;
+};
+static_assert(sizeof(Arena) <= c_ArenaHeaderSize, "arena header is too big");
+
+struct ArenaTemp { Arena* arena; size_t pos; };
+
+Arena* ArenaAlloc(const ArenaDesc& desc = {}, const char* file = __builtin_FILE(), int line = __builtin_LINE());
+void   ArenaRelease(Arena* arena);
+void*  ArenaPush(Arena* arena, size_t size, size_t align, bool zero = true);
+size_t ArenaPos(Arena* arena);
+void   ArenaPopTo(Arena* arena, size_t pos);
+void   ArenaPop(Arena* arena, size_t amount);
+void   ArenaClear(Arena* arena);
+ArenaTemp   ArenaTempBegin(Arena* arena);
+void   ArenaTempEnd(ArenaTemp temp);
+ArenaTemp   ScratchBegin(Arena* const* conflicts = nullptr, size_t count = 0);
+inline ArenaTemp ScratchBegin(Arena* conflict) { return ScratchBegin(&conflict, 1); }
+
+// GCC before 14 has no __is_trivially_destructible
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ < 14
+#define IS_TRIVIALLY_DESTRUCTIBLE(T) __has_trivial_destructor(T)
+#else
+#define IS_TRIVIALLY_DESTRUCTIBLE(T) __is_trivially_destructible(T)
+#endif
+
+template <class T>
+T* PushArray(Arena* arena, size_t count)
+{
+    static_assert(IS_TRIVIALLY_DESTRUCTIBLE(T), "arenas never run destructors");
+    size_t align = alignof(T) > 8 ? alignof(T) : 8;
+    size_t size = count <= (size_t)-1 / sizeof(T) ? count * sizeof(T) : (size_t)-1;
+    return (T*)ArenaPush(arena, size, align);
+}
+
+struct ArenaScope
+{
+    ArenaTemp temp;
+    explicit ArenaScope(ArenaTemp t) : temp(t) {}
+    ~ArenaScope() { ArenaTempEnd(temp); }
+    ArenaScope(const ArenaScope&) = delete;
+    ArenaScope& operator=(const ArenaScope&) = delete;
+    operator Arena*() const { return temp.arena; }
+};
+
+template <class T>
+struct Slice
+{
+    T* data = nullptr;
+    size_t count = 0;
+
+    Slice() = default;
+    Slice(T* d, size_t n) : data(d), count(n) {}
+    template <size_t N>
+    Slice(T (&array)[N]) : data(array), count(N) {}
+
+    T* begin() const { return data; }
+    T* end() const { return data + count; }
+    T& operator[](size_t i) const { ASSERT(i < count); return data[i]; }
+};
+
+template <class T>
+Slice<T> PushSlice(Arena* arena, size_t count)
+{
+    return Slice<T>(PushArray<T>(arena, count), count);
+}
+
+// implemented in the platform file
+void*  ReserveMemory(size_t size);
+bool   CommitMemory(void* memory, size_t size);
+void   ReleaseMemory(void* memory, size_t size);
+Arena** ScratchSlots(); // two pointers, per fiber on Windows
+[[noreturn]] void ArenaFatal(const char* name, size_t size, const char* file, int line);
+
+//////////////////////////////////////////////////////////////////////////
 // Utilities
 //////////////////////////////////////////////////////////////////////////
 
