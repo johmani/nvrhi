@@ -551,7 +551,7 @@ namespace nvrhi
 
         subresources = subresources.resolve(desc, false);
 
-        d3d11::ComPtr<ID3D11ShaderResourceView>& srvPtr = m_ShaderResourceViews[TextureBindingKey(subresources, format)];
+        d3d11::ComPtr<ID3D11ShaderResourceView>& srvPtr = m_ShaderResourceViews.Get(TextureBindingKey(subresources, format));
         if (srvPtr == nullptr)
         {
             //we haven't seen this one before
@@ -643,7 +643,7 @@ namespace nvrhi
 
         subresources = subresources.resolve(desc, true);
 
-        d3d11::ComPtr<ID3D11RenderTargetView>& rtvPtr = m_RenderTargetViews[TextureBindingKey(subresources, format)];
+        d3d11::ComPtr<ID3D11RenderTargetView>& rtvPtr = m_RenderTargetViews.Get(TextureBindingKey(subresources, format));
         if (rtvPtr == nullptr)
         {
             //we haven't seen this one before
@@ -718,7 +718,7 @@ namespace nvrhi
         subresources = subresources.resolve(desc, true);
 
 
-        d3d11::ComPtr<ID3D11DepthStencilView>& dsvPtr = m_DepthStencilViews[TextureBindingKey(subresources, desc.format, isReadOnly)];
+        d3d11::ComPtr<ID3D11DepthStencilView>& dsvPtr = m_DepthStencilViews.Get(TextureBindingKey(subresources, desc.format, isReadOnly));
         if (dsvPtr == nullptr)
         {
             //we haven't seen this one before
@@ -794,7 +794,7 @@ namespace nvrhi
 
         subresources = subresources.resolve(desc, true);
 
-        d3d11::ComPtr<ID3D11UnorderedAccessView>& uavPtr = m_UnorderedAccessViews[TextureBindingKey(subresources, format)];
+        d3d11::ComPtr<ID3D11UnorderedAccessView>& uavPtr = m_UnorderedAccessViews.Get(TextureBindingKey(subresources, format));
         if (uavPtr == nullptr)
         {
             D3D11_UNORDERED_ACCESS_VIEW_DESC viewDesc;

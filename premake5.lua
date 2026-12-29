@@ -28,14 +28,12 @@ ApiFiles = {
 
 ImplFiles = {
     "src/common/dxgi-format.h",
-    "src/common/state-tracking.h",
     "src/d3d11/d3d11-backend.h",
     "src/common/core.cpp",
     "src/common/platform-windows.cpp",
     "src/common/format-info.cpp",
     "src/common/misc.cpp",
     "src/common/utils.cpp",
-    "src/common/state-tracking.cpp",
     "src/common/dxgi-format.cpp",
     "src/d3d11/d3d11-buffer.cpp",
     "src/d3d11/d3d11-commandlist.cpp",

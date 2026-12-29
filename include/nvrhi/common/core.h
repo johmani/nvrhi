@@ -1345,121 +1345,97 @@ template <class T> inline void hash_combine(size_t& seed, const T& v)
 }
 
 //////////////////////////////////////////////////////////////////////////
-// HashMap
+// Map
 //////////////////////////////////////////////////////////////////////////
 
+// Keys need hashValue(key) and ==. Keys are copied as they are: a StringView key must outlive its entry.
 template <class K, class V>
-struct HashMap
+struct MapNode { MapNode* next; size_t hash; K key; V value; };
+
+template <class K, class V>
+struct Map
 {
-    typedef Pair<K, V> Entry;
-
-    Array<Entry> m_entries;
-    uint32* m_table = nullptr;
-    size_t m_tableSize = 0;
-
-    HashMap() {}
-    HashMap(const HashMap&) = delete;
-    HashMap& operator=(const HashMap&) = delete;
-    ~HashMap() { memFree(m_table); }
-
-    size_t size() const { return m_entries.size(); }
-    bool empty() const { return m_entries.empty(); }
-    Entry* begin() { return m_entries.begin(); }
-    Entry* end() { return m_entries.end(); }
-    const Entry* begin() const { return m_entries.begin(); }
-    const Entry* end() const { return m_entries.end(); }
-
-    void clear()
-    {
-        m_entries.clear();
-        if (m_table)
-            memset(m_table, 0, m_tableSize * sizeof(uint32));
-    }
-
-    Entry* find(const K& key)
-    {
-        if (!m_tableSize)
-            return end();
-        size_t mask = m_tableSize - 1;
-        for (size_t i = hashValue(key) & mask; ; i = (i + 1) & mask)
-        {
-            uint32 slot = m_table[i];
-            if (!slot)
-                return end();
-            if (m_entries[slot - 1].first == key)
-                return &m_entries[slot - 1];
-        }
-    }
-
-    const Entry* find(const K& key) const { return const_cast<HashMap*>(this)->find(key); }
-
-    const V& at(const K& key) const
-    {
-        const Entry* e = find(key);
-        ASSERT(e != end());
-        return e->second;
-    }
-
-    V& operator[](const K& key)
-    {
-        size_t h = hashValue(key);
-        if (m_tableSize)
-        {
-            size_t mask = m_tableSize - 1;
-            for (size_t i = h & mask; m_table[i]; i = (i + 1) & mask)
-            {
-                if (m_entries[m_table[i] - 1].first == key)
-                    return m_entries[m_table[i] - 1].second;
-            }
-        }
-
-        if ((m_entries.size() + 1) * 2 > m_tableSize)
-            rehash(m_tableSize ? m_tableSize * 2 : 16);
-
-        m_entries.push_back(Entry(key, V()));
-
-        size_t mask = m_tableSize - 1;
-        size_t i = h & mask;
-        while (m_table[i])
-            i = (i + 1) & mask;
-        m_table[i] = (uint32)m_entries.size();
-        return m_entries.back().second;
-    }
-
-    // keeps the insertion order of the remaining entries, O(n)
-    bool erase(const K& key)
-    {
-        Entry* e = find(key);
-        if (e == end())
-            return false;
-        m_entries.erase((size_t)(e - begin()));
-        rehash(m_tableSize);
-        return true;
-    }
-
-    bool insert(const K& key, const V& value)
-    {
-        if (find(key) != end())
-            return false;
-        (*this)[key] = value;
-        return true;
-    }
-
-private:
-    void rehash(size_t newSize)
-    {
-        memFree(m_table);
-        m_table = (uint32*)memAlloc(newSize * sizeof(uint32));
-        memset(m_table, 0, newSize * sizeof(uint32));
-        m_tableSize = newSize;
-
-        size_t mask = newSize - 1;
-        for (size_t index = 0; index < m_entries.size(); index++)
-        {
-            size_t i = hashValue(m_entries[index].first) & mask;
-            while (m_table[i])
-                i = (i + 1) & mask;
-            m_table[i] = (uint32)(index + 1);
-        }
-    }
+    MapNode<K, V>** slots = nullptr;
+    MapNode<K, V>* freeList = nullptr;
+    size_t slotCount = 0; // 0 or a power of two
+    size_t count = 0;
 };
+
+template <class K, class V>
+V* MapFind(const Map<K, V>& map, const K& key)
+{
+    if (!map.slotCount) return nullptr;
+    size_t hash = hashValue(key);
+    for (MapNode<K, V>* node = map.slots[hash & (map.slotCount - 1)]; node; node = node->next)
+        if (node->hash == hash && node->key == key)
+            return &node->value;
+    return nullptr;
+}
+
+// the old slot array stays in the arena; all old ones together are smaller than the new one
+template <class K, class V>
+void MapReserve(Arena* arena, Map<K, V>& map, size_t wanted)
+{
+    size_t slotCount = map.slotCount ? map.slotCount : 16;
+    while (slotCount < wanted) slotCount *= 2;
+    if (slotCount == map.slotCount) return;
+    MapNode<K, V>** slots = PushArray<MapNode<K, V>*>(arena, slotCount);
+    for (size_t i = 0; i < map.slotCount; i++)
+        for (MapNode<K, V>* node = map.slots[i], *next = nullptr; node; node = next)
+        {
+            next = node->next;
+            size_t slot = node->hash & (slotCount - 1);
+            node->next = slots[slot];
+            slots[slot] = node;
+        }
+    map.slots = slots;
+    map.slotCount = slotCount;
+}
+
+// inserts, or overwrites the value of an existing key
+template <class K, class V>
+V* MapSet(Arena* arena, Map<K, V>& map, const K& key, const V& value)
+{
+    if (V* found = MapFind(map, key)) { *found = value; return found; }
+    MapReserve(arena, map, map.count + 1);
+    MapNode<K, V>* node = map.freeList;
+    if (node) map.freeList = node->next;
+    else      node = PushArray<MapNode<K, V>>(arena, 1);
+    node->hash = hashValue(key);
+    node->key = key;
+    node->value = value;
+    size_t slot = node->hash & (map.slotCount - 1);
+    node->next = map.slots[slot];
+    map.slots[slot] = node;
+    map.count++;
+    return &node->value;
+}
+
+template <class K, class V>
+bool MapRemove(Map<K, V>& map, const K& key)
+{
+    if (!map.slotCount) return false;
+    size_t hash = hashValue(key);
+    for (MapNode<K, V>** link = &map.slots[hash & (map.slotCount - 1)]; *link; link = &(*link)->next)
+    {
+        MapNode<K, V>* node = *link;
+        if (node->hash == hash && node->key == key)
+        {
+            *link = node->next;
+            node->next = map.freeList;
+            map.freeList = node;
+            map.count--;
+            return true;
+        }
+    }
+    return false;
+}
+
+// visits every entry, in no particular order; do not add or remove while visiting
+template <class K, class V, class F>
+void MapEach(const Map<K, V>& map, F visit)
+{
+    for (size_t i = 0; i < map.slotCount; i++)
+        for (MapNode<K, V>* node = map.slots[i]; node; node = node->next)
+            visit(node->key, node->value);
+}

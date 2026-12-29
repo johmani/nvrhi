@@ -1,6 +1,6 @@
 # Engine port: handoff
 
-State as of 2026-12-29 (step 56). Read this whole file before changing code.
+State as of 2026-12-29 (step 57). Read this whole file before changing code.
 
 ## 1. Start here
 
@@ -167,6 +167,7 @@ Small reviewable patches, no unrelated changes, document each one, and don't go 
 | 54 | New `Examples/Tiny2D`, from github.com/johmani/Tiny2D (`1579b65`), ported to the engine and D3D11: lines, circles, boxes, wireframes. Sprite and text code is kept unported under `ENABLE_TINY2D_SPRITE` / `ENABLE_TINY2D_TEXT` (off, `#error` if defined); no `msdf-atlas-gen` or font header. Shader header includes for DXBC, DXIL and SPIR-V are behind `NVRHI_HAS_*`; only DXBC is built. `Examples/Tiny2D/main.cpp` uses interactive `OrbitCamera` and `FlyCamera` ported from `cameraRef.txt` (Tab switches, F focuses, scroll wheel behind `ENABLE_WINDOW_EVENTS`). Added `quat`, `float4x4`, `angleAxis`, `transformMatrix`, `lookAt`, `perspective`, `radians`, `exp`, `length(quat)`, `normalize(quat)` and a few vector operators to `core.h` `Math`, plus `expf` to `src/common/core.cpp` for `NO_CRT`. Fixed along the way: line list thickness on second vertices, wire shapes ignoring `thickness`, buffer resize copying a count as bytes. Also fixes MSVC LNK2019 from a second source file: 39 public functions were defined `inline` in `d3d11-backend.h`, now in the `d3d11-*.cpp` files. |
 | 55 | First step of `temp/Plan.md`: arena, `ArenaTemp`, `ArenaScope`, two scratch arenas per thread (per fiber on Windows) and `Slice` in `core.h` / `core.cpp`, with virtual memory, scratch slots and `ArenaFatal` in `platform-windows.cpp`. `ChunkList` is left for the step that uses it. `ArenaPopTo` clamps to the block header, which the plan appendix did not (`ArenaPop` could move into the header). `ListDirectory` uses `PushWide` with scratch as the trial. Arena tests added to `FeatureTest`. |
 | 56 | `Stack` and `Queue` in `core.h` are now linked lists on an arena with `StackPush` / `StackPop` / `QueuePush` / `QueuePop`; the old templates are gone. `ApplicationContext` has `permanentArena` (profiler stacks) and `jobArena` (main-thread queue, under its mutex). Tests in `FeatureTest`; `Triangle` logs a main-thread job test. Fixed in the same step: `Stack` and `Queue` members were uninitialized inside `ApplicationContext` (intermittent crash in `NodeAlloc`); containers now default to empty. |
+| 57 | `HashMap` is gone; `core.h` has `Map` on an arena. Modules use it in `permanentArena`; the D3D11 blend, depth stencil and rasterizer caches use it in a device arena and release their COM objects in `~Device`. Texture and buffer view caches are `d3d11::ViewCache`, a heap list that dies with the resource. `elementStrides` is a plain array. `state-tracking.*` is out of the amalgamation (files kept). Module load and unload still has never been run. |
 
 Behavior to know:
 - Since step 55 a failed arena allocation ends the program in every configuration. Do not use scratch from a global constructor.
@@ -300,13 +301,17 @@ Watch out:
 - `NO_CRT` trig functions return NaN beyond ±1,048,576 rad; other libm functions need adding as needed (added so far: `atan2f`, `fabsf`, `expf`).
 - `_mm_pause` is not in the `#pragma intrinsic` list (check on MSVC if `Mutex::lock` is compiled in).
 - `d3d12/`, `vulkan/`, and `validation/` are untouched and do not build; `state-tracking.*` and `versioning.h` are unused by the DX11 build.
-- Arena conversion: follow `temp/Plan.md`, next is step 57 after step 56 is built on Windows. Later: remove remaining `private:` labels in `core.h` (`StaticArray`, `String`, `HashMap`).
+- Arena conversion: follow `temp/Plan.md`, next is step 58 after step 57 is built on Windows. Later: remove remaining `private:` labels in `core.h` (`StaticArray`, `String`). D3D12 and Vulkan still name `HashMap` and `TextureBindingKey_HashMap`, so they need `Map` when ported.
 
 ## 7. Open risk
 
 None blocking. The `FileWatcher::Stop` hang was fixed in patch 36. The module unload / layer order problem was fixed in patch 18.
 
 ## 8. Testing status
+
+The user reports that patch 56 builds and runs.
+
+Patch 57: the `Map` tests pass on Linux (AddressSanitizer, UBSan) with a stand-in platform file. MinGW syntax check of the five examples gives the same errors before and after, with and without `NO_CRT`. Not linked or built with MSVC; the D3D11 caches and modules have not run. Check on Windows: `FeatureTest` passes, all examples draw, and exit shows no device leak message.
 
 The user reports that patch 55 builds and runs.
 

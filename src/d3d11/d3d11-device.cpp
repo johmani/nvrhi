@@ -51,6 +51,10 @@ namespace nvrhi
 {
     Device::Device(const d3d11::DeviceDesc& desc)
     {
+        ArenaDesc cacheDesc;
+        cacheDesc.name = "d3d11 state cache";
+        m_CacheArena = ArenaAlloc(cacheDesc);
+
         m_Context.messageCallback = desc.messageCallback;
         m_Context.immediateContext = desc.context;
         m_Context.immediateContext->QueryInterface(IID_PPV_ARGS(&m_Context.immediateContext1));
@@ -105,6 +109,11 @@ namespace nvrhi
     Device::~Device()
     {
         m_ImmediateCommandList = nullptr;
+
+        MapEach(m_BlendStates, [](size_t, ID3D11BlendState* state) { state->Release(); });
+        MapEach(m_DepthStencilStates, [](size_t, ID3D11DepthStencilState* state) { state->Release(); });
+        MapEach(m_RasterizerStates, [](size_t, ID3D11RasterizerState* state) { state->Release(); });
+        ArenaRelease(m_CacheArena);
     }
 
     GraphicsAPI getGraphicsAPI(Device* device)

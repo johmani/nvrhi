@@ -54,9 +54,6 @@ struct TextureBindingKey : public TextureSubresourceSet
     }
 };
 
-template <typename T>
-using TextureBindingKey_HashMap = HashMap<TextureBindingKey, T>;
-
 struct BufferBindingKey : public BufferRange
 {
     Format format;

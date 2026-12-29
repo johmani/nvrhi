@@ -273,7 +273,7 @@ namespace nvrhi
 
         range = range.resolve(desc);
 
-        d3d11::ComPtr<ID3D11ShaderResourceView>& srv = m_ShaderResourceViews[BufferBindingKey(range, format, type)];
+        d3d11::ComPtr<ID3D11ShaderResourceView>& srv = m_ShaderResourceViews.Get(BufferBindingKey(range, format, type));
         if (srv)
             return srv;
 
@@ -333,7 +333,7 @@ namespace nvrhi
 
         range = range.resolve(desc);
 
-        d3d11::ComPtr<ID3D11UnorderedAccessView>& uav = m_UnorderedAccessViews[BufferBindingKey(range, format, type)];
+        d3d11::ComPtr<ID3D11UnorderedAccessView>& uav = m_UnorderedAccessViews.Get(BufferBindingKey(range, format, type));
         if (uav)
             return uav;
         

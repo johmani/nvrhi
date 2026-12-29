@@ -520,6 +520,48 @@ static void TestArena()
     Check("scratch is per thread", other && other != (Arena*)first && other != (Arena*)second);
 }
 
+static void TestMap()
+{
+    ArenaDesc desc;
+    desc.name = "map";
+    Arena* arena = ArenaAlloc(desc);
+
+    Map<uint64, int> map = {};
+    uint64 missing = 1;
+    Check("an empty map finds nothing", !MapFind(map, missing) && !MapRemove(map, missing));
+
+    // keys that differ only in their high bits, more than the first 16 slots
+    constexpr int c_Count = 100;
+    for (int i = 0; i < c_Count; i++)
+    {
+        uint64 key = (uint64)i << 40;
+        MapSet(arena, map, key, i);
+    }
+    bool found = map.count == c_Count && map.slotCount >= c_Count;
+    for (int i = 0; i < c_Count; i++)
+    {
+        uint64 key = (uint64)i << 40;
+        int* value = MapFind(map, key);
+        found = found && value && *value == i;
+    }
+    Check("map set, find and growth", found);
+
+    uint64 first = 0;
+    MapSet(arena, map, first, 7);
+    int* overwritten = MapFind(map, first);
+    Check("map set overwrites", map.count == c_Count && overwritten && *overwritten == 7);
+
+    int visited = 0;
+    MapEach(map, [&visited](uint64, int) { visited++; });
+    Check("MapEach visits every entry", visited == c_Count);
+
+    size_t position = ArenaPos(arena);
+    bool removed = MapRemove(map, first) && !MapFind(map, first) && map.count == c_Count - 1;
+    MapSet(arena, map, first, 1);
+    Check("map remove and node reuse", removed && ArenaPos(arena) == position);
+    ArenaRelease(arena);
+}
+
 static void TestContainers()
 {
     ArenaDesc desc;
@@ -566,6 +608,8 @@ static void TestContainers()
     bool stackEmpty = !freshStack->top && !freshStack->freeList && !freshStack->count;
     bool queueEmpty = !freshQueue->first && !freshQueue->last && !freshQueue->freeList && !freshQueue->count;
     Check("new containers are empty", stackEmpty && queueEmpty);
+
+    TestMap();
 }
 
 static void TestEngine()

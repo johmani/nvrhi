@@ -905,7 +905,7 @@ namespace Core {
         Window* inputWindow = &mainWindow; // last focused window, read by Input
        
         LayerStack layerStack;
-        HashMap<Modules::ModuleHandle, Modules::ModuleData*> modules; // owned
+        Map<Modules::ModuleHandle, Modules::ModuleData*> modules; // owned, nodes in permanentArena
 
         bool blockingEventsUntilNextFrame = false;
 

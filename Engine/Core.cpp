@@ -555,8 +555,8 @@ namespace Core {
 
         // modules shut down last loaded first
         Array<Pair<uint32, Modules::ModuleHandle>> unloadOrder;
-        unloadOrder.reserve(modules.size());
-        for (auto& [handle, moduleData] : modules)
+        unloadOrder.reserve(modules.count);
+        MapEach(modules, [&unloadOrder](Modules::ModuleHandle handle, Modules::ModuleData* moduleData)
         {
             size_t index = 0;
             while (index < unloadOrder.size() && unloadOrder[index].first > moduleData->loadOrder)
@@ -564,15 +564,15 @@ namespace Core {
 
             Pair<uint32, Modules::ModuleHandle> entry(moduleData->loadOrder, handle);
             unloadOrder.insert(index, entry);
-        }
+        });
 
         // shut down every module, so each one can pop and delete its own layers
         for (auto& [loadOrder, handle] : unloadOrder)
         {
-            auto it = modules.find(handle);
-            if (it != modules.end())
+            Modules::ModuleData** found = MapFind(modules, handle);
+            if (found)
             {
-                Modules::ShutdownModule(*it->second);
+                Modules::ShutdownModule(**found);
             }
         }
 
@@ -584,19 +584,18 @@ namespace Core {
 
         for (auto& [loadOrder, handle] : unloadOrder)
         {
-            auto it = modules.find(handle);
-            if (it != modules.end())
+            Modules::ModuleData** found = MapFind(modules, handle);
+            if (found)
             {
-                Modules::ModuleData* moduleData = it->second;
-                modules.erase(handle);
+                Modules::ModuleData* moduleData = *found;
+                MapRemove(modules, handle);
                 delete moduleData;
             }
         }
 
         // modules loaded by a shutdown callback
-        for (auto& [handle, moduleData] : modules)
-            delete moduleData;
-        modules.clear();
+        MapEach(modules, [](Modules::ModuleHandle, Modules::ModuleData* moduleData) { delete moduleData; });
+        modules = {};
 
         // the swap chain must be destroyed before its device
         DestroyWindow(mainWindow);
@@ -911,7 +910,7 @@ namespace Core {
             auto& c = GetAppContext();
 
             ModuleHandle handle = hashValue(filePath);
-            if (c.modules.find(handle) != c.modules.end())
+            if (MapFind(c.modules, handle))
             {
                 LOG_WARN("Module %.*s has already been loaded.", (int)filePath.size(), filePath.data());
                 return false;
@@ -927,10 +926,10 @@ namespace Core {
                     func();
 
                     // OnModuleLoaded may have loaded this file again
-                    if (c.modules.find(handle) != c.modules.end())
+                    if (MapFind(c.modules, handle))
                         delete newModule;
                     else
-                        c.modules[handle] = newModule;
+                        MapSet(c.permanentArena, c.modules, handle, newModule);
                     return true;
                 }
             }
@@ -946,10 +945,7 @@ namespace Core {
 
             auto& c = GetAppContext();
 
-            if (c.modules.find(handle) != c.modules.end())
-                return true;
-
-            return false;
+            return MapFind(c.modules, handle) != nullptr;
         }
 
         void ShutdownModule(ModuleData& moduleData)
@@ -972,14 +968,14 @@ namespace Core {
 
             auto& c = GetAppContext();
 
-            auto it = c.modules.find(handle);
-            if (it == c.modules.end())
+            ModuleData** found = MapFind(c.modules, handle);
+            if (!found)
             {
                 LOG_ERROR("UnloadModule failed: Module with handle %llu not found.", (unsigned long long)handle);
                 return false;
             }
 
-            ModuleData* moduleData = it->second;
+            ModuleData* moduleData = *found;
 
             // its code is running, so it can not be unloaded now
             if (moduleData->shuttingDown)
@@ -990,8 +986,8 @@ namespace Core {
 
             ShutdownModule(*moduleData);
 
-            // shutdown may have changed the map, so the iterator is not reused
-            c.modules.erase(handle);
+            // shutdown may have changed the map, so the node is looked up again
+            MapRemove(c.modules, handle);
             delete moduleData;
 
             return true;
@@ -1003,9 +999,9 @@ namespace Core {
 
             auto& c = GetAppContext();
 
-            auto it = c.modules.find(handle);
-            if (it != c.modules.end())
-                return it->second;
+            ModuleData** found = MapFind(c.modules, handle);
+            if (found)
+                return *found;
 
             LOG_ERROR("Module with handle %llu not found.", (unsigned long long)handle);
             return nullptr;

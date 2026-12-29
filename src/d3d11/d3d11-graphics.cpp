@@ -310,7 +310,7 @@ namespace nvrhi
                 ASSERT(binding.offset <= c_MaxUint32);
 
                 pVertexBuffers[binding.slot] = binding.buffer->resource;
-                pVertexBufferStrides[binding.slot] = inputLayout->elementStrides.at(binding.slot);
+                pVertexBufferStrides[binding.slot] = inputLayout->elementStrides[binding.slot];
                 pVertexBufferOffsets[binding.slot] = UINT(binding.offset);
                 maxVbIndex = max(maxVbIndex, binding.slot);
             }
@@ -436,10 +436,11 @@ namespace nvrhi
             hash_combine(hash, target.colorWriteMask);
         }
 
-        d3d11::ComPtr<ID3D11BlendState> d3dBlendState = m_BlendStates[hash];
+        ID3D11BlendState** cached = MapFind(m_BlendStates, hash);
+        if (cached)
+            return *cached;
 
-        if (d3dBlendState)
-            return d3dBlendState;
+        ID3D11BlendState* d3dBlendState = nullptr;
 
         D3D11_BLEND_DESC desc11New;
         desc11New.AlphaToCoverageEnable = blendState.alphaToCoverageEnable ? TRUE : FALSE;
@@ -468,7 +469,7 @@ namespace nvrhi
             return nullptr;
         }
 
-        m_BlendStates[hash] = d3dBlendState;
+        MapSet(m_CacheArena, m_BlendStates, hash, d3dBlendState);
         return d3dBlendState;
     }
 
@@ -490,10 +491,11 @@ namespace nvrhi
         hash_combine(hash, depthState.backFaceStencil.passOp);
         hash_combine(hash, depthState.backFaceStencil.stencilFunc);
         
-        d3d11::ComPtr<ID3D11DepthStencilState> d3dDepthStencilState = m_DepthStencilStates[hash];
+        ID3D11DepthStencilState** cached = MapFind(m_DepthStencilStates, hash);
+        if (cached)
+            return *cached;
 
-        if (d3dDepthStencilState)
-            return d3dDepthStencilState;
+        ID3D11DepthStencilState* d3dDepthStencilState = nullptr;
 
         D3D11_DEPTH_STENCIL_DESC desc11New;
         desc11New.DepthEnable = depthState.depthTestEnable ? TRUE : FALSE;
@@ -518,7 +520,7 @@ namespace nvrhi
             return nullptr;
         }
 
-        m_DepthStencilStates[hash] = d3dDepthStencilState;
+        MapSet(m_CacheArena, m_DepthStencilStates, hash, d3dDepthStencilState);
         return d3dDepthStencilState;
     }
 
@@ -549,10 +551,11 @@ namespace nvrhi
             }
         }
 
-        d3d11::ComPtr<ID3D11RasterizerState> d3dRasterizerState = m_RasterizerStates[hash];
+        ID3D11RasterizerState** cached = MapFind(m_RasterizerStates, hash);
+        if (cached)
+            return *cached;
 
-        if (d3dRasterizerState)
-            return d3dRasterizerState;
+        ID3D11RasterizerState* d3dRasterizerState = nullptr;
 
         D3D11_RASTERIZER_DESC desc11New;
         switch (rasterState.fillMode)
@@ -632,7 +635,7 @@ namespace nvrhi
             }
         }
 
-        m_RasterizerStates[hash] = d3dRasterizerState;
+        MapSet(m_CacheArena, m_RasterizerStates, hash, d3dRasterizerState);
         return d3dRasterizerState;
     }
 

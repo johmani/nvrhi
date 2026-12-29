@@ -356,12 +356,13 @@ namespace nvrhi
         {
             const auto index = d[i].bufferIndex;
 
-            if (inputLayout->elementStrides.find(index) == inputLayout->elementStrides.end())
-            {
-                inputLayout->elementStrides[index] = d[i].elementStride;
-            } else {
-                ASSERT(inputLayout->elementStrides[index] == d[i].elementStride);
-            }
+            ASSERT(index < c_MaxVertexAttributes);
+            if (index >= c_MaxVertexAttributes)
+                continue;
+
+            uint32& stride = inputLayout->elementStrides[index];
+            ASSERT(stride == 0 || stride == d[i].elementStride);
+            stride = d[i].elementStride;
         }
 
         return InputLayoutHandle::Create(inputLayout);

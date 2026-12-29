@@ -123,6 +123,49 @@ namespace nvrhi::d3d11
         static ComPtr Create(T* other) { ComPtr result; result.ptr = other; return result; }
     };
 
+    // The views of one texture or buffer. A list on the heap, because it dies with its resource
+    template <class TKey, class TView>
+    struct ViewCache
+    {
+        struct Node
+        {
+            Node* next = nullptr;
+            TKey key;
+            ComPtr<TView> view;
+        };
+
+        Node* first = nullptr;
+
+        ViewCache() = default;
+        ViewCache(const ViewCache&) = delete;
+        ViewCache& operator=(const ViewCache&) = delete;
+
+        ~ViewCache()
+        {
+            for (Node* node = first, *next = nullptr; node; node = next)
+            {
+                next = node->next;
+                node->~Node();
+                memFree(node);
+            }
+        }
+
+        // the view for this key, empty when it is new
+        ComPtr<TView>& Get(const TKey& key)
+        {
+            for (Node* node = first; node; node = node->next)
+                if (node->key == key)
+                    return node->view;
+
+            void* memory = memAlloc(sizeof(Node));
+            Node* node = new (PlacementTag{}, memory) Node();
+            node->key = key;
+            node->next = first;
+            first = node;
+            return node->view;
+        }
+    };
+
     void SetDebugName(ID3D11DeviceChild* pObject, const char* name);
 
     D3D11_BLEND convertBlendValue(BlendFactor value);
@@ -174,10 +217,10 @@ namespace nvrhi
         ID3D11UnorderedAccessView* getUAV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
 
         const d3d11::Context& m_Context;
-        TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11ShaderResourceView>> m_ShaderResourceViews;
-        TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11RenderTargetView>> m_RenderTargetViews;
-        TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11DepthStencilView>> m_DepthStencilViews;
-        TextureBindingKey_HashMap<d3d11::ComPtr<ID3D11UnorderedAccessView>> m_UnorderedAccessViews;
+        d3d11::ViewCache<TextureBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
+        d3d11::ViewCache<TextureBindingKey, ID3D11RenderTargetView> m_RenderTargetViews;
+        d3d11::ViewCache<TextureBindingKey, ID3D11DepthStencilView> m_DepthStencilViews;
+        d3d11::ViewCache<TextureBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
     };
 
     struct StagingTexture
@@ -205,8 +248,8 @@ namespace nvrhi
         ID3D11UnorderedAccessView* getUAV(Format format, BufferRange range, ResourceType type);
 
         const d3d11::Context& m_Context;
-        HashMap<BufferBindingKey, d3d11::ComPtr<ID3D11ShaderResourceView>> m_ShaderResourceViews;
-        HashMap<BufferBindingKey, d3d11::ComPtr<ID3D11UnorderedAccessView>> m_UnorderedAccessViews;
+        d3d11::ViewCache<BufferBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
+        d3d11::ViewCache<BufferBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
     };
 
     struct Shader
@@ -263,7 +306,7 @@ namespace nvrhi
         d3d11::ComPtr<ID3D11InputLayout> layout;
         Array<VertexAttributeDesc> attributes;
         // maps a binding slot number to a stride
-        HashMap<uint32, uint32> elementStrides;
+        uint32 elementStrides[c_MaxVertexAttributes] = {}; // 0 means unset
     };
 
     struct Framebuffer
@@ -423,9 +466,10 @@ namespace nvrhi
         EventQueryHandle m_WaitForIdleQuery;
         CommandListHandle m_ImmediateCommandList;
 
-        HashMap<size_t, d3d11::ComPtr<ID3D11BlendState>> m_BlendStates;
-        HashMap<size_t, d3d11::ComPtr<ID3D11DepthStencilState>> m_DepthStencilStates;
-        HashMap<size_t, d3d11::ComPtr<ID3D11RasterizerState>> m_RasterizerStates;
+        Arena* m_CacheArena = nullptr; // nodes of the state caches
+        Map<size_t, ID3D11BlendState*> m_BlendStates; // one reference each, released by ~Device
+        Map<size_t, ID3D11DepthStencilState*> m_DepthStencilStates; // one reference each, released by ~Device
+        Map<size_t, ID3D11RasterizerState*> m_RasterizerStates; // one reference each, released by ~Device
 
         bool m_SinglePassStereoSupported = false;
         bool m_HlslExtensionsSupported = false;
