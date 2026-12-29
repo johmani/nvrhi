@@ -3,8 +3,8 @@
 -------------------------------------------------------------------------------------
 RootDir = _MAIN_SCRIPT_DIR
 NvrhiDir = RootDir
-HeaderPath = RootDir .. "/nvrhi.h"
-EngineHeaderPath = RootDir .. "/engine.h"
+HeaderPath = RootDir .. "/Libs/nvrhi.h"
+EngineHeaderPath = RootDir .. "/Libs/engine.h"
 ExamplesDir = RootDir .. "/Examples"
 Build = dofile(RootDir .. "/build.lua")
 

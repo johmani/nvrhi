@@ -8,7 +8,7 @@ Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (at c
 git clone -b r3 https://github.com/johmani/nvrhi.git && cd nvrhi
 ```
 
-- Read this whole file before changing code. Do **not** read or grep the generated root files `nvrhi.h` (494 KB) or `engine.h` (232 KB); work in `include/`, `src/`, `Engine/`, and `Examples/`.
+- Read this whole file before changing code. Do **not** read or grep the generated headers `Libs/nvrhi.h` or `Libs/engine.h` (gitignored); work in `include/`, `src/`, `Engine/`, and `Examples/`.
 - Take the first step in Section 5 whose status is not `done`. Do **one step only**, and do not start the next step until the user has built and run the current one on Windows.
 - While fixing one problem, keep the same patch number. Increment only when the step is done.
 - Deliver each step as one patch on top of `r3` containing the code changes **and** this updated file.
@@ -26,7 +26,8 @@ git clone -b r3 https://github.com/johmani/nvrhi.git && cd nvrhi
 Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase with **no `std` and no CRT requirement** (`NoCRT = true` must keep building). `include/nvrhi/common/core.h` is a general base library with no NVRHI or engine dependency.
 
 - **NVRHI restyle (done for D3D11):** plain structs (no OOP/virtuals/access specifiers), free-function API, builder pattern removed, `ComPtr` for COM, `MessageCallback` struct, `nvrhi.h` stb-style single header.
-- **Engine port (steps 1–54 done):** `Plugin` namespace, simdjson, GLFW (Windows), `DeviceContext`/`ModulesContext`, key-binding/string-map APIs, and zip API removed; `Taskflow` behind `ENABLE_JOPES`; window events behind `ENABLE_WINDOW_EVENTS`; `engine.h` stb-style single header; `Examples/Triangle`, `SpinningCube`, `FeatureTest`, `Tiny2D` (stb `Tiny2D.h` + `Camera.h`), and `DeferredRenderer`.
+- **Engine port (steps 1–54 done):** `Plugin` namespace, simdjson, GLFW (Windows), `DeviceContext`/`ModulesContext`, key-binding/string-map APIs, and zip API removed; `Taskflow` behind `ENABLE_JOPES`; window events behind `ENABLE_WINDOW_EVENTS`; `Libs/engine.h` stb-style single header; `Examples/Triangle`, `SpinningCube`, `FeatureTest`, `Tiny2D`, and `DeferredRenderer`.
+- **Single-header library layout (`Libs/`):** all projects add `includedirs { RootDir .. "/Libs" }`. Generated headers live at `Libs/nvrhi.h` and `Libs/engine.h` (gitignored); header-only libs sit in `Libs/` (`Libs/Camera.h`); libs with shaders use a subfolder (`Libs/Tiny2D/` with `Tiny2D.h`, `Shaders/`, `Embeded/`). Generated shader headers (`Embeded/{dxbc,dxil,spirv}`) and default log file (`Log.txt`, renamed from `Core` in `Engine/Core.h`) are also gitignored.
 - **Current big task — arena migration (steps 55–63):** replace heap-owning containers with raddebugger-style arenas and arena-backed containers (`ArenaTemp`, `ArenaScope`, `Slice`, `Stack`, `Queue`, `Map`, `ChunkList`, `Array`), one container kind at a time.
 
 ## 3. Decisions, style & rules
@@ -94,7 +95,7 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 ### Every step in a sandbox (state exactly which ran)
 1. New `core.h` code: build & run tests on Linux with `-std=c++20 -Wall -Wextra -fsanitize=address,undefined` (using a temporary stand-in platform file, not committed).
 2. MinGW syntax check of `Core.cpp`, `WindowsPlatform.cpp`, and examples, compared before/after (only the known 5 D3D11 header gap errors are expected).
-3. `premake5 amalgamate` regenerates `nvrhi.h` and `engine.h`.
+3. `premake5 amalgamate` regenerates `Libs/nvrhi.h` and `Libs/engine.h`.
 4. Verify patch applies cleanly on top of the stated base commit.
 
 ### Every step on Windows (by the user)

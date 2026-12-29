@@ -5,7 +5,7 @@
 #include "engine.h"
 
 #define TINY2D_IMPLEMENTATION
-#include "Tiny2D.h"
+#include "Tiny2D/Tiny2D.h"
 
 #define CAMERA_IMPLEMENTATION
 #include "Camera.h"

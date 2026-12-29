@@ -878,7 +878,7 @@ namespace Core {
         bool allowMultipleWindows = true;
         int frameRateLimit = 0;
         uint32 workersNumber = hardwareThreadCount() - 1;
-        StringView logFile = "Core";
+        StringView logFile = "Log.txt";
     };
 
     struct Stats

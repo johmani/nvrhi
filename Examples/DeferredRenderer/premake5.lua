@@ -3,7 +3,7 @@ local name = path.getname(dir)
 
 if RootDir == nil then
     RootDir = path.getabsolute("../..")
-    HeaderPath = RootDir .. "/nvrhi.h"
+    HeaderPath = RootDir .. "/Libs/nvrhi.h"
     Build = dofile(RootDir .. "/build.lua")
     binOutputDir = dir .. "/Build/%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/Bin"
     IntermediatesOutputDir = dir .. "/Build/Intermediates/%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/%{prj.name}"
@@ -21,7 +21,7 @@ project (name)
     targetdir (binOutputDir)
     objdir (IntermediatesOutputDir)
 
-    includedirs { RootDir, dir }
+    includedirs { RootDir .. "/Libs", dir }
     files { HeaderPath, dir .. "/**.h", dir .. "/**.cpp", dir .. "/Shaders/**.hlsl" }
 
     filter "system:windows"

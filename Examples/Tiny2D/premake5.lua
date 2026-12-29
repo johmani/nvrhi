@@ -3,8 +3,8 @@ local name = path.getname(dir)
 
 if RootDir == nil then
     RootDir = path.getabsolute("../..")
-    HeaderPath = RootDir .. "/nvrhi.h"
-    EngineHeaderPath = RootDir .. "/engine.h"
+    HeaderPath = RootDir .. "/Libs/nvrhi.h"
+    EngineHeaderPath = RootDir .. "/Libs/engine.h"
     Build = dofile(RootDir .. "/build.lua")
     binOutputDir = dir .. "/Build/%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/Bin"
     IntermediatesOutputDir = dir .. "/Build/Intermediates/%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/%{prj.name}"
@@ -29,8 +29,9 @@ project (name)
     targetdir (binOutputDir)
     objdir (IntermediatesOutputDir)
 
-    includedirs { RootDir, dir }
-    files { HeaderPath, EngineHeaderPath, dir .. "/**.h", dir .. "/**.cpp", dir .. "/Shaders/**.hlsl" }
+    local libsDir = RootDir .. "/Libs"
+    includedirs { libsDir, dir }
+    files { HeaderPath, EngineHeaderPath, libsDir .. "/Camera.h", libsDir .. "/Tiny2D/**.h", libsDir .. "/Tiny2D/Shaders/**.hlsl", dir .. "/**.h", dir .. "/**.cpp" }
 
     filter "system:windows"
         systemversion "latest"
@@ -38,8 +39,8 @@ project (name)
 
     Build.shaders {
         api = { D3D11 = true },
-        src = dir .. "/Shaders",
-        cache = dir .. "/Embeded",
+        src = libsDir .. "/Tiny2D/Shaders",
+        cache = libsDir .. "/Tiny2D/Embeded",
         flags = "--header",
         shaderMake = RootDir .. "/ThirdParty/ShaderMake/ShaderMake",
     }
