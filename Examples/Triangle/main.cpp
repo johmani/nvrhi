@@ -188,7 +188,8 @@ struct TriangleLayer : Core::Layer
             const Math::float2 mouse = Core::Input::GetMousePosition();
             const int space = Core::Input::IsKeyDown(Core::Key_Space);
             const char* input = toolFocused ? "tool" : "main";
-            const String title = formatString("engine triangle - %u fps - input: %s, mouse %.0f %.0f, space %d", stats.FPS, input, mouse.x, mouse.y, space);
+            ArenaScope scratch(ScratchBegin());
+            StringView title = PushFormat(scratch, "engine triangle - %u fps - input: %s, mouse %.0f %.0f, space %d", stats.FPS, input, mouse.x, mouse.y, space);
             Core::SetWindowTitle(window, title);
         }
 

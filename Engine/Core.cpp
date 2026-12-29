@@ -62,27 +62,31 @@ namespace Core {
         static const char* colors[] = { "\033[37m", "\033[32m", "\033[33m\033[1m", "\033[31m\033[1m", "\033[1m\033[41m" };
 
 #ifdef PLATFORM_WINDOWS
+        ArenaScope scratch(ScratchBegin());
+
         SYSTEMTIME now;
         GetLocalTime(&now);
-        String time = formatString("%02u:%02u:%02u", now.wHour, now.wMinute, now.wSecond);
+        StringView time = PushFormat(scratch, "%02u:%02u:%02u", now.wHour, now.wMinute, now.wSecond);
 #else
+        ArenaScope scratch(ScratchBegin());
+
         time_t seconds = ::time(nullptr);
         tm now = {};
         localtime_r(&seconds, &now);
-        String time = formatString("%02d:%02d:%02d", now.tm_hour, now.tm_min, now.tm_sec);
+        StringView time = PushFormat(scratch, "%02d:%02d:%02d", now.tm_hour, now.tm_min, now.tm_sec);
 #endif
 
-        String console = formatString("%s[%s] %s: %s\033[0m%s", colors[level], time.c_str(), name, s, c_NewLine);
-        String line = formatString("[%s] [%s] %s: %s%s", time.c_str(), levels[level], name, s, c_NewLine);
+        StringView console = PushFormat(scratch, "%s[%s] %s: %s\033[0m%s", colors[level], time.data(), name, s, c_NewLine);
+        StringView line = PushFormat(scratch, "[%s] [%s] %s: %s%s", time.data(), levels[level], name, s, c_NewLine);
 
         LockGuard lock(s_Mutex);
 
         void* output = FileSystem::StandardOutput();
         if (output)
-            FileSystem::WriteToFile(output, console.c_str(), console.size());
+            FileSystem::WriteToFile(output, console.data(), console.size());
 
         if (s_File)
-            FileSystem::WriteToFile(s_File, line.c_str(), line.size());
+            FileSystem::WriteToFile(s_File, line.data(), line.size());
     }
 
     void Log::Init(StringView client)
@@ -1558,13 +1562,14 @@ namespace Core {
             PathType type = GetPathType(path);
             if (type == PathType_Directory)
             {
-                Array<String> names;
-                if (!ListDirectory(path, names))
+                ArenaScope scratch(ScratchBegin());
+                Slice<StringView> names;
+                if (!ListDirectory(scratch, path, names))
                     return false;
 
-                for (const String& name : names)
+                for (StringView name : names)
                 {
-                    String child = pathJoin(path, name);
+                    StringView child = PushPathJoin(scratch, path, name);
                     if (!DeleteTree(child))
                         return false;
                 }
@@ -1577,14 +1582,15 @@ namespace Core {
         {
             if (IsDirectory(from))
             {
-                Array<String> names;
-                if (depth >= c_MaxDirectoryDepth || !MakeDirectory(to) || !ListDirectory(from, names))
+                ArenaScope scratch(ScratchBegin());
+                Slice<StringView> names;
+                if (depth >= c_MaxDirectoryDepth || !MakeDirectory(to) || !ListDirectory(scratch, from, names))
                     return false;
 
-                for (const String& name : names)
+                for (StringView name : names)
                 {
-                    String source = pathJoin(from, name);
-                    String destination = pathJoin(to, name);
+                    StringView source = PushPathJoin(scratch, from, name);
+                    StringView destination = PushPathJoin(scratch, to, name);
                     if (!CopyTree(source, destination, mode, depth + 1))
                         return false;
                 }
@@ -1640,22 +1646,21 @@ namespace Core {
                 return false;
             }
 
-            String destination(to);
-            if (!fromDirectory && IsDirectory(to))
-                destination = pathJoin(to, pathFileName(from));
+            ArenaScope scratch(ScratchBegin());
+            StringView destination = !fromDirectory && IsDirectory(to) ? PushPathJoin(scratch, to, pathFileName(from)) : PushString(scratch, to);
 
             if (!CopyTree(from, destination, mode, 0))
             {
-                LOG_ERROR("Failed to copy %.*s to %s, error %u", (int)from.size(), from.data(), destination.c_str(), LastError());
+                LOG_ERROR("Failed to copy %.*s to %s, error %u", (int)from.size(), from.data(), destination.data(), LastError());
                 return false;
             }
 
             return true;
         }
 
-        bool ReadBinaryFile(StringView path, Array<uint8>& data)
+        bool ReadBinaryFile(Arena* arena, StringView path, Slice<uint8>& data)
         {
-            data.clear();
+            data = {};
 
             void* file = OpenForRead(path);
             if (!file)
@@ -1664,19 +1669,22 @@ namespace Core {
                 return false;
             }
 
+            ArenaTemp rewind = ArenaTempBegin(arena);
             uint64 size = 0;
             bool result = GetOpenFileSize(file, size);
             if (result)
             {
-                data.resize((size_t)size);
-                result = ReadFromFile(file, data.data(), data.size());
+                // one zero byte past the end
+                data = Slice<uint8>(PushArray<uint8>(arena, (size_t)size + 1), (size_t)size);
+                result = ReadFromFile(file, data.data, data.count);
             }
             CloseFile(file);
 
             if (!result)
             {
                 LOG_ERROR("Failed to read file %.*s, error %u", (int)path.size(), path.data(), LastError());
-                data.clear();
+                ArenaTempEnd(rewind);
+                data = {};
             }
 
             return result;
@@ -1707,26 +1715,27 @@ namespace Core {
             return result;
         }
 
-        bool ReadTextFile(StringView path, String& text)
+        bool ReadTextFile(Arena* arena, StringView path, StringView& text)
         {
-            text = String();
+            text = StringView("");
 
-            Array<uint8> data;
-            if (!ReadBinaryFile(path, data))
+            Slice<uint8> data;
+            if (!ReadBinaryFile(arena, path, data))
                 return false;
 
-            size_t size = data.size();
+            size_t size = data.count;
 #ifdef PLATFORM_WINDOWS
             // line endings become "\n"
             size = 0;
-            for (size_t i = 0; i < data.size(); i++)
+            for (size_t i = 0; i < data.count; i++)
             {
-                if (data[i] == '\r' && i + 1 < data.size() && data[i + 1] == '\n')
+                if (data[i] == '\r' && i + 1 < data.count && data[i + 1] == '\n')
                     continue;
                 data[size++] = data[i];
             }
+            data.data[size] = 0;
 #endif
-            text = String((const char*)data.data(), size);
+            text = StringView((const char*)data.data, size);
             return true;
         }
 
@@ -1750,8 +1759,9 @@ namespace Core {
 
         bool ConvertBinaryToHeader(StringView inputPath, StringView outputPath, StringView arrayName)
         {
-            Array<uint8> data;
-            if (!ReadBinaryFile(inputPath, data))
+            ArenaScope scratch(ScratchBegin());
+            Slice<uint8> data;
+            if (!ReadBinaryFile(scratch, inputPath, data))
                 return false;
 
             Array<char> out;
@@ -1768,12 +1778,13 @@ namespace Core {
             Line("", "", "");
             Line("unsigned char ", arrayName, "[] = {");
 
-            for (size_t i = 0; i < data.size(); i++)
+            for (size_t i = 0; i < data.count; i++)
             {
-                String value = formatString("0x%02x", data[i]);
-                AppendText(out, value);
+                ArenaTemp byte = ArenaTempBegin(scratch);
+                AppendText(out, PushFormat(scratch, "0x%02x", data[i]));
+                ArenaTempEnd(byte);
 
-                if (i != data.size() - 1)
+                if (i != data.count - 1)
                     AppendText(out, ", ");
 
                 if ((i + 1) % 12 == 0) // 12 bytes per line
@@ -1790,12 +1801,13 @@ namespace Core {
 
         bool GenerateFileWithReplacements(StringView input, StringView output, std::initializer_list<Pair<StringView, StringView>> replacements)
         {
-            Array<uint8> data;
-            if (!ReadBinaryFile(input, data))
+            ArenaScope scratch(ScratchBegin());
+            Slice<uint8> data;
+            if (!ReadBinaryFile(scratch, input, data))
                 return false;
 
             Array<char> content;
-            StringView source((const char*)data.data(), data.size());
+            StringView source((const char*)data.data, data.count);
             AppendText(content, source);
 
             for (const Pair<StringView, StringView>& replacement : replacements)

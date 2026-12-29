@@ -1,6 +1,6 @@
 # Engine port: handoff
 
-State as of 2026-12-29 (step 57). Read this whole file before changing code.
+State as of 2026-12-29 (step 58). Read this whole file before changing code.
 
 ## 1. Start here
 
@@ -101,7 +101,8 @@ Small reviewable patches, no unrelated changes, document each one, and don't go 
 - Aliases PascalCase; primitive aliases lowercase (`uint32`).
 - Don't nest a function call inside another call's arguments; use a local first.
 - No trivial forwarding wrappers.
-- Functions that fill a container take it as an out-parameter.
+- A function returning variable-size data takes `Arena*` first and returns a `StringView` / `Slice` or fills one. Containers that stay heap-based until their step are still out-parameters.
+- A function with a result arena that needs scratch calls `ScratchBegin(arena)`.
 - Raw string literals for long SQL strings.
 - Refactor passes also fix duplicated or sloppy code and remove dead commented-out code.
 
@@ -168,8 +169,13 @@ Small reviewable patches, no unrelated changes, document each one, and don't go 
 | 55 | First step of `temp/Plan.md`: arena, `ArenaTemp`, `ArenaScope`, two scratch arenas per thread (per fiber on Windows) and `Slice` in `core.h` / `core.cpp`, with virtual memory, scratch slots and `ArenaFatal` in `platform-windows.cpp`. `ChunkList` is left for the step that uses it. `ArenaPopTo` clamps to the block header, which the plan appendix did not (`ArenaPop` could move into the header). `ListDirectory` uses `PushWide` with scratch as the trial. Arena tests added to `FeatureTest`. |
 | 56 | `Stack` and `Queue` in `core.h` are now linked lists on an arena with `StackPush` / `StackPop` / `QueuePush` / `QueuePop`; the old templates are gone. `ApplicationContext` has `permanentArena` (profiler stacks) and `jobArena` (main-thread queue, under its mutex). Tests in `FeatureTest`; `Triangle` logs a main-thread job test. Fixed in the same step: `Stack` and `Queue` members were uninitialized inside `ApplicationContext` (intermittent crash in `NodeAlloc`); containers now default to empty. |
 | 57 | `HashMap` is gone; `core.h` has `Map` on an arena. Modules use it in `permanentArena`; the D3D11 blend, depth stencil and rasterizer caches use it in a device arena and release their COM objects in `~Device`. Texture and buffer view caches are `d3d11::ViewCache`, a heap list that dies with the resource. `elementStrides` is a plain array. `state-tracking.*` is out of the amalgamation (files kept). Module load and unload still has never been run. |
+| 58 | Engine string APIs use arenas: `PushString`, `PushFormat`, `PushPathJoin`, `ChunkList` (`PushWide` / `PushUtf8` are private to `WindowsPlatform.cpp`). File, directory, dialog, command line, HTTP, font name, app data and `SharedLib::GetError` functions take `Arena*`. `pathJoin`, `ToWide`, `ToUtf8` and `Widen` are removed; `formatString` stays for NVRHI. `LOG_*` and `MESSAGE_*` format into scratch. Fixed: `ScratchSlots` keeps the last error, which `FlsGetValue` cleared before `LOG_*` read `LastError()`. New `FeatureTest` checks. Fixed D3D11 `beginMarker`: names are converted as UTF-8 and stay terminated when too long. |
 
 Behavior to know:
+- Since step 58 a returned `StringView` / `Slice` is valid until its arena is popped below it or released. Strings from these functions are zero terminated, so `.data()` works with `%s`.
+- Since step 58 app code passes an arena: `ReadTextFile`, `ReadBinaryFile`, `ListDirectory`, `ExecutablePath`, `GetAppDataPath`, `GetExecutableVersion`, the file dialogs, `QuerySystemFontFamilyName`, `GetCommandLineUtf8`, `HttpGet`, `SharedLib::GetError`.
+- Since step 58 `LOG_*` and `MESSAGE_*` are statements (`do { } while (0)`), not expressions.
+- Since step 58 `HttpGet` has no length limit on host, path and headers, and no longer returns `HttpResult_InvalidArgument`.
 - Since step 55 a failed arena allocation ends the program in every configuration. Do not use scratch from a global constructor.
 - Since step 53 a `Window` that goes away while open hits an `ASSERT` (not in `Dist`). Do not open or close windows from an event callback: it can run while the engine is looping over `ApplicationContext::windows`.
 - Since step 48 app code calls `Core::SetWindowTitle(window, title)` and so on; the `Window` methods are gone.
@@ -301,13 +307,17 @@ Watch out:
 - `NO_CRT` trig functions return NaN beyond ±1,048,576 rad; other libm functions need adding as needed (added so far: `atan2f`, `fabsf`, `expf`).
 - `_mm_pause` is not in the `#pragma intrinsic` list (check on MSVC if `Mutex::lock` is compiled in).
 - `d3d12/`, `vulkan/`, and `validation/` are untouched and do not build; `state-tracking.*` and `versioning.h` are unused by the DX11 build.
-- Arena conversion: follow `temp/Plan.md`, next is step 58 after step 57 is built on Windows. Later: remove remaining `private:` labels in `core.h` (`StaticArray`, `String`). D3D12 and Vulkan still name `HashMap` and `TextureBindingKey_HashMap`, so they need `Map` when ported.
+- Arena conversion: follow `temp/Plan.md`, next is step 59 after step 58 is built on Windows. Later: remove remaining `private:` labels in `core.h` (`StaticArray`, `String`). D3D12 and Vulkan still name `HashMap` and `TextureBindingKey_HashMap`, so they need `Map` when ported.
 
 ## 7. Open risk
 
 None blocking. The `FileWatcher::Stop` hang was fixed in patch 36. The module unload / layer order problem was fixed in patch 18.
 
 ## 8. Testing status
+
+Step 58 was started on the user's request for the next step; no separate Windows result for patch 57 was reported.
+
+Patch 58: all five examples syntax check with MinGW before and after with the same known D3D11 header gaps, with and without `NO_CRT`. All five also link with MinGW (C runtime, static) using a temporary header shim for those gaps. `PushString`, `PushFormat`, `PushPathJoin` and `ChunkList` pass on Linux (AddressSanitizer, UBSan) with a stand-in platform file. `LinuxPlatform.cpp` passes a GCC syntax check. Not run on Windows (Wine crashes in the sandbox), not built with MSVC. Check on Windows: `FeatureTest` passes, all examples draw, log lines and the `Triangle` title look right, dropped files and file dialogs return correct paths, non-ASCII marker names show in a graphics debugger, the app restarts if asked to. No test for an empty drive root, `HttpGet`, dialogs or modules.
 
 The user reports that patch 56 builds and runs.
 

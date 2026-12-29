@@ -39,12 +39,12 @@ void Core::Modules::SharedLib::Close(void* handle) noexcept
     dlclose((NativeHandleType)handle);
 }
 
-String Core::Modules::SharedLib::GetError() noexcept
+StringView Core::Modules::SharedLib::GetError(Arena* arena) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
     auto description = dlerror();
-    return (description == nullptr) ? "Unknown error (dlerror failed)" : description;
+    return PushString(arena, description == nullptr ? "Unknown error (dlerror failed)" : description);
 }
 
 double Core::Application::GetTime()
@@ -164,25 +164,28 @@ bool Core::FileSystem::IsDirectory(StringView path)
     return stat(file.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
 }
 
-bool Core::FileSystem::ListDirectory(StringView path, Array<String>& names)
+bool Core::FileSystem::ListDirectory(Arena* arena, StringView path, Slice<StringView>& names)
 {
-    names.clear();
+    names = {};
 
-    String directory(path);
-    DIR* stream = opendir(directory.c_str());
+    ArenaScope scratch(ScratchBegin(arena));
+    StringView directory = PushString(scratch, path);
+    DIR* stream = opendir(directory.data());
     if (!stream)
         return false;
 
+    ChunkList<StringView> list = {};
     errno = 0;
     while (dirent* entry = readdir(stream))
     {
-        String name(entry->d_name);
+        StringView name(entry->d_name);
         if (name != "." && name != "..")
-            names.push_back(move(name));
+            ChunkListPush(scratch, list, PushString(arena, name));
     }
 
     bool complete = errno == 0;
     closedir(stream);
+    names = PushSliceFromList(arena, list);
     return complete;
 }
 
@@ -332,17 +335,17 @@ uint32 Core::FileSystem::LastError()
     return (uint32)errno;
 }
 
-String Core::FileSystem::GetAppDataPath(StringView appName, AppDataType type)
+StringView Core::FileSystem::GetAppDataPath(Arena* arena, StringView appName, AppDataType type)
 {
     NOT_YET_IMPLEMENTED();
     return {};
 }
 
-String Core::FileSystem::ExecutablePath()
+StringView Core::FileSystem::ExecutablePath(Arena* arena)
 {
     char path[4096];
     ssize_t length = readlink("/proc/self/exe", path, sizeof(path));
-    return length > 0 ? String(path, (size_t)length) : String();
+    return PushString(arena, StringView(path, length > 0 ? (size_t)length : 0));
 }
 
 Core::FileSystem::FileWatcher::~FileWatcher()

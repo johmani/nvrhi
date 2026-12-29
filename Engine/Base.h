@@ -83,7 +83,7 @@
 // Log
 //////////////////////////////////////////////////////////////////////////
 
-#define CORE_LOG_IMPL(fn, ...) Core::Log::fn(formatString(__VA_ARGS__).c_str())
+#define CORE_LOG_IMPL(fn, ...) do { ArenaScope logScratch(ScratchBegin()); Core::Log::fn(PushFormat(logScratch, __VA_ARGS__).data()); } while (0)
 
 #if LOG_LEVEL >= 5
 #define LOG_TRACE(...)      CORE_LOG_IMPL(Trace, __VA_ARGS__)
@@ -121,7 +121,7 @@
 
 // define ENABLE_MESSAGE to compile the message boxes in
 #ifdef ENABLE_MESSAGE
-#define CORE_MESSAGE_IMPL(fn, ...) Core::Message::fn(formatString(__VA_ARGS__).c_str())
+#define CORE_MESSAGE_IMPL(fn, ...) do { ArenaScope messageScratch(ScratchBegin()); Core::Message::fn(PushFormat(messageScratch, __VA_ARGS__).data()); } while (0)
 #else
 #define CORE_MESSAGE_IMPL(fn, ...)
 #endif

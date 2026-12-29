@@ -900,6 +900,29 @@ String formatString(const char* fmt, ...)
     return result;
 }
 
+StringView PushString(Arena* arena, StringView text)
+{
+    char* data = PushArray<char>(arena, text.size() + 1);
+    if (text.size())
+        memcpy(data, text.data(), text.size());
+    return StringView(data, text.size());
+}
+
+StringView PushFormat(Arena* arena, const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    va_list copy;
+    va_copy(copy, args);
+    size_t length = formatBuffer(nullptr, 0, fmt, copy);
+    va_end(copy);
+
+    char* data = PushArray<char>(arena, length + 1);
+    formatBuffer(data, length + 1, fmt, args);
+    va_end(args);
+    return StringView(data, length);
+}
+
 //////////////////////////////////////////////////////////////////////////
 // Paths
 //////////////////////////////////////////////////////////////////////////
@@ -958,17 +981,22 @@ StringView pathParent(StringView path)
     return path.substr(0, end);
 }
 
-String pathJoin(StringView parent, StringView child)
+StringView PushPathJoin(Arena* arena, StringView parent, StringView child)
 {
     if (parent.empty() || pathRootLength(child))
-        return String(child);
+        return PushString(arena, child);
 
-    String result(parent);
     bool drive = pathRootLength(parent) == 2 && parent.size() == 2;
-    if (!drive && !isPathSeparator(parent.back()))
-        result += "/";
-    result += child;
-    return result;
+    size_t separator = !drive && !isPathSeparator(parent.back()) ? 1 : 0;
+    size_t size = parent.size() + separator + child.size();
+
+    char* data = PushArray<char>(arena, size + 1);
+    memcpy(data, parent.data(), parent.size());
+    if (separator)
+        data[parent.size()] = '/';
+    if (child.size())
+        memcpy(data + parent.size() + separator, child.data(), child.size());
+    return StringView(data, size);
 }
 
 //////////////////////////////////////////////////////////////////////////

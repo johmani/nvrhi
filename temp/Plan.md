@@ -22,8 +22,8 @@ While fixing one problem, keep the same patch number. Increment only when the st
 |---|---|---|
 | 55 | Arena, scratch, `Slice` | done |
 | 56 | `Stack`, `Queue` | done |
-| 57 | `HashMap` to `Map` | delivered, waiting for Windows build |
-| 58 | Engine string APIs to arenas | not started |
+| 57 | `HashMap` to `Map` | done |
+| 58 | Engine string APIs to arenas | delivered, waiting for Windows build |
 | 59 | Engine-owned strings and lifetimes | not started |
 | 60 | NVRHI strings; resources copy their desc | not started |
 | 61 | Engine arrays | not started |

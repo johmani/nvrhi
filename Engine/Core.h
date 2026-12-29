@@ -664,15 +664,15 @@ namespace Core {
 
             explicit SharedLib(StringView filePath, bool decorations = false)
             {
-                String finalPath(filePath);
-                if (decorations)
-                    finalPath += c_SharedLibExtension;
+                ArenaScope scratch(ScratchBegin());
+                const char* extension = decorations ? c_SharedLibExtension : "";
+                StringView finalPath = PushFormat(scratch, "%.*s%s", (int)filePath.size(), filePath.data(), extension);
 
-                handle = Open(finalPath.c_str());
+                handle = Open(finalPath.data());
                 if (!handle)
                 {
-                    String error = GetError();
-                    LOG_ERROR("SharedLib : Could not load library %s : %s", finalPath.c_str(), error.c_str());
+                    StringView error = GetError(scratch);
+                    LOG_ERROR("SharedLib : Could not load library %s : %s", finalPath.data(), error.data());
                 }
             }
 
@@ -689,8 +689,9 @@ namespace Core {
 
                 if (!symbol)
                 {
-                    String error = GetError();
-                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol %s : %s", symbolName, error.c_str());
+                    ArenaScope scratch(ScratchBegin());
+                    StringView error = GetError(scratch);
+                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol %s : %s", symbolName, error.data());
                 }
 
                 return symbol;
@@ -712,7 +713,7 @@ namespace Core {
             static void* Open(const char* path) noexcept;
             static void* GetSymbolAddress(void* handle, const char* name) noexcept;
             static void Close(void* handle) noexcept;
-            static String GetError() noexcept;
+            static StringView GetError(Arena* arena) noexcept;
         };
 
         using ModuleHandle = uint64;
@@ -1026,10 +1027,11 @@ namespace Core {
         };
 
         CORE_API HttpResult HttpGet(
+            Arena* arena,
             StringView host, 
             StringView path, 
             StringView headers, 
-            String& body, 
+            StringView& body, 
             uint64 maxSize = ~uint64(0), 
             const volatile int32* cancel = nullptr // set with atomicStore
         );
@@ -1099,7 +1101,7 @@ namespace Core {
         CORE_API PathType GetPathType(StringView path);
         CORE_API bool Exists(StringView path);
         CORE_API bool IsDirectory(StringView path);
-        CORE_API bool ListDirectory(StringView path, Array<String>& names);
+        CORE_API bool ListDirectory(Arena* arena, StringView path, Slice<StringView>& names);
         CORE_API bool MakeDirectory(StringView path);
         CORE_API bool RemovePath(StringView path); // a file, a link or an empty directory
         CORE_API bool CopySingleFile(StringView from, StringView to, bool overwrite);
@@ -1114,18 +1116,18 @@ namespace Core {
         CORE_API bool WriteToFile(void* file, const void* data, size_t size);
         CORE_API void CloseFile(void* file);
         CORE_API uint32 LastError();
-        CORE_API String GetAppDataPath(StringView appName, AppDataType type = AppDataType_Roaming);
-        CORE_API String ExecutablePath();
+        CORE_API StringView GetAppDataPath(Arena* arena, StringView appName, AppDataType type = AppDataType_Roaming);
+        CORE_API StringView ExecutablePath(Arena* arena);
         CORE_API bool IsValidExecutable(StringView data);
-        CORE_API bool GetExecutableVersion(StringView file, String& version);
+        CORE_API bool GetExecutableVersion(Arena* arena, StringView file, StringView& version);
 
         // common
         CORE_API bool CreateDirectories(StringView path);
         CORE_API bool Delete(StringView path);
         CORE_API bool Copy(StringView from, StringView to, CopyMode mode = CopyMode_Fail);
-        CORE_API bool ReadBinaryFile(StringView path, Array<uint8>& data);
+        CORE_API bool ReadBinaryFile(Arena* arena, StringView path, Slice<uint8>& data);
         CORE_API bool ReadBinaryFile(StringView path, Buffer buffer);
-        CORE_API bool ReadTextFile(StringView path, String& text);
+        CORE_API bool ReadTextFile(Arena* arena, StringView path, StringView& text);
         CORE_API bool WriteBinaryFile(StringView path, const void* data, size_t size);
         CORE_API bool ConvertBinaryToHeader(StringView inputPath, StringView outputPath, StringView arrayName);
         CORE_API bool GenerateFileWithReplacements(StringView input, StringView output, std::initializer_list<Pair<StringView, StringView>> replacements);
@@ -1134,9 +1136,9 @@ namespace Core {
     namespace FileDialog {
 
         // false on cancel or error. Filters are { name, "png,jpg" }
-        CORE_API bool OpenFile(std::initializer_list<Pair<StringView, StringView>> filters, String& path);
-        CORE_API bool SaveFile(std::initializer_list<Pair<StringView, StringView>> filters, String& path);
-        CORE_API bool SelectFolder(String& path);
+        CORE_API bool OpenFile(Arena* arena, std::initializer_list<Pair<StringView, StringView>> filters, StringView& path);
+        CORE_API bool SaveFile(Arena* arena, std::initializer_list<Pair<StringView, StringView>> filters, StringView& path);
+        CORE_API bool SelectFolder(Arena* arena, StringView& path);
     }
 
     namespace OS {
@@ -1169,11 +1171,11 @@ namespace Core {
         CORE_API void QueryTheme(bool& light, uint32& accent);
         CORE_API AccentPalette QueryAccentPalette();
 
-        CORE_API String QuerySystemFontFamilyName();
+        CORE_API StringView QuerySystemFontFamilyName(Arena* arena);
         CORE_API FontInfo QueryFont(StringView family, int weight, bool italic);
         CORE_API float FontSizeForXHeight(const FontInfo& fontInfo, float targetXHeightPx);
 
-        CORE_API void GetCommandLineUtf8(Array<String>& arguments); // Windows, argv of main is not UTF-8
+        CORE_API Slice<StringView> GetCommandLineUtf8(Arena* arena); // Windows, argv of main is not UTF-8
         CORE_API bool StartDetached(StringView executable); // runs it in its own directory
         CORE_API void SetEnvVar(const char* var, const char* value);
         CORE_API void RemoveEnvVar(const char* var);

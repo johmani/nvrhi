@@ -60,15 +60,6 @@
 // UTF-8 / UTF-16
 //////////////////////////////////////////////////////////////////////////
 
-static void ToWide(StringView text, Array<wchar_t>& out)
-{
-    int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
-    out.clear();
-    out.resize((size_t)length + 1);
-    if (length)
-        MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), length);
-}
-
 // zero terminated
 static wchar_t* PushWide(Arena* arena, StringView text)
 {
@@ -79,13 +70,13 @@ static wchar_t* PushWide(Arena* arena, StringView text)
     return out;
 }
 
-static String ToUtf8(const wchar_t* text, size_t size)
+static StringView PushUtf8(Arena* arena, const wchar_t* text, size_t size)
 {
     int length = size ? WideCharToMultiByte(CP_UTF8, 0, text, (int)size, nullptr, 0, nullptr, nullptr) : 0;
-    Array<char> out((size_t)length);
+    char* out = PushArray<char>(arena, (size_t)length + 1);
     if (length)
-        WideCharToMultiByte(CP_UTF8, 0, text, (int)size, out.data(), length, nullptr, nullptr);
-    return String(out.data(), out.size());
+        WideCharToMultiByte(CP_UTF8, 0, text, (int)size, out, length, nullptr, nullptr);
+    return StringView(out, (size_t)length);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -170,8 +161,9 @@ DX11DeviceManager::~DX11DeviceManager()
             if (!callback.function)
                 callback.function = Core::RHI::LogDeviceMessage;
 
-            const String message = formatString("D3D11 device leaked, %u references left", (uint32)references);
-            nvrhi::sendMessage(callback, nvrhi::MessageSeverity::Error, message.c_str());
+            ArenaScope scratch(ScratchBegin());
+            StringView message = PushFormat(scratch, "D3D11 device leaked, %u references left", (uint32)references);
+            nvrhi::sendMessage(callback, nvrhi::MessageSeverity::Error, message.data());
         }
     }
     instanceCreated = false;
@@ -412,7 +404,8 @@ bool DX11DeviceManager::CreateDevice()
 String DX11DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
 {
     size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
-    return ToUtf8(aDesc.Description, length);
+    ArenaScope scratch(ScratchBegin());
+    return String(PushUtf8(scratch, aDesc.Description, length));
 }
 
 Core::RHI::DeviceManager* Core::RHI::CreateD3D11() { return new DX11DeviceManager(); }
@@ -942,7 +935,8 @@ bool DX12DeviceManager::IsNvDeviceID(UINT id) { return id == 0x10DE; }
 String DX12DeviceManager::GetAdapterName(DXGI_ADAPTER_DESC const& aDesc)
 {
     size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
-    return ToUtf8(aDesc.Description, length);
+    ArenaScope scratch(ScratchBegin());
+    return String(PushUtf8(scratch, aDesc.Description, length));
 }
 
 Core::RHI::DeviceManager* Core::RHI::CreateD3D12() { return new DX12DeviceManager(); }
@@ -1232,18 +1226,6 @@ namespace Core::Audio
 // HTTP
 //////////////////////////////////////////////////////////////////////////
 
-template<size_t N>
-bool Widen(StringView s, wchar_t(&out)[N])
-{
-    if (s.size() >= N)
-        return false;
-    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), out, (int)N - 1);
-    if (n == 0 && !s.empty())
-        return false;
-    out[n] = 0;
-    return true;
-}
-
 struct HttpHandle
 {
     HINTERNET handle = nullptr;
@@ -1256,13 +1238,14 @@ struct HttpHandle
     explicit operator bool() const { return handle != nullptr; }
 };
 
-Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, StringView headers, String& body, uint64 maxSize, const volatile int32* cancel)
+Core::Http::HttpResult Core::Http::HttpGet(Arena* arena, StringView host, StringView path, StringView headers, StringView& body, uint64 maxSize, const volatile int32* cancel)
 {
-    body = "";
+    body = StringView("");
 
-    wchar_t hostW[256], pathW[512], headersW[256];
-    if (!Widen(host, hostW) || !Widen(path, pathW) || (!headers.empty() && !Widen(headers, headersW)))
-        return HttpResult_InvalidArgument;
+    ArenaScope scratch(ScratchBegin(arena));
+    const wchar_t* hostW = PushWide(scratch, host);
+    const wchar_t* pathW = PushWide(scratch, path);
+    const wchar_t* headersW = PushWide(scratch, headers);
 
     const bool cancelledBeforeStart = cancel && atomicLoad(cancel);
     if (cancelledBeforeStart)
@@ -1307,10 +1290,8 @@ Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, Str
             return HttpResult_TooLarge;
     }
 
-    // collected here, because String reallocates on every append
-    Array<char> received;
-    if (hasLength)
-        received.reserve(expected);
+    ChunkList<StringView> received = {};
+    size_t total = 0;
 
     char chunk[32768];
     DWORD read = 0;
@@ -1327,22 +1308,24 @@ Core::Http::HttpResult Core::Http::HttpGet(StringView host, StringView path, Str
             return HttpResult_ReadFailed;
         if (read == 0)
             break;
-        const size_t offset = received.size();
-        const size_t total = offset + read;
-        if (total > maxSize)
+        if (total + read > maxSize)
             return HttpResult_TooLarge;
 
-        if (total > received.capacity())
-        {
-            const size_t doubled = received.capacity() * 2;
-            received.reserve(doubled > total ? doubled : total);
-        }
-        received.resize(total);
-        for (DWORD i = 0; i < read; i++)
-            received[offset + i] = chunk[i];
+        ChunkListPush(scratch, received, PushString(scratch, StringView(chunk, read)));
+        total += read;
     }
 
-    body = String(received.data(), received.size());
+    char* data = PushArray<char>(arena, total + 1);
+    size_t offset = 0;
+    for (Chunk<StringView>* node = received.first; node; node = node->next)
+    {
+        for (size_t i = 0; i < node->count; i++)
+        {
+            memcpy(data + offset, node->data[i].data(), node->data[i].size());
+            offset += node->data[i].size();
+        }
+    }
+    body = StringView(data, total);
 
     if (hasLength && body.size() != expected)
         return HttpResult_Incomplete;
@@ -1359,15 +1342,16 @@ using NativeHandleType = HINSTANCE;
 using NativeSymbolType = FARPROC;
 
 // false if the variable is not set
-static bool ReadEnvironment(const wchar_t* name, String& value)
+static bool ReadEnvironment(Arena* arena, const wchar_t* name, StringView& value)
 {
     DWORD size = GetEnvironmentVariableW(name, nullptr, 0);
     if (!size)
         return false;
 
-    Array<wchar_t> buffer(size);
-    DWORD length = GetEnvironmentVariableW(name, buffer.data(), size);
-    value = ToUtf8(buffer.data(), length);
+    ArenaScope scratch(ScratchBegin(arena));
+    wchar_t* buffer = PushArray<wchar_t>(scratch, size);
+    DWORD length = GetEnvironmentVariableW(name, buffer, size);
+    value = PushUtf8(arena, buffer, length);
     return true;
 }
 
@@ -1375,9 +1359,9 @@ void* Core::Modules::SharedLib::Open(const char* path) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
-    Array<wchar_t> wide;
-    ToWide(path, wide);
-    return LoadLibraryW(wide.data());
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
+    return LoadLibraryW(wide);
 }
 
 void* Core::Modules::SharedLib::GetSymbolAddress(void* handle, const char* name) noexcept
@@ -1394,17 +1378,17 @@ void Core::Modules::SharedLib::Close(void* handle) noexcept
     FreeLibrary((NativeHandleType)handle);
 }
 
-String Core::Modules::SharedLib::GetError() noexcept
+StringView Core::Modules::SharedLib::GetError(Arena* arena) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
     constexpr const size_t bufferSize = 512;
     auto error_code = GetLastError();
-    if (!error_code) return "Unknown error (GetLastError failed)";
+    if (!error_code) return PushString(arena, "Unknown error (GetLastError failed)");
     char description[512];
     auto lang = MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
     const DWORD length = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, error_code, lang, description, bufferSize, nullptr);
-    return (length == 0) ? "Unknown error (FormatMessage failed)" : description;
+    return PushString(arena, length == 0 ? "Unknown error (FormatMessage failed)" : description);
 }
 
 
@@ -1412,17 +1396,17 @@ bool Core::FileSystem::Open(StringView path)
 {
     CORE_PROFILE_FUNCTION();
 
-    Array<wchar_t> wide;
-    ToWide(path, wide);
-    return (INT_PTR)::ShellExecuteW(NULL, L"open", wide.data(), NULL, NULL, SW_SHOWDEFAULT) > 32;
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
+    return (INT_PTR)::ShellExecuteW(NULL, L"open", wide, NULL, NULL, SW_SHOWDEFAULT) > 32;
 }
 
 Core::FileSystem::PathType Core::FileSystem::GetPathType(StringView path)
 {
-    Array<wchar_t> wide;
-    ToWide(path, wide);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
 
-    DWORD attributes = GetFileAttributesW(wide.data());
+    DWORD attributes = GetFileAttributesW(wide);
     if (attributes == INVALID_FILE_ATTRIBUTES)
         return PathType_None;
 
@@ -1430,7 +1414,7 @@ Core::FileSystem::PathType Core::FileSystem::GetPathType(StringView path)
     {
         // symlinks and junctions only, other reparse points (cloud files) are ordinary entries
         WIN32_FIND_DATAW data;
-        HANDLE find = FindFirstFileW(wide.data(), &data);
+        HANDLE find = FindFirstFileW(wide, &data);
         if (find != INVALID_HANDLE_VALUE)
         {
             FindClose(find);
@@ -1444,27 +1428,26 @@ Core::FileSystem::PathType Core::FileSystem::GetPathType(StringView path)
 
 bool Core::FileSystem::Exists(StringView path)
 {
-    Array<wchar_t> wide;
-    ToWide(path, wide);
-    return GetFileAttributesW(wide.data()) != INVALID_FILE_ATTRIBUTES;
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
+    return GetFileAttributesW(wide) != INVALID_FILE_ATTRIBUTES;
 }
 
 bool Core::FileSystem::IsDirectory(StringView path)
 {
-    Array<wchar_t> wide;
-    ToWide(path, wide);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
 
-    DWORD attributes = GetFileAttributesW(wide.data());
+    DWORD attributes = GetFileAttributesW(wide);
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-bool Core::FileSystem::ListDirectory(StringView path, Array<String>& names)
+bool Core::FileSystem::ListDirectory(Arena* arena, StringView path, Slice<StringView>& names)
 {
-    names.clear();
+    names = {};
 
-    String pattern = pathJoin(path, "*");
-    ArenaTemp temp = ScratchBegin();
-    ArenaScope scratch(temp);
+    ArenaScope scratch(ScratchBegin(arena));
+    StringView pattern = PushPathJoin(scratch, path, "*");
     const wchar_t* wide = PushWide(scratch, pattern);
 
     WIN32_FIND_DATAW data;
@@ -1472,28 +1455,27 @@ bool Core::FileSystem::ListDirectory(StringView path, Array<String>& names)
     if (find == INVALID_HANDLE_VALUE)
         return GetLastError() == ERROR_FILE_NOT_FOUND; // an empty drive root
 
+    ChunkList<StringView> list = {};
     do
     {
         const wchar_t* name = data.cFileName;
         bool self = name[0] == L'.' && (name[1] == 0 || (name[1] == L'.' && name[2] == 0));
         if (!self)
-        {
-            String utf8 = ToUtf8(name, wideLength(name));
-            names.push_back(move(utf8));
-        }
+            ChunkListPush(scratch, list, PushUtf8(arena, name, wideLength(name)));
     } while (FindNextFileW(find, &data));
 
     bool complete = GetLastError() == ERROR_NO_MORE_FILES;
     FindClose(find);
+    names = PushSliceFromList(arena, list);
     return complete;
 }
 
 bool Core::FileSystem::MakeDirectory(StringView path)
 {
-    Array<wchar_t> wide;
-    ToWide(path, wide);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
 
-    if (CreateDirectoryW(wide.data(), nullptr))
+    if (CreateDirectoryW(wide, nullptr))
         return true;
 
     return GetLastError() == ERROR_ALREADY_EXISTS && IsDirectory(path);
@@ -1501,35 +1483,35 @@ bool Core::FileSystem::MakeDirectory(StringView path)
 
 bool Core::FileSystem::RemovePath(StringView path)
 {
-    Array<wchar_t> wide;
-    ToWide(path, wide);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
 
-    DWORD attributes = GetFileAttributesW(wide.data());
+    DWORD attributes = GetFileAttributesW(wide);
     if (attributes == INVALID_FILE_ATTRIBUTES)
         return false;
 
     if (attributes & FILE_ATTRIBUTE_READONLY)
-        SetFileAttributesW(wide.data(), attributes & ~FILE_ATTRIBUTE_READONLY);
+        SetFileAttributesW(wide, attributes & ~FILE_ATTRIBUTE_READONLY);
 
-    BOOL removed = (attributes & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(wide.data()) : DeleteFileW(wide.data());
+    BOOL removed = (attributes & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(wide) : DeleteFileW(wide);
     return removed != 0;
 }
 
 bool Core::FileSystem::CopySingleFile(StringView from, StringView to, bool overwrite)
 {
-    Array<wchar_t> wideFrom, wideTo;
-    ToWide(from, wideFrom);
-    ToWide(to, wideTo);
-    return CopyFileW(wideFrom.data(), wideTo.data(), !overwrite) != 0;
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wideFrom = PushWide(scratch, from);
+    const wchar_t* wideTo = PushWide(scratch, to);
+    return CopyFileW(wideFrom, wideTo, !overwrite) != 0;
 }
 
 bool Core::FileSystem::Rename(StringView oldPath, StringView newPath)
 {
-    Array<wchar_t> wideOld, wideNew;
-    ToWide(oldPath, wideOld);
-    ToWide(newPath, wideNew);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wideOld = PushWide(scratch, oldPath);
+    const wchar_t* wideNew = PushWide(scratch, newPath);
 
-    if (MoveFileExW(wideOld.data(), wideNew.data(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED))
+    if (MoveFileExW(wideOld, wideNew, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED))
         return true;
 
     LOG_ERROR("Failed to rename %.*s to %.*s, error %u", (int)oldPath.size(), oldPath.data(), (int)newPath.size(), newPath.data(), LastError());
@@ -1538,10 +1520,10 @@ bool Core::FileSystem::Rename(StringView oldPath, StringView newPath)
 
 bool Core::FileSystem::SetWorkingDirectory(StringView path)
 {
-    Array<wchar_t> wide;
-    ToWide(path, wide);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
 
-    if (SetCurrentDirectoryW(wide.data()))
+    if (SetCurrentDirectoryW(wide))
         return true;
 
     LOG_ERROR("Failed to set working directory %.*s, error %u", (int)path.size(), path.data(), LastError());
@@ -1550,19 +1532,19 @@ bool Core::FileSystem::SetWorkingDirectory(StringView path)
 
 void* Core::FileSystem::OpenForRead(StringView path)
 {
-    Array<wchar_t> wide;
-    ToWide(path, wide);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
 
-    HANDLE file = CreateFileW(wide.data(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE file = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     return file == INVALID_HANDLE_VALUE ? nullptr : file;
 }
 
 void* Core::FileSystem::OpenForWrite(StringView path)
 {
-    Array<wchar_t> wide;
-    ToWide(path, wide);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wide = PushWide(scratch, path);
 
-    HANDLE file = CreateFileW(wide.data(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE file = CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     return file == INVALID_HANDLE_VALUE ? nullptr : file;
 }
 
@@ -1622,42 +1604,43 @@ uint32 Core::FileSystem::LastError()
     return GetLastError();
 }
 
-String Core::FileSystem::GetAppDataPath(StringView appName, AppDataType type)
+StringView Core::FileSystem::GetAppDataPath(Arena* arena, StringView appName, AppDataType type)
 {
     CORE_PROFILE_FUNCTION();
 
-    String userProfile;
-    if (!ReadEnvironment(L"USERPROFILE", userProfile))
-        return {};
+    ArenaScope scratch(ScratchBegin(arena));
+    StringView userProfile;
+    if (!ReadEnvironment(scratch, L"USERPROFILE", userProfile))
+        return StringView("");
 
-    String appDataPath;
+    StringView appDataPath;
     switch (type)
     {
     case AppDataType_Roaming:
     {
-        if (!ReadEnvironment(L"APPDATA", appDataPath))
-            appDataPath = pathJoin(userProfile, "AppData/Roaming");
+        if (!ReadEnvironment(scratch, L"APPDATA", appDataPath))
+            appDataPath = PushPathJoin(scratch, userProfile, "AppData/Roaming");
         break;
     }
     case AppDataType_Local:
     {
-        if (!ReadEnvironment(L"LOCALAPPDATA", appDataPath))
-            appDataPath = pathJoin(userProfile, "AppData/Local");
+        if (!ReadEnvironment(scratch, L"LOCALAPPDATA", appDataPath))
+            appDataPath = PushPathJoin(scratch, userProfile, "AppData/Local");
         break;
     }
     }
-    appDataPath = pathJoin(appDataPath, appName);
+    appDataPath = PushPathJoin(arena, appDataPath, appName);
 
     CreateDirectories(appDataPath);
 
     return appDataPath;
 }
 
-String Core::FileSystem::ExecutablePath()
+StringView Core::FileSystem::ExecutablePath(Arena* arena)
 {
     wchar_t path[MAX_PATH];
     DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    return ToUtf8(path, length);
+    return PushUtf8(arena, path, length);
 }
 
 bool Core::FileSystem::IsValidExecutable(StringView data)
@@ -1680,11 +1663,10 @@ bool Core::FileSystem::IsValidExecutable(StringView data)
     return memcmp(bytes + peOffset, "PE\0\0", 4) == 0;
 }
 
-bool Core::FileSystem::GetExecutableVersion(StringView file, String& version)
+bool Core::FileSystem::GetExecutableVersion(Arena* arena, StringView file, StringView& version)
 {
-    Array<wchar_t> wide;
-    ToWide(file, wide);
-    const wchar_t* path = wide.data();
+    ArenaScope scratch(ScratchBegin(arena));
+    const wchar_t* path = PushWide(scratch, file);
 
     DWORD ignored = 0;
     const DWORD size = GetFileVersionInfoSizeW(path, &ignored);
@@ -1708,7 +1690,7 @@ bool Core::FileSystem::GetExecutableVersion(StringView file, String& version)
     const WORD minor = LOWORD(info->dwFileVersionMS);
     const WORD patch = HIWORD(info->dwFileVersionLS);
 
-    version = formatString("%u.%u.%u", major, minor, patch);
+    version = PushFormat(arena, "%u.%u.%u", major, minor, patch);
 
     return true;
 }
@@ -1742,12 +1724,11 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
     }
 
     const bool isDir = IsDirectory(target);
-    const String directory(isDir ? StringView(target) : pathParent(target));
-    Array<wchar_t> dirW;
-    ToWide(directory, dirW);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* dirW = PushWide(scratch, isDir ? StringView(target) : pathParent(target));
 
     HANDLE handle = CreateFileW(
-        dirW.data(),
+        dirW,
         FILE_LIST_DIRECTORY,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         nullptr,
@@ -1851,9 +1832,10 @@ void Core::FileSystem::FileWatcher::Watch()
 
         do
         {
-            String name = ToUtf8(fni->FileName, fni->FileNameLength / sizeof(WCHAR));
+            ArenaScope scratch(ScratchBegin());
+            StringView name = PushUtf8(scratch, fni->FileName, fni->FileNameLength / sizeof(WCHAR));
 
-            String changedPath = pathJoin(directory, name);
+            StringView changedPath = PushPathJoin(scratch, directory, name);
             auto event = static_cast<FileWatcherEvent>(fni->Action);
 
             if ((isDir || pathFileName(changedPath) == pathFileName(target)))
@@ -1892,41 +1874,35 @@ void Core::FileSystem::FileWatcher::Stop()
 }
 
 
-void Core::OS::GetCommandLineUtf8(Array<String>& arguments)
+Slice<StringView> Core::OS::GetCommandLineUtf8(Arena* arena)
 {
-    arguments.clear();
-
     int count = 0;
     wchar_t* commandLine = GetCommandLineW();
     wchar_t** values = CommandLineToArgvW(commandLine, &count);
     if (!values)
-        return;
+        return {};
 
+    Slice<StringView> arguments = PushSlice<StringView>(arena, (size_t)count);
     for (int i = 0; i < count; i++)
-    {
-        String value = ToUtf8(values[i], wideLength(values[i]));
-        arguments.push_back(move(value));
-    }
+        arguments[i] = PushUtf8(arena, values[i], wideLength(values[i]));
 
     LocalFree(values);
+    return arguments;
 }
 
 bool Core::OS::StartDetached(StringView executable)
 {
-    Array<wchar_t> path;
-    ToWide(executable, path);
-
-    Array<wchar_t> directory;
-    ToWide(pathParent(executable), directory);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* path = PushWide(scratch, executable);
+    const wchar_t* directory = PushWide(scratch, pathParent(executable));
 
     // CreateProcessW may modify the command line, so it gets its own buffer
-    String quoted = formatString("\"%.*s\"", (int)executable.size(), executable.data());
-    Array<wchar_t> command;
-    ToWide(quoted, command);
+    StringView quoted = PushFormat(scratch, "\"%.*s\"", (int)executable.size(), executable.data());
+    wchar_t* command = PushWide(scratch, quoted);
 
     STARTUPINFOW startup = { sizeof(startup) };
     PROCESS_INFORMATION process = {};
-    if (!CreateProcessW(path.data(), command.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr, directory.data(), &startup, &process))
+    if (!CreateProcessW(path, command, nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr, directory, &startup, &process))
         return false;
 
     // Without this Windows treats the new process as a background one and only flashes its taskbar button instead of showing the window
@@ -2027,14 +2003,14 @@ Core::OS::AccentPalette Core::OS::QueryAccentPalette()
     return palette;
 }
 
-String Core::OS::QuerySystemFontFamilyName()
+StringView Core::OS::QuerySystemFontFamilyName(Arena* arena)
 {
     NONCLIENTMETRICSW ncm = { sizeof(ncm) };
     if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0))
-        return {};
+        return StringView("");
 
     const size_t length = wideLength(ncm.lfMessageFont.lfFaceName, LF_FACESIZE);
-    return ToUtf8(ncm.lfMessageFont.lfFaceName, length);
+    return PushUtf8(arena, ncm.lfMessageFont.lfFaceName, length);
 }
 
 Core::OS::FontInfo Core::OS::QueryFont(StringView family, int weight, bool italic)
@@ -2046,8 +2022,8 @@ Core::OS::FontInfo Core::OS::QueryFont(StringView family, int weight, bool itali
 
     Core::OS::FontInfo info{};
 
-    Array<wchar_t> wfamily;
-    ToWide(family, wfamily);
+    ArenaScope scratch(ScratchBegin());
+    const wchar_t* wfamily = PushWide(scratch, family);
 
     Microsoft::WRL::ComPtr<IDWriteFactory> factory;
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(factory.GetAddressOf()))))
@@ -2059,7 +2035,7 @@ Core::OS::FontInfo Core::OS::QueryFont(StringView family, int weight, bool itali
 
     UINT32 index = 0;
     BOOL exists = FALSE;
-    if (FAILED(collection->FindFamilyName(wfamily.data(), &index, &exists)) || !exists)
+    if (FAILED(collection->FindFamilyName(wfamily, &index, &exists)) || !exists)
         return info;
 
     Microsoft::WRL::ComPtr<IDWriteFontFamily> fontFamily;
@@ -2110,7 +2086,7 @@ Core::OS::FontInfo Core::OS::QueryFont(StringView family, int weight, bool itali
     if (FAILED(localLoader->GetFilePathFromKey(refKey, refKeySize, wpath.data(), pathLength + 1)))
         return info;
 
-    info.filePath = ToUtf8(wpath.data(), pathLength);
+    info.filePath = String(PushUtf8(scratch, wpath.data(), pathLength));
 
     return info;
 }
@@ -2160,9 +2136,8 @@ void Core::OS::SleepSeconds(double seconds)
 
 static void ShowMessageBox(const char* text, const wchar_t* title, UINT icon)
 {
-    Array<wchar_t> textW;
-    ToWide(text, textW);
-    MessageBoxW(nullptr, textW.data(), title, MB_OK | icon);
+    ArenaScope scratch(ScratchBegin());
+    MessageBoxW(nullptr, PushWide(scratch, text), title, MB_OK | icon);
 }
 
 void Core::Message::Error(const char* s) { ShowMessageBox(s, L"Error", MB_ICONERROR); }
@@ -2517,22 +2492,18 @@ namespace Core {
     {
         UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
 
-        Array<String> paths;
-        paths.resize(count);
+        ArenaScope scratch(ScratchBegin());
+        Slice<const char*> paths = PushSlice<const char*>(scratch, count);
         for (UINT i = 0; i < count; i++)
         {
             UINT length = DragQueryFileW(drop, i, nullptr, 0);
-            Array<wchar_t> buffer((size_t)length + 1);
-            DragQueryFileW(drop, i, buffer.data(), length + 1);
-            paths[i] = ToUtf8(buffer.data(), length);
+            wchar_t* buffer = PushArray<wchar_t>(scratch, (size_t)length + 1);
+            DragQueryFileW(drop, i, buffer, length + 1);
+            paths[i] = PushUtf8(scratch, buffer, length).data();
         }
         DragFinish(drop);
 
-        Array<const char*> pointers;
-        for (const String& path : paths)
-            pointers.push_back(path.c_str());
-
-        WINDOW_EVENT(window, WindowDrop, windowDrop, pointers.data(), (int)pointers.size());
+        WINDOW_EVENT(window, WindowDrop, windowDrop, paths.data, (int)paths.count);
     }
 
     static LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -2885,11 +2856,11 @@ namespace Core {
         int x = window.desc.centered ? area.left + (monitorWidth - width) / 2 : CW_USEDEFAULT;
         int y = window.desc.centered ? area.top + (monitorHeight - height) / 2 : CW_USEDEFAULT;
 
-        Array<wchar_t> title;
-        ToWide(window.desc.title, title);
+        ArenaScope scratch(ScratchBegin());
+        const wchar_t* title = PushWide(scratch, window.desc.title);
 
         DWORD style = GetStyle(window.desc);
-        HWND hWnd = CreateWindowExW(WS_EX_APPWINDOW, c_WindowClassName, title.data(), style, x, y, width, height, nullptr, nullptr, instance, &window);
+        HWND hWnd = CreateWindowExW(WS_EX_APPWINDOW, c_WindowClassName, title, style, x, y, width, height, nullptr, nullptr, instance, &window);
         ASSERT(hWnd);
         ++g_WindowCount;
 
@@ -2975,9 +2946,8 @@ namespace Core {
 
         window.desc.title = String(title);
 
-        Array<wchar_t> wide;
-        ToWide(title, wide);
-        SetWindowTextW((HWND)window.handle, wide.data());
+        ArenaScope scratch(ScratchBegin());
+        SetWindowTextW((HWND)window.handle, PushWide(scratch, title));
     }
 
     void MaximizeWindow(Window& window)
@@ -3201,8 +3171,10 @@ namespace Core {
 // FileDialog
 //////////////////////////////////////////////////////////////////////////
 
-static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<Pair<StringView, StringView>> filters, String& path)
+static bool ShowFileDialog(Arena* arena, REFCLSID type, DWORD options, std::initializer_list<Pair<StringView, StringView>> filters, StringView& path)
 {
+    ArenaScope scratch(ScratchBegin(arena));
+
     const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (FAILED(init) && init != RPC_E_CHANGED_MODE)
         return false;
@@ -3216,8 +3188,6 @@ static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<P
             static constexpr UINT c_MaxFilters = 32;
             ASSERT(filters.size() <= c_MaxFilters);
 
-            Array<wchar_t> names[c_MaxFilters];
-            Array<wchar_t> patterns[c_MaxFilters];
             COMDLG_FILTERSPEC specs[c_MaxFilters];
             UINT count = 0;
 
@@ -3236,9 +3206,7 @@ static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<P
                         pattern += StringView(&ch, 1);
                 }
 
-                ToWide(filter.first, names[count]);
-                ToWide(pattern, patterns[count]);
-                specs[count] = { names[count].data(), patterns[count].data() };
+                specs[count] = { PushWide(scratch, filter.first), PushWide(scratch, pattern) };
                 count++;
             }
 
@@ -3247,9 +3215,7 @@ static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<P
                 dialog->SetFileTypes(count, specs);
 
                 const StringView first = filters.begin()->second;
-                Array<wchar_t> extension;
-                ToWide(first.substr(0, first.find(",")), extension);
-                dialog->SetDefaultExtension(extension.data());
+                dialog->SetDefaultExtension(PushWide(scratch, first.substr(0, first.find(","))));
             }
 
             DWORD current = 0;
@@ -3268,7 +3234,7 @@ static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<P
 
             if (SUCCEEDED(result))
             {
-                path = ToUtf8(selected, wideLength(selected));
+                path = PushUtf8(arena, selected, wideLength(selected));
                 CoTaskMemFree(selected);
                 picked = true;
             }
@@ -3284,17 +3250,17 @@ static bool ShowFileDialog(REFCLSID type, DWORD options, std::initializer_list<P
     return picked;
 }
 
-bool Core::FileDialog::OpenFile(std::initializer_list<Pair<StringView, StringView>> filters, String& path)
+bool Core::FileDialog::OpenFile(Arena* arena, std::initializer_list<Pair<StringView, StringView>> filters, StringView& path)
 {
-    return ShowFileDialog(CLSID_FileOpenDialog, FOS_FILEMUSTEXIST, filters, path);
+    return ShowFileDialog(arena, CLSID_FileOpenDialog, FOS_FILEMUSTEXIST, filters, path);
 }
 
-bool Core::FileDialog::SaveFile(std::initializer_list<Pair<StringView, StringView>> filters, String& path)
+bool Core::FileDialog::SaveFile(Arena* arena, std::initializer_list<Pair<StringView, StringView>> filters, StringView& path)
 {
-    return ShowFileDialog(CLSID_FileSaveDialog, FOS_OVERWRITEPROMPT, filters, path);
+    return ShowFileDialog(arena, CLSID_FileSaveDialog, FOS_OVERWRITEPROMPT, filters, path);
 }
 
-bool Core::FileDialog::SelectFolder(String& path)
+bool Core::FileDialog::SelectFolder(Arena* arena, StringView& path)
 {
-    return ShowFileDialog(CLSID_FileOpenDialog, FOS_PICKFOLDERS, {}, path);
+    return ShowFileDialog(arena, CLSID_FileOpenDialog, FOS_PICKFOLDERS, {}, path);
 }

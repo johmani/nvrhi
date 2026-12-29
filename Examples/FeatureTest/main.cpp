@@ -19,16 +19,17 @@ static String* g_Report = nullptr; // a global String would need a destructor
 
 static void Check(const char* name, bool ok)
 {
-    const String line = formatString("%s  %s", ok ? "PASS" : "FAIL", name);
+    ArenaScope scratch(ScratchBegin());
+    StringView line = PushFormat(scratch, "%s  %s", ok ? "PASS" : "FAIL", name);
     *g_Report += line;
     *g_Report += "\n";
     if (ok)
     {
-        LOG_INFO("%s", line.c_str());
+        LOG_INFO("%s", line.data());
     }
     else
     {
-        LOG_ERROR("%s", line.c_str());
+        LOG_ERROR("%s", line.data());
         g_Failures++;
     }
 }
@@ -618,33 +619,34 @@ static void TestEngine()
 
     Check("path helpers", pathFileName("a/b.tar.gz") == "b.tar.gz" && pathExtension("a/b.tar.gz") == ".gz" && pathStem("a/b.txt") == "b" && pathParent("a/b.txt") == "a");
 
-    const String executable = fs::ExecutablePath();
-    const String root = pathJoin(pathParent(executable), "feature-test-\xC3\xA9\xD8\xAA");
+    ArenaScope scratch(ScratchBegin());
+    StringView executable = fs::ExecutablePath(scratch);
+    StringView root = PushPathJoin(scratch, pathParent(executable), "feature-test-\xC3\xA9\xD8\xAA");
     fs::Delete(root);
 
-    const String source = pathJoin(root, "source");
-    const String nested = pathJoin(source, "nested");
-    const String file = pathJoin(nested, "text.txt");
-    const String copy = pathJoin(root, "copy");
-    const String copied = pathJoin(copy, "nested/text.txt");
+    StringView source = PushPathJoin(scratch, root, "source");
+    StringView nested = PushPathJoin(scratch, source, "nested");
+    StringView file = PushPathJoin(scratch, nested, "text.txt");
+    StringView copy = PushPathJoin(scratch, root, "copy");
+    StringView copied = PushPathJoin(scratch, copy, "nested/text.txt");
 
     Check("create directories", fs::CreateDirectories(nested) && fs::IsDirectory(nested));
 
-    String text;
+    StringView text;
     bool written = fs::WriteBinaryFile(file, "one\r\ntwo", 8);
-    Check("write and read text, CRLF to LF", written && fs::ReadTextFile(file, text) && text == "one\ntwo");
+    Check("write and read text, CRLF to LF", written && fs::ReadTextFile(scratch, file, text) && text == "one\ntwo");
 
-    Array<uint8> data;
-    Check("read binary", fs::ReadBinaryFile(file, data) && data.size() == 8 && data[0] == 'o' && data[7] == 'o');
+    Slice<uint8> data;
+    Check("read binary", fs::ReadBinaryFile(scratch, file, data) && data.count == 8 && data[0] == 'o' && data[7] == 'o');
 
     Check("recursive copy", fs::Copy(source, copy) && fs::Exists(copied));
     Check("copy does not overwrite by default", !fs::Copy(source, copy));
     Check("copy overwrite", fs::Copy(source, copy, fs::CopyMode_Overwrite));
 
-    const String renamed = pathJoin(root, "renamed");
+    StringView renamed = PushPathJoin(scratch, root, "renamed");
     Check("rename", fs::Rename(copy, renamed) && fs::IsDirectory(renamed) && !fs::Exists(copy));
     Check("recursive delete", fs::Delete(renamed) && !fs::Exists(renamed));
-    Check("read a missing file fails", !fs::ReadTextFile(copied, text));
+    Check("read a missing file fails", !fs::ReadTextFile(scratch, copied, text));
 
     {
         WatchState state;
@@ -656,7 +658,7 @@ static void TestEngine()
         watcher.Start(source, false, OnFileChange, &state);
         Core::OS::SleepSeconds(0.2); // the thread issues its first read
 
-        const String watched = pathJoin(source, "watched.txt");
+        StringView watched = PushPathJoin(scratch, source, "watched.txt");
         fs::WriteBinaryFile(watched, "a", 1);
         Check("watcher reports an added file", WaitFor(&state.added));
         Core::OS::SleepSeconds(0.1);
@@ -666,13 +668,39 @@ static void TestEngine()
         atomicStore(&state.slow, 1);
         for (int i = 0; i < 500; i++)
         {
-            const String name = formatString("overflow-file-number-%d.txt", i);
-            const String path = pathJoin(source, name);
+            ArenaTemp temp = ArenaTempBegin(scratch);
+            StringView name = PushFormat(scratch, "overflow-file-number-%d.txt", i);
+            StringView path = PushPathJoin(scratch, source, name);
             fs::WriteBinaryFile(path, "x", 1);
+            ArenaTempEnd(temp);
         }
         Check("watcher reports overflow", WaitFor(&state.overflow));
         watcher.Stop();
     }
+
+    Slice<StringView> names;
+    Check("list more than one chunk of names", fs::ListDirectory(scratch, source, names) && names.count >= 500);
+    Check("path join", PushPathJoin(scratch, "C:", "a") == "C:a" && PushPathJoin(scratch, "a/", "b") == "a/b" && PushPathJoin(scratch, "a", "/b") == "/b");
+
+    // past MAX_PATH needs the \\?\ prefix and backslashes only
+    Slice<char> segment = PushSlice<char>(scratch, 150);
+    memset(segment.data, 'a', segment.count);
+    StringView longBase = PushFormat(scratch, "\\\\?\\%.*s", (int)root.size(), root.data());
+    for (size_t i = 4; i < longBase.size(); i++)
+        if (longBase[i] == '/')
+            const_cast<char*>(longBase.data())[i] = '\\';
+    StringView first = PushFormat(scratch, "%.*s\\%.*s", (int)longBase.size(), longBase.data(), 150, segment.data);
+    StringView second = PushFormat(scratch, "%.*s\\%.*s", (int)first.size(), first.data(), 150, segment.data);
+    bool longWritten = fs::MakeDirectory(first) && fs::MakeDirectory(second);
+    StringView longFile = PushFormat(scratch, "%.*s\\text.txt", (int)second.size(), second.data());
+    longWritten = longWritten && fs::WriteBinaryFile(longFile, "long", 4);
+    Check("path longer than 260 characters", longWritten && fs::ReadTextFile(scratch, longFile, text) && text == "long");
+    fs::RemovePath(longFile);
+    fs::RemovePath(second);
+    fs::RemovePath(first);
+
+    Check("command line", Core::OS::GetCommandLineUtf8(scratch).count >= 1);
+    Check("system font name", !Core::OS::QuerySystemFontFamilyName(scratch).empty());
 
     Counter counter;
     Thread threads[4];

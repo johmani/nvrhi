@@ -356,6 +356,41 @@ Slice<T> PushSlice(Arena* arena, size_t count)
     return Slice<T>(PushArray<T>(arena, count), count);
 }
 
+// growing list of unknown length, a "chunk list" as in https://github.com/EpicGamesExt/raddebugger/tree/d33d0a4/src/base
+template <class T>
+struct Chunk { Chunk* next; T* data; size_t count; size_t capacity; };
+template <class T>
+struct ChunkList { Chunk<T>* first; Chunk<T>* last; size_t count; };
+
+template <class T>
+T* ChunkListPush(Arena* arena, ChunkList<T>& list, const T& value, size_t chunkCapacity = 64)
+{
+    Chunk<T>* chunk = list.last;
+    if (!chunk || chunk->count == chunk->capacity)
+    {
+        chunk = PushArray<Chunk<T>>(arena, 1);
+        chunk->data = PushArray<T>(arena, chunkCapacity);
+        chunk->capacity = chunkCapacity;
+        if (list.last) list.last->next = chunk; else list.first = chunk;
+        list.last = chunk;
+    }
+    T* slot = chunk->data + chunk->count++;
+    *slot = value;
+    list.count++;
+    return slot;
+}
+
+template <class T>
+Slice<T> PushSliceFromList(Arena* arena, const ChunkList<T>& list)
+{
+    Slice<T> result = PushSlice<T>(arena, list.count);
+    size_t at = 0;
+    for (Chunk<T>* chunk = list.first; chunk; chunk = chunk->next)
+        for (size_t i = 0; i < chunk->count; i++)
+            result.data[at++] = chunk->data[i];
+    return result;
+}
+
 // implemented in the platform file
 void*  ReserveMemory(size_t size);
 bool   CommitMemory(void* memory, size_t size);
@@ -1290,6 +1325,14 @@ __attribute__((format(printf, 1, 2)))
 #endif
 String formatString(const char* fmt, ...);
 
+// pushed strings are zero terminated
+StringView PushString(Arena* arena, StringView text);
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 2, 3)))
+#endif
+StringView PushFormat(Arena* arena, const char* fmt, ...);
+
 //////////////////////////////////////////////////////////////////////////
 // Paths: UTF-8 strings. '/' separates, on Windows '\\' too
 //////////////////////////////////////////////////////////////////////////
@@ -1312,7 +1355,7 @@ StringView pathStem(StringView path);
 StringView pathParent(StringView path);
 
 // An absolute or rooted child replaces the parent
-String pathJoin(StringView parent, StringView child);
+StringView PushPathJoin(Arena* arena, StringView parent, StringView child);
 
 //////////////////////////////////////////////////////////////////////////
 // Hashing

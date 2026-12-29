@@ -133,8 +133,8 @@ namespace nvrhi
     {
         if (commandList->m_UserDefinedAnnotation)
         {
-            wchar_t bufW[1024];
-            MultiByteToWideChar(CP_ACP, MB_PRECOMPOSED, name, -1, bufW, ARRAYSIZE(bufW));
+            wchar_t bufW[1024] = {};
+            MultiByteToWideChar(CP_UTF8, 0, name, -1, bufW, ARRAYSIZE(bufW) - 1);
 
             commandList->m_UserDefinedAnnotation->BeginEvent(bufW);
         }

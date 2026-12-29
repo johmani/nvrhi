@@ -331,7 +331,8 @@ struct CubeLayer : Core::Layer
         {
             const int fps = (int)(frames / elapsed + 0.5);
             const int us = (int)(elapsed * 1000000.0 / frames);
-            const String title = formatString("engine cube - %d fps, %d.%02d ms", fps, us / 1000, us % 1000 / 10);
+            ArenaScope scratch(ScratchBegin());
+            StringView title = PushFormat(scratch, "engine cube - %d fps, %d.%02d ms", fps, us / 1000, us % 1000 / 10);
             Core::SetWindowTitle(window, title);
             frames = 0;
             titleTime = time;

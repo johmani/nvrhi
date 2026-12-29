@@ -23,18 +23,16 @@ int Core::Main(int argc, char** argv)
 
 #if defined(_WIN32)
     // the engine expects UTF-8
-    Array<String> arguments;
-    Core::OS::GetCommandLineUtf8(arguments);
-
-    Array<char*> argumentPointers;
-    for (String& argument : arguments)
-        argumentPointers.push_back(const_cast<char*>(argument.c_str()));
-
-    if (!argumentPointers.empty())
+    Arena* argumentArena = ArenaAlloc({ .name = "arguments" });
+    Slice<StringView> arguments = Core::OS::GetCommandLineUtf8(argumentArena);
+    if (arguments.count)
     {
-        argc = (int)argumentPointers.size();
-        argumentPointers.push_back(nullptr);
-        argv = argumentPointers.data();
+        Slice<char*> pointers = PushSlice<char*>(argumentArena, arguments.count + 1);
+        for (size_t i = 0; i < arguments.count; i++)
+            pointers[i] = const_cast<char*>(arguments[i].data());
+
+        argc = (int)arguments.count;
+        argv = pointers.data;
     }
 #endif
 
@@ -67,9 +65,11 @@ int Core::Main(int argc, char** argv)
 #if defined(_WIN32)
     if (Core::Application::IsProcessRunning())
     {
-        String exe = Core::FileSystem::ExecutablePath();
+        StringView exe = Core::FileSystem::ExecutablePath(argumentArena);
         Core::OS::StartDetached(exe);
     }
+
+    ArenaRelease(argumentArena);
 #endif
 
     return 0;

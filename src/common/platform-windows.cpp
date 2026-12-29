@@ -63,6 +63,8 @@ static DWORD g_ScratchIndex = FlsAlloc(ReleaseScratch);
 
 Arena** ScratchSlots()
 {
+    // FlsGetValue clears the last error, and logging takes scratch before it reads its arguments
+    DWORD lastError = GetLastError();
     Arena** slots = (Arena**)FlsGetValue(g_ScratchIndex);
     if (!slots)
     {
@@ -73,6 +75,7 @@ Arena** ScratchSlots()
         if (!stored)
             ArenaFatal("scratch slots", 0, __FILE__, __LINE__);
     }
+    SetLastError(lastError);
     return slots;
 }
 
