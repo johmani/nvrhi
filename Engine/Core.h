@@ -897,6 +897,8 @@ namespace Core {
     struct ApplicationContext
     {
         ApplicationDesc applicationDesc;
+        Arena* permanentArena = nullptr; // lives as long as the application
+        Arena* jobArena = nullptr;       // main thread queue, only touched with mainThreadQueueMutex held
         Array<RHI::DeviceManager*> managers;
         Window mainWindow;
         Array<Window*> windows; // every open window, not owned

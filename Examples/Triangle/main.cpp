@@ -7,6 +7,22 @@
 #include "Embeded/dxbc/triangle_vs.bin.h"
 #include "Embeded/dxbc/triangle_ps.bin.h"
 
+// Main thread job test: A submits C while it runs, so the jobs must run as A, B, C
+static int g_JobCount = 0;
+static bool g_JobsInOrder = true;
+
+static void RunJob(void* userData)
+{
+    int expected = g_JobCount++;
+    g_JobsInOrder = g_JobsInOrder && (int)(size_t)userData == expected;
+
+    if (expected == 0)
+        Core::Jops::SubmitToMainThread(RunJob, (void*)(size_t)2);
+
+    if (expected == 2)
+        LOG_INFO("main thread jobs: %s", g_JobsInOrder ? "PASS" : "FAIL");
+}
+
 struct TriangleLayer : Core::Layer
 {
     nvrhi::DeviceHandle device;
@@ -48,6 +64,9 @@ struct TriangleLayer : Core::Layer
     {
         device = Core::RHI::GetDevice();
         commandList = nvrhi::createCommandList(device);
+
+        Core::Jops::SubmitToMainThread(RunJob, (void*)(size_t)0);
+        Core::Jops::SubmitToMainThread(RunJob, (void*)(size_t)1);
 
         nvrhi::ShaderDesc vertexDesc;
         vertexDesc.shaderType = nvrhi::ShaderType::Vertex;

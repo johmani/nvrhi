@@ -1,18 +1,22 @@
 # Engine port: handoff
 
-State as of 2026-12-29 (step 55). Read this whole file before changing code.
+State as of 2026-12-29 (step 56). Read this whole file before changing code.
 
-## 1. What to attach to a new chat
+## 1. Start here
 
-- This file.
-
-Repo: https://github.com/johmani/nvrhi, branch `r3` (commit `4881942`, includes steps 1–54).
+Repo: https://github.com/johmani/nvrhi, branch `r3`. Its latest commit is the current state: nothing needs to be attached to a new chat.
 
 ```sh
 git clone -b r3 https://github.com/johmani/nvrhi.git && cd nvrhi
 ```
 
-Deliver each new step as a patch on top of `r3` that includes the code changes **and** the updated `temp/ENGINE-PORT-HANDOFF.md` (with the new step added to Section 5, updated remaining items in Section 6, and updated testing status in Section 8).
+How each step goes:
+
+1. The agent clones `r3` and delivers one patch on top of its latest commit.
+2. The user reviews it, applies it, and commits and pushes it to `r3`.
+3. The next step, or the next agent, starts from that new latest commit.
+
+If a step named as done in Section 5 is not in `r3`, ask the user before building on it. The patch includes the code changes **and** the updated `temp/ENGINE-PORT-HANDOFF.md` (the new step in Section 5, remaining items in Section 6, testing status in Section 8).
 
 ## 2. The task
 
@@ -105,8 +109,6 @@ Small reviewable patches, no unrelated changes, document each one, and don't go 
 
 ## 5. Done so far
 
-Steps 1–53 are combined into `engine-patch-1-53.patch`. Step 54 is `engine-patch-54.patch`.
-
 | Step | Content |
 |---|---|
 | 1 | Removed Plugins, string/enum maps, key binding APIs, `KeyBindingDesc`, `CodeStrPair`, simdjson. Events behind `ENABLE_WINDOW_EVENTS`, Taskflow behind `ENABLE_JOPES`. |
@@ -164,6 +166,7 @@ Steps 1–53 are combined into `engine-patch-1-53.patch`. Step 54 is `engine-pat
 | 53 | `Window` cannot be copied or moved, and its destructor asserts that it was destroyed. |
 | 54 | New `Examples/Tiny2D`, from github.com/johmani/Tiny2D (`1579b65`), ported to the engine and D3D11: lines, circles, boxes, wireframes. Sprite and text code is kept unported under `ENABLE_TINY2D_SPRITE` / `ENABLE_TINY2D_TEXT` (off, `#error` if defined); no `msdf-atlas-gen` or font header. Shader header includes for DXBC, DXIL and SPIR-V are behind `NVRHI_HAS_*`; only DXBC is built. `Examples/Tiny2D/main.cpp` uses interactive `OrbitCamera` and `FlyCamera` ported from `cameraRef.txt` (Tab switches, F focuses, scroll wheel behind `ENABLE_WINDOW_EVENTS`). Added `quat`, `float4x4`, `angleAxis`, `transformMatrix`, `lookAt`, `perspective`, `radians`, `exp`, `length(quat)`, `normalize(quat)` and a few vector operators to `core.h` `Math`, plus `expf` to `src/common/core.cpp` for `NO_CRT`. Fixed along the way: line list thickness on second vertices, wire shapes ignoring `thickness`, buffer resize copying a count as bytes. Also fixes MSVC LNK2019 from a second source file: 39 public functions were defined `inline` in `d3d11-backend.h`, now in the `d3d11-*.cpp` files. |
 | 55 | First step of `temp/Plan.md`: arena, `ArenaTemp`, `ArenaScope`, two scratch arenas per thread (per fiber on Windows) and `Slice` in `core.h` / `core.cpp`, with virtual memory, scratch slots and `ArenaFatal` in `platform-windows.cpp`. `ChunkList` is left for the step that uses it. `ArenaPopTo` clamps to the block header, which the plan appendix did not (`ArenaPop` could move into the header). `ListDirectory` uses `PushWide` with scratch as the trial. Arena tests added to `FeatureTest`. |
+| 56 | `Stack` and `Queue` in `core.h` are now linked lists on an arena with `StackPush` / `StackPop` / `QueuePush` / `QueuePop`; the old templates are gone. `ApplicationContext` has `permanentArena` (profiler stacks) and `jobArena` (main-thread queue, under its mutex). Tests in `FeatureTest`; `Triangle` logs a main-thread job test. Fixed in the same step: `Stack` and `Queue` members were uninitialized inside `ApplicationContext` (intermittent crash in `NodeAlloc`); containers now default to empty. |
 
 Behavior to know:
 - Since step 55 a failed arena allocation ends the program in every configuration. Do not use scratch from a global constructor.
@@ -297,13 +300,17 @@ Watch out:
 - `NO_CRT` trig functions return NaN beyond ±1,048,576 rad; other libm functions need adding as needed (added so far: `atan2f`, `fabsf`, `expf`).
 - `_mm_pause` is not in the `#pragma intrinsic` list (check on MSVC if `Mutex::lock` is compiled in).
 - `d3d12/`, `vulkan/`, and `validation/` are untouched and do not build; `state-tracking.*` and `versioning.h` are unused by the DX11 build.
-- Arena conversion: follow `temp/Plan.md`, next is step 56 after step 55 is built on Windows. Later: remove remaining `private:` labels in `core.h` (`StaticArray`, `String`, `HashMap`).
+- Arena conversion: follow `temp/Plan.md`, next is step 57 after step 56 is built on Windows. Later: remove remaining `private:` labels in `core.h` (`StaticArray`, `String`, `HashMap`).
 
 ## 7. Open risk
 
 None blocking. The `FileWatcher::Stop` hang was fixed in patch 36. The module unload / layer order problem was fixed in patch 18.
 
 ## 8. Testing status
+
+The user reports that patch 55 builds and runs.
+
+Patch 56: the container tests pass on Linux (AddressSanitizer, UBSan) with a stand-in platform file. MinGW syntax check of the five examples gives the same errors before and after, with and without `NO_CRT`. Not linked or built with MSVC; the job queue and profiler stacks have not run. Check on Windows: `FeatureTest` passes, `Triangle` logs `main thread jobs: PASS`, and every example exits cleanly.
 
 Patch 55: the arena tests from `FeatureTest` plus a header clamp case pass on Linux (g++ `-std=c++20`, AddressSanitizer, UBSan) with a stand-in platform file, not committed. MinGW syntax check of the five examples against regenerated `engine.h` / `nvrhi.h`, with and without `NO_CRT`, gives the same errors before and after (D3D11 header gaps). `core.cpp` and `platform-windows.cpp` compile with MinGW both ways. The Windows platform code has not run. Not linked, not built with MSVC. Check on Windows: `Debug` and `Dist`, `NoCRT` true and false, `FeatureTest` passes, exit shows no leak report.
 

@@ -609,130 +609,89 @@ struct Array
 };
 
 //////////////////////////////////////////////////////////////////////////
-// Stack
+// Stack and Queue
 //////////////////////////////////////////////////////////////////////////
 
-// last in, first out
-template <typename T>
+// Linked lists on an arena. A new or zeroed struct is empty. Always pass the same arena for a given container.
+// Popped nodes are reused, so clearing the arena also means zeroing the container.
+
+template <class T>
+struct ListNode { ListNode* next; T value; };
+
+template <class T>
+ListNode<T>* NodeAlloc(Arena* arena, ListNode<T>*& freeList, const T& value)
+{
+    ListNode<T>* node = freeList;
+    if (node) freeList = node->next;
+    else      node = PushArray<ListNode<T>>(arena, 1);
+    node->next = nullptr;
+    node->value = value;
+    return node;
+}
+
+template <class T>
 struct Stack
 {
-    Array<T> m_items;
-
-    size_t size() const { return m_items.size(); }
-    bool empty() const { return m_items.empty(); }
-    T& top() { return m_items.back(); }
-    const T& top() const { return m_items.back(); }
-    void push(const T& v) { m_items.push_back(v); }
-    void push(T&& v) { m_items.push_back(::move(v)); }
-    void pop() { m_items.pop_back(); }
-    void clear() { m_items.clear(); }
+    ListNode<T>* top = nullptr;
+    ListNode<T>* freeList = nullptr;
+    size_t count = 0;
 };
 
-//////////////////////////////////////////////////////////////////////////
-// Queue
-//////////////////////////////////////////////////////////////////////////
+template <class T>
+T* StackPush(Arena* arena, Stack<T>& stack, const T& value)
+{
+    ListNode<T>* node = NodeAlloc(arena, stack.freeList, value);
+    node->next = stack.top;
+    stack.top = node;
+    stack.count++;
+    return &node->value;
+}
 
-// first in, first out. A ring buffer, so push and pop do not shift the other elements
-template <typename T>
+template <class T>
+bool StackPop(Stack<T>& stack, T& value)
+{
+    ListNode<T>* node = stack.top;
+    if (!node) return false;
+    value = node->value;
+    stack.top = node->next;
+    node->next = stack.freeList;
+    stack.freeList = node;
+    stack.count--;
+    return true;
+}
+
+template <class T>
 struct Queue
 {
-    T* m_data = nullptr;
-    size_t m_capacity = 0;
-    size_t m_head = 0;
-    size_t m_size = 0;
-
-    Queue() {}
-    Queue(const Queue&) = delete;
-    Queue& operator=(const Queue&) = delete;
-
-    Queue(Queue&& o) noexcept { swap(o); }
-    Queue& operator=(Queue&& o) noexcept
-    {
-        swap(o);
-        return *this;
-    }
-
-    ~Queue()
-    {
-        clear();
-        memFree(m_data);
-    }
-
-    size_t size() const { return m_size; }
-    size_t capacity() const { return m_capacity; }
-    bool empty() const { return m_size == 0; }
-    T& front() { ASSERT(m_size > 0); return m_data[m_head]; }
-    const T& front() const { ASSERT(m_size > 0); return m_data[m_head]; }
-    T& back() { ASSERT(m_size > 0); return m_data[slot(m_size - 1)]; }
-    const T& back() const { ASSERT(m_size > 0); return m_data[slot(m_size - 1)]; }
-
-    // v is copied before growing, so it may refer to an element of this queue
-    void push(const T& v)
-    {
-        T copy(v);
-        push(::move(copy));
-    }
-
-    void push(T&& v)
-    {
-        if (m_size == m_capacity)
-        {
-            T moved(::move(v));
-            grow();
-            new (PlacementTag{}, m_data + slot(m_size)) T(::move(moved));
-        }
-        else
-        {
-            new (PlacementTag{}, m_data + slot(m_size)) T(::move(v));
-        }
-        m_size++;
-    }
-
-    void pop()
-    {
-        ASSERT(m_size > 0);
-        // destroyed on return, when the queue is consistent again
-        T removed(::move(m_data[m_head]));
-        m_data[m_head].~T();
-        m_head = slot(1);
-        m_size--;
-    }
-
-    void clear()
-    {
-        while (m_size)
-            pop();
-    }
-
-    void swap(Queue& o) noexcept
-    {
-        ::swap(m_data, o.m_data);
-        ::swap(m_capacity, o.m_capacity);
-        ::swap(m_head, o.m_head);
-        ::swap(m_size, o.m_size);
-    }
-
-private:
-    // the capacity is a power of two
-    size_t slot(size_t offset) const { return (m_head + offset) & (m_capacity - 1); }
-
-    void grow()
-    {
-        static_assert(alignof(T) <= 16, "Queue: over-aligned types are not supported");
-        const size_t newCapacity = m_capacity ? m_capacity * 2 : 4;
-        T* p = (T*)memAlloc(newCapacity * sizeof(T));
-        for (size_t i = 0; i < m_size; i++)
-        {
-            const size_t from = slot(i);
-            new (PlacementTag{}, p + i) T(::move(m_data[from]));
-            m_data[from].~T();
-        }
-        memFree(m_data);
-        m_data = p;
-        m_capacity = newCapacity;
-        m_head = 0;
-    }
+    ListNode<T>* first = nullptr;
+    ListNode<T>* last = nullptr;
+    ListNode<T>* freeList = nullptr;
+    size_t count = 0;
 };
+
+template <class T>
+T* QueuePush(Arena* arena, Queue<T>& queue, const T& value)
+{
+    ListNode<T>* node = NodeAlloc(arena, queue.freeList, value);
+    if (queue.last) queue.last->next = node; else queue.first = node;
+    queue.last = node;
+    queue.count++;
+    return &node->value;
+}
+
+template <class T>
+bool QueuePop(Queue<T>& queue, T& value)
+{
+    ListNode<T>* node = queue.first;
+    if (!node) return false;
+    value = node->value;
+    queue.first = node->next;
+    if (!queue.first) queue.last = nullptr;
+    node->next = queue.freeList;
+    queue.freeList = node;
+    queue.count--;
+    return true;
+}
 
 template <typename T, uint32 N>
 struct StaticArray

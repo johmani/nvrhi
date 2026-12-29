@@ -20,8 +20,8 @@ While fixing one problem, keep the same patch number. Increment only when the st
 
 | Step | Content | Status |
 |---|---|---|
-| 55 | Arena, scratch, `Slice` | delivered, waiting for Windows build |
-| 56 | `Stack`, `Queue` | not started |
+| 55 | Arena, scratch, `Slice` | done |
+| 56 | `Stack`, `Queue` | delivered, waiting for Windows build |
 | 57 | `HashMap` to `Map` | not started |
 | 58 | Engine string APIs to arenas | not started |
 | 59 | Engine-owned strings and lifetimes | not started |
@@ -75,7 +75,7 @@ block: [header 128 B][used......][committed, free][reserved only....]
 - **Ownership of results:** a function returning variable-size data takes `Arena*` as its first parameter. This replaces the handoff's rule that such functions fill a container passed as an out-parameter; update handoff section 4 in step 58.
 - **Conflicts:** if a function takes a result arena and needs scratch, call `ScratchBegin(arena)`. With several caller arenas, pass all of them.
 - **No destructors, no constructors:** `PushArray` rejects types with destructors. Memory is zeroed and default member values are not applied.
-- **Zero means empty:** `Map<K, V> map = {};` is a valid empty container.
+- **Zero means empty:** a zeroed container is empty. Containers also default their members to zero, because a member of a heap object is not zeroed by itself.
 - **One arena per container.** Do not end an `ArenaTemp` on that arena if the container grew since it began.
 - **Contiguity:** two pushes are not guaranteed to be neighbours, because a new block can start between them.
 - **Threads:** an arena is not thread safe.
@@ -630,9 +630,9 @@ ArenaTemp ScratchBegin(Arena* const* conflicts, size_t count)
 template <class T>
 struct Array
 {
-    T* data;
-    size_t count;
-    size_t capacity;
+    T* data = nullptr;
+    size_t count = 0;
+    size_t capacity = 0;
 
     T* begin() const { return data; }
     T* end() const { return data + count; }
@@ -684,7 +684,7 @@ ListNode<T>* NodeAlloc(Arena* arena, ListNode<T>*& freeList, const T& value)
 }
 
 template <class T>
-struct Stack { ListNode<T>* top; ListNode<T>* freeList; size_t count; };
+struct Stack { ListNode<T>* top = nullptr; ListNode<T>* freeList = nullptr; size_t count = 0; };
 
 template <class T>
 T* StackPush(Arena* arena, Stack<T>& stack, const T& value)
@@ -710,7 +710,7 @@ bool StackPop(Stack<T>& stack, T& value)
 }
 
 template <class T>
-struct Queue { ListNode<T>* first; ListNode<T>* last; ListNode<T>* freeList; size_t count; };
+struct Queue { ListNode<T>* first = nullptr; ListNode<T>* last = nullptr; ListNode<T>* freeList = nullptr; size_t count = 0; };
 
 template <class T>
 T* QueuePush(Arena* arena, Queue<T>& queue, const T& value)
@@ -743,10 +743,10 @@ struct MapNode { MapNode* next; size_t hash; K key; V value; };
 template <class K, class V>
 struct Map
 {
-    MapNode<K, V>** slots;
-    MapNode<K, V>* freeList;
-    size_t slotCount; // 0 or a power of two
-    size_t count;
+    MapNode<K, V>** slots = nullptr;
+    MapNode<K, V>* freeList = nullptr;
+    size_t slotCount = 0; // 0 or a power of two
+    size_t count = 0;
 };
 
 template <class K, class V>

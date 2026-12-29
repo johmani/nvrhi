@@ -520,6 +520,54 @@ static void TestArena()
     Check("scratch is per thread", other && other != (Arena*)first && other != (Arena*)second);
 }
 
+static void TestContainers()
+{
+    ArenaDesc desc;
+    desc.name = "containers";
+    Arena* arena = ArenaAlloc(desc);
+
+    Stack<int> stack = {};
+    Queue<int> queue = {};
+    for (int i = 0; i < 3; i++)
+    {
+        StackPush(arena, stack, i);
+        QueuePush(arena, queue, i);
+    }
+
+    int value = 0;
+    bool stackOrder = stack.count == 3;
+    bool queueOrder = queue.count == 3;
+    for (int i = 0; i < 3; i++)
+    {
+        stackOrder = stackOrder && StackPop(stack, value) && value == 2 - i;
+        queueOrder = queueOrder && QueuePop(queue, value) && value == i;
+    }
+    Check("stack is last in, first out", stackOrder && !StackPop(stack, value) && stack.count == 0);
+    Check("queue is first in, first out", queueOrder && !QueuePop(queue, value) && queue.count == 0);
+
+    size_t position = ArenaPos(arena);
+    for (int i = 0; i < 100; i++)
+    {
+        StackPush(arena, stack, i);
+        StackPop(stack, value);
+        QueuePush(arena, queue, i);
+        QueuePop(queue, value);
+    }
+    Check("popped nodes are reused", ArenaPos(arena) == position);
+    ArenaRelease(arena);
+
+    // a container declared without "= {}" must be empty even when its memory held something else
+    alignas(Stack<int>) uint8 stackBytes[sizeof(Stack<int>)];
+    alignas(Queue<int>) uint8 queueBytes[sizeof(Queue<int>)];
+    memset(stackBytes, 0xFF, sizeof(stackBytes));
+    memset(queueBytes, 0xFF, sizeof(queueBytes));
+    Stack<int>* freshStack = new (PlacementTag{}, stackBytes) Stack<int>;
+    Queue<int>* freshQueue = new (PlacementTag{}, queueBytes) Queue<int>;
+    bool stackEmpty = !freshStack->top && !freshStack->freeList && !freshStack->count;
+    bool queueEmpty = !freshQueue->first && !freshQueue->last && !freshQueue->freeList && !freshQueue->count;
+    Check("new containers are empty", stackEmpty && queueEmpty);
+}
+
 static void TestEngine()
 {
     namespace fs = Core::FileSystem;
@@ -614,6 +662,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
         RunTests(dev.Get());
         TestLifetimes(dev.Get());
         TestArena();
+        TestContainers();
         TestEngine();
     }
     delete app;

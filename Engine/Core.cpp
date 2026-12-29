@@ -304,7 +304,7 @@ namespace Core {
                     size_t count = 0;
                     {
                         LockGuard lock(mainThreadQueueMutex);
-                        const size_t queued = mainThreadQueue.size();
+                        const size_t queued = mainThreadQueue.count;
                         count = queued < mainThreadMaxJobsPerFrame ? queued : mainThreadMaxJobsPerFrame;
                     }
 
@@ -313,8 +313,8 @@ namespace Core {
                         Jops::MainThreadJob job;
                         {
                             LockGuard lock(mainThreadQueueMutex);
-                            job = mainThreadQueue.front();
-                            mainThreadQueue.pop();
+                            if (!QueuePop(mainThreadQueue, job))
+                                break;
                         }
                         // without the lock, so the job can submit more
                         job.function(job.userData);
@@ -484,6 +484,14 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
+        ArenaDesc permanentDesc;
+        permanentDesc.name = "permanent";
+        permanentArena = ArenaAlloc(permanentDesc);
+
+        ArenaDesc jobDesc;
+        jobDesc.name = "job";
+        jobArena = ArenaAlloc(jobDesc);
+
 #if LOG_LEVEL > 0
         Log::Init(desc.logFile);
 #endif
@@ -539,7 +547,9 @@ namespace Core {
 #ifdef ENABLE_JOPES
             executor.wait_for_all();
 #endif // ENABLE_JOPES
-            mainThreadQueue.clear();
+            LockGuard lock(mainThreadQueueMutex);
+            mainThreadQueue = {};
+            ArenaClear(jobArena);
         };
         dropJobs();
 
@@ -600,6 +610,9 @@ namespace Core {
                 delete manager;
             }
         }
+
+        ArenaRelease(jobArena);
+        ArenaRelease(permanentArena);
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -623,7 +636,8 @@ namespace Core {
             auto& c = GetAppContext();
             LockGuard lock(c.mainThreadQueueMutex);
             ASSERT(function);
-            c.mainThreadQueue.push({ function, userData });
+            Jops::MainThreadJob job = { function, userData };
+            QueuePush(c.jobArena, c.mainThreadQueue, job);
         }
     }
 
@@ -1495,14 +1509,18 @@ namespace Core {
             CPUMarker marker;
             marker.start = (float)Application::GetTime();
             marker.index = BeginCPURecord(pName);
-            GetAppContext().cpuProfilerStack.push(marker);
+            ApplicationContext& context = GetAppContext();
+            StackPush(context.permanentArena, context.cpuProfilerStack, marker);
         }
 
         void CPUEnd()
         {
-            auto& stack = GetAppContext().cpuProfilerStack;
-            const CPUMarker marker = stack.top();
-            stack.pop();
+            CPUMarker marker;
+            if (!StackPop(GetAppContext().cpuProfilerStack, marker))
+            {
+                ASSERT(false, "CPUEnd without CPUBegin");
+                return;
+            }
             EndCPURecord(marker.index, marker.start);
         }
 
@@ -1512,14 +1530,18 @@ namespace Core {
             marker.device = pDevice;
             marker.commandList = pCommandList;
             marker.index = BeginGPURecord(pDevice, pCommandList, pName);
-            GetAppContext().gpuProfilerStack.push(marker);
+            ApplicationContext& context = GetAppContext();
+            StackPush(context.permanentArena, context.gpuProfilerStack, marker);
         }
 
         void GPUEnd()
         {
-            auto& stack = GetAppContext().gpuProfilerStack;
-            const GPUMarker marker = stack.top();
-            stack.pop();
+            GPUMarker marker;
+            if (!StackPop(GetAppContext().gpuProfilerStack, marker))
+            {
+                ASSERT(false, "GPUEnd without GPUBegin");
+                return;
+            }
             EndGPURecord(marker.device, marker.commandList, marker.index);
         }
     }
