@@ -50,7 +50,7 @@ namespace nvrhi
         return FramebufferHandle::Create(ret);
     }
 
-    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, FramebufferInfo const& fbinfo)
+    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, const FramebufferInfo& fbinfo)
     {
         const RenderState& renderState = desc.renderState;
 

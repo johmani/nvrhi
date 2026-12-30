@@ -45,7 +45,7 @@ struct TextureBindingKey : public TextureSubresourceSet
     {
     }
 
-    bool operator== (const TextureBindingKey& other) const
+    bool operator==(const TextureBindingKey& other) const
     {
         return format == other.format &&
             static_cast<const TextureSubresourceSet&>(*this) == static_cast<const TextureSubresourceSet&>(other) &&
@@ -68,7 +68,7 @@ struct BufferBindingKey : public BufferRange
         , type(_type)
     { }
 
-    bool operator== (const BufferBindingKey& other) const
+    bool operator==(const BufferBindingKey& other) const
     {
         return format == other.format &&
             type == other.type &&

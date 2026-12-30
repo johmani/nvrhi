@@ -227,7 +227,7 @@ namespace nvrhi
         utils::NotSupported();
     }
 
-    void convertCoopVecMatrices(CommandList* commandList, coopvec::ConvertMatrixLayoutDesc const*, size_t)
+    void convertCoopVecMatrices(CommandList* commandList, const coopvec::ConvertMatrixLayoutDesc*, size_t)
     {
         utils::NotSupported();
     }

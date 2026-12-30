@@ -120,7 +120,7 @@ bool Core::FileSystem::Open(StringView path)
 
     ArenaScope scratch(ScratchBegin());
     const StringView file = PushString(scratch, path);
-    const char* args[] { "xdg-open", file.data, NULL };
+    const char* args[] { "xdg-open", file.data, nullptr };
     pid_t pid = fork();
     if (pid < 0)
         return false;

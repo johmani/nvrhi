@@ -84,7 +84,7 @@ static StringView PushUtf8(Arena* arena, const wchar_t* text, size_t size)
 //////////////////////////////////////////////////////////////////////////
 #if NVRHI_HAS_D3D11 || NVRHI_HAS_D3D12
 
-static StringView GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc)
+static StringView GetAdapterName(Arena* arena, const DXGI_ADAPTER_DESC& aDesc)
 {
     size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
     return PushUtf8(arena, aDesc.Description, length);
@@ -1389,7 +1389,7 @@ bool Core::FileSystem::Open(StringView path)
 
     ArenaScope scratch(ScratchBegin());
     const wchar_t* wide = PushWide(scratch, path);
-    return (INT_PTR)::ShellExecuteW(NULL, L"open", wide, NULL, NULL, SW_SHOWDEFAULT) > 32;
+    return (INT_PTR)::ShellExecuteW(nullptr, L"open", wide, nullptr, nullptr, SW_SHOWDEFAULT) > 32;
 }
 
 Core::FileSystem::PathType Core::FileSystem::GetPathType(StringView path)

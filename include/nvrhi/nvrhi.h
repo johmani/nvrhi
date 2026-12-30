@@ -31,8 +31,8 @@
     inline T operator & (T a, T b) { return T(uint32(a) & uint32(b)); } /* NOLINT(bugprone-macro-parentheses) */ \
     inline T operator ~ (T a) { return T(~uint32(a)); } /* NOLINT(bugprone-macro-parentheses) */ \
     inline bool operator !(T a) { return uint32(a) == 0; } \
-    inline bool operator ==(T a, uint32 b) { return uint32(a) == b; } \
-    inline bool operator !=(T a, uint32 b) { return uint32(a) != b; }
+    inline bool operator==(T a, uint32 b) { return uint32(a) == b; } \
+    inline bool operator!=(T a, uint32 b) { return uint32(a) != b; }
 
 #if defined(NVRHI_SHARED_LIBRARY_BUILD)
 #   if defined(_MSC_VER)
@@ -85,8 +85,8 @@ namespace nvrhi
         Color(float c) : r(c), g(c), b(c), a(c) { }
         Color(float _r, float _g, float _b, float _a) : r(_r), g(_g), b(_b), a(_a) { }
 
-        bool operator ==(const Color& _b) const { return r == _b.r && g == _b.g && b == _b.b && a == _b.a; }
-        bool operator !=(const Color& _b) const { return !(*this == _b); }
+        bool operator==(const Color& _b) const { return r == _b.r && g == _b.g && b == _b.b && a == _b.a; }
+        bool operator!=(const Color& _b) const { return !(*this == _b); }
     };
 
     struct Viewport
@@ -103,7 +103,7 @@ namespace nvrhi
             : minX(_minX), maxX(_maxX), minY(_minY), maxY(_maxY), minZ(_minZ), maxZ(_maxZ)
         { }
 
-        bool operator ==(const Viewport& b) const
+        bool operator==(const Viewport& b) const
         {
             return minX == b.minX
                 && minY == b.minY
@@ -112,7 +112,7 @@ namespace nvrhi
                 && maxY == b.maxY
                 && maxZ == b.maxZ;
         }
-        bool operator !=(const Viewport& b) const { return !(*this == b); }
+        bool operator!=(const Viewport& b) const { return !(*this == b); }
 
         [[nodiscard]] float width() const { return maxX - minX; }
         [[nodiscard]] float height() const { return maxY - minY; }
@@ -134,10 +134,10 @@ namespace nvrhi
         {
         }
 
-        bool operator ==(const Rect& b) const {
+        bool operator==(const Rect& b) const {
             return minX == b.minX && minY == b.minY && maxX == b.maxX && maxY == b.maxY;
         }
-        bool operator !=(const Rect& b) const { return !(*this == b); }
+        bool operator!=(const Rect& b) const { return !(*this == b); }
 
         [[nodiscard]] int width() const { return maxX - minX; }
         [[nodiscard]] int height() const { return maxY - minY; }
@@ -561,14 +561,14 @@ namespace nvrhi
         [[nodiscard]] NVRHI_API TextureSubresourceSet resolve(const TextureDesc& desc, bool singleMipLevel) const;
         [[nodiscard]] NVRHI_API bool isEntireTexture(const TextureDesc& desc) const;
 
-        bool operator ==(const TextureSubresourceSet& other) const
+        bool operator==(const TextureSubresourceSet& other) const
         {
             return baseMipLevel == other.baseMipLevel &&
                 numMipLevels == other.numMipLevels &&
                 baseArraySlice == other.baseArraySlice &&
                 numArraySlices == other.numArraySlices;
         }
-        bool operator !=(const TextureSubresourceSet& other) const { return !(*this == other); }
+        bool operator!=(const TextureSubresourceSet& other) const { return !(*this == other); }
 
         // see the bottom of this file for the hashValue overload for TextureSubresourceSet
     };
@@ -752,7 +752,7 @@ namespace nvrhi
 
         [[nodiscard]] NVRHI_API BufferRange resolve(const BufferDesc& desc) const;
         [[nodiscard]] constexpr bool isEntireBuffer(const BufferDesc& desc) const { return (byteOffset == 0) && (byteSize == ~0ull || byteSize == desc.byteSize); }
-        constexpr bool operator== (const BufferRange& other) const { return byteOffset == other.byteOffset && byteSize == other.byteSize; }
+        constexpr bool operator==(const BufferRange& other) const { return byteOffset == other.byteOffset && byteSize == other.byteSize; }
     };
 
     static constexpr BufferRange EntireBuffer = BufferRange(0, ~0ull);
@@ -965,7 +965,7 @@ namespace nvrhi
 
             [[nodiscard]] NVRHI_API bool usesConstantColor() const;
 
-            constexpr bool operator ==(const RenderTarget& other) const
+            constexpr bool operator==(const RenderTarget& other) const
             {
                 return blendEnable == other.blendEnable
                     && srcBlend == other.srcBlend
@@ -977,7 +977,7 @@ namespace nvrhi
                     && colorWriteMask == other.colorWriteMask;
             }
 
-            constexpr bool operator !=(const RenderTarget& other) const
+            constexpr bool operator!=(const RenderTarget& other) const
             {
                 return !(*this == other);
             }
@@ -988,7 +988,7 @@ namespace nvrhi
 
         [[nodiscard]] bool usesConstantColor(uint32 numTargets) const;
 
-        constexpr bool operator ==(const BlendState& other) const
+        constexpr bool operator==(const BlendState& other) const
         {
             if (alphaToCoverageEnable != other.alphaToCoverageEnable)
                 return false;
@@ -1002,7 +1002,7 @@ namespace nvrhi
             return true;
         }
 
-        constexpr bool operator !=(const BlendState& other) const
+        constexpr bool operator!=(const BlendState& other) const
         {
             return !(*this == other);
         }
@@ -1735,13 +1735,13 @@ namespace nvrhi
         // Must be 1 for VolatileConstantBuffer
         uint16 size : 16;
 
-        bool operator ==(const BindingLayoutItem& b) const
+        bool operator==(const BindingLayoutItem& b) const
         {
             return slot == b.slot
                 && type == b.type
                 && size == b.size;
         }
-        bool operator !=(const BindingLayoutItem& b) const { return !(*this == b); }
+        bool operator!=(const BindingLayoutItem& b) const { return !(*this == b); }
 
         uint32 getArraySize() const { return (type == ResourceType::PushConstants) ? 1 : size; }
 
@@ -1908,7 +1908,7 @@ namespace nvrhi
         static_assert(sizeof(TextureSubresourceSet) == 16, "sizeof(TextureSubresourceSet) is supposed to be 16 bytes");
         static_assert(sizeof(BufferRange) == 16, "sizeof(BufferRange) is supposed to be 16 bytes");
 
-        bool operator ==(const BindingSetItem& b) const
+        bool operator==(const BindingSetItem& b) const
         {
             return resourceHandle == b.resourceHandle
                 && slot == b.slot
@@ -1920,7 +1920,7 @@ namespace nvrhi
                 && rawData[1] == b.rawData[1];
         }
 
-        bool operator !=(const BindingSetItem& b) const
+        bool operator!=(const BindingSetItem& b) const
         {
             return !(*this == b);
         }
@@ -2187,9 +2187,9 @@ namespace nvrhi
         // until all rendering commands using the binding set are finished.
         bool trackLiveness = true;
 
-        bool operator ==(const BindingSetDesc& b) const { return bindings == b.bindings; }
+        bool operator==(const BindingSetDesc& b) const { return bindings == b.bindings; }
 
-        bool operator !=(const BindingSetDesc& b) const
+        bool operator!=(const BindingSetDesc& b) const
         {
             return !(*this == b);
         }
@@ -2239,14 +2239,14 @@ namespace nvrhi
         bool independentViewportMask = false;
         uint16 renderTargetIndexOffset = 0;
 
-        bool operator ==(const SinglePassStereoState& b) const
+        bool operator==(const SinglePassStereoState& b) const
         {
             return enabled == b.enabled
                 && independentViewportMask == b.independentViewportMask
                 && renderTargetIndexOffset == b.renderTargetIndexOffset;
         }
 
-        bool operator !=(const SinglePassStereoState& b) const { return !(*this == b); }
+        bool operator!=(const SinglePassStereoState& b) const { return !(*this == b); }
     };
 
     struct RenderState
@@ -2284,7 +2284,7 @@ namespace nvrhi
         ShadingRateCombiner pipelinePrimitiveCombiner = ShadingRateCombiner::Passthrough;
         ShadingRateCombiner imageCombiner = ShadingRateCombiner::Passthrough;
 
-        bool operator ==(const VariableRateShadingState& b) const
+        bool operator==(const VariableRateShadingState& b) const
         {
             return enabled == b.enabled
                 && shadingRate == b.shadingRate
@@ -2292,7 +2292,7 @@ namespace nvrhi
                 && imageCombiner == b.imageCombiner;
         }
 
-        bool operator !=(const VariableRateShadingState& b) const { return !(*this == b); }
+        bool operator!=(const VariableRateShadingState& b) const { return !(*this == b); }
     };
 
     using BindingLayoutVector = StaticArray<BindingLayoutHandle, c_MaxBindingLayouts>;
@@ -2381,13 +2381,13 @@ namespace nvrhi
         uint32 slot;
         uint64 offset;
 
-        bool operator ==(const VertexBufferBinding& b) const
+        bool operator==(const VertexBufferBinding& b) const
         {
             return buffer == b.buffer
                 && slot == b.slot
                 && offset == b.offset;
         }
-        bool operator !=(const VertexBufferBinding& b) const { return !(*this == b); }
+        bool operator!=(const VertexBufferBinding& b) const { return !(*this == b); }
     };
 
     struct IndexBufferBinding
@@ -2396,13 +2396,13 @@ namespace nvrhi
         Format format;
         uint32 offset;
 
-        bool operator ==(const IndexBufferBinding& b) const
+        bool operator==(const IndexBufferBinding& b) const
         {
             return buffer == b.buffer
                 && format == b.format
                 && offset == b.offset;
         }
-        bool operator !=(const IndexBufferBinding& b) const { return !(*this == b); }
+        bool operator!=(const IndexBufferBinding& b) const { return !(*this == b); }
     };
 
     using BindingSetVector = StaticArray<BindingSet*, c_MaxBindingLayouts>;
@@ -2548,7 +2548,7 @@ namespace nvrhi
         uint32 AddRef(ShaderTable* resource);
         uint32 Release(ShaderTable* resource);
 
-        ShaderTableDesc const& getDesc(ShaderTable* shaderTable);
+        const ShaderTableDesc& getDesc(ShaderTable* shaderTable);
         uint32 getNumEntries(ShaderTable* shaderTable);
         Pipeline* getPipeline(ShaderTable* shaderTable);
         void setRayGenerationShader(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
@@ -2566,7 +2566,7 @@ namespace nvrhi
         uint32 Release(Pipeline* resource);
 
         [[nodiscard]] const rt::PipelineDesc& getDesc(Pipeline* pipeline);
-        ShaderTableHandle createShaderTable(Pipeline* pipeline, ShaderTableDesc const& desc = ShaderTableDesc());
+        ShaderTableHandle createShaderTable(Pipeline* pipeline, const ShaderTableDesc& desc = ShaderTableDesc());
 
         using PipelineHandle = RefCountPtr<Pipeline>;
 
@@ -3215,7 +3215,7 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to ConvertLinearAlgebraMatrix.
     // - Vulkan: Maps to vkCmdConvertCooperativeVectorMatrixNV.
-    void convertCoopVecMatrices(CommandList* commandList, coopvec::ConvertMatrixLayoutDesc const* convertDescs, size_t numDescs);
+    void convertCoopVecMatrices(CommandList* commandList, const coopvec::ConvertMatrixLayoutDesc* convertDescs, size_t numDescs);
 
     // Starts measuring GPU execution time using the provided timer query at this point in the command list.
     // Use endTimerQuery(...) to stop measuring time, and Device::getTimerQueryTime(...) to get the results later.
@@ -3415,14 +3415,14 @@ namespace nvrhi
 
     FramebufferHandle createFramebuffer(Device* device, const FramebufferDesc& desc);
 
-    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, FramebufferInfo const& fbinfo);
+    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, const FramebufferInfo& fbinfo);
 
     [[deprecated("Use createGraphicsPipeline with FramebufferInfo instead")]]
     GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, Framebuffer* fb);
 
     ComputePipelineHandle createComputePipeline(Device* device, const ComputePipelineDesc& desc);
 
-    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, FramebufferInfo const& fbinfo);
+    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, const FramebufferInfo& fbinfo);
 
     [[deprecated("Use createMeshletPipeline with FramebufferInfo instead")]]
     MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, Framebuffer* fb);

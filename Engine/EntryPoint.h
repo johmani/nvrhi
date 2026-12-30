@@ -7,10 +7,10 @@
 int Core::Main(int argc, char** argv)
 {
 #if defined(_WIN32) && defined(SINGLE_INSTANCE_ONLY)
-    HANDLE hMutex = CreateMutexA(NULL, FALSE, SINGLE_INSTANCE_ONLY);
+    HANDLE hMutex = CreateMutexA(nullptr, FALSE, SINGLE_INSTANCE_ONLY);
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
-        HWND hwnd = FindWindowA(NULL, SINGLE_INSTANCE_ONLY);
+        HWND hwnd = FindWindowA(nullptr, SINGLE_INSTANCE_ONLY);
         if (hwnd)
         {
             ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);

@@ -334,7 +334,7 @@ namespace nvrhi
         return false;
     }
 
-    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc&, FramebufferInfo const&)
+    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc&, const FramebufferInfo&)
     {
         utils::NotSupported();
         return nullptr;
@@ -529,7 +529,7 @@ namespace nvrhi
         bool isCompacted(AccelStruct*)                          { UNREACHABLE(); }
         uint64 getDeviceAddress(AccelStruct*)                   { UNREACHABLE(); }
 
-        ShaderTableDesc const& getDesc(ShaderTable*)            { UNREACHABLE(); }
+        const ShaderTableDesc& getDesc(ShaderTable*)            { UNREACHABLE(); }
         uint32 getNumEntries(ShaderTable*)                      { UNREACHABLE(); }
         Pipeline* getPipeline(ShaderTable*)                     { UNREACHABLE(); }
         void setRayGenerationShader(ShaderTable*, const char*, BindingSet*) { UNREACHABLE(); }
@@ -541,7 +541,7 @@ namespace nvrhi
         void clearCallableShaders(ShaderTable*)                 { UNREACHABLE(); }
 
         const PipelineDesc& getDesc(Pipeline*)                  { UNREACHABLE(); }
-        ShaderTableHandle createShaderTable(Pipeline*, ShaderTableDesc const&) { UNREACHABLE(); }
+        ShaderTableHandle createShaderTable(Pipeline*, const ShaderTableDesc&) { UNREACHABLE(); }
     }
 
     ShaderLibraryHandle createShaderLibrary(Device*, const void*, size_t) { return nullptr; }
