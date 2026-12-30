@@ -563,6 +563,30 @@ static void TestArena()
     Check("scratch is per thread", other && other != (Arena*)first && other != (Arena*)second);
 }
 
+static void TestArenaArray()
+{
+    ArenaArray<uint32> array;
+    ArenaArrayInit(array, "test", 64 * 1024, 4096);
+    uint32* data = array.data;
+
+    for (uint32 i = 0; i < 2000; i++)
+        ArenaArrayInsert(array, array.count, i);
+    bool appended = array.count == 2000 && array.data == data;
+    for (uint32 i = 0; i < 2000; i++)
+        appended = appended && array[i] == i;
+    Check("ArenaArray appends contiguously", appended);
+
+    ArenaArrayInsert(array, 1, 9000u);
+    Check("ArenaArray inserts", array.count == 2001 && array[0] == 0 && array[1] == 9000 && array[2] == 1 && array[2000] == 1999);
+
+    ArenaArrayRemove(array, 1);
+    ArenaArrayRemove(array, 0);
+    ArenaArrayRemove(array, array.count - 1);
+    Check("ArenaArray removes", array.count == 1998 && array[0] == 1 && array[1997] == 1998);
+
+    ArenaArrayRelease(array);
+}
+
 static void TestMap()
 {
     ArenaDesc desc;
@@ -653,6 +677,7 @@ static void TestContainers()
     Check("new containers are empty", stackEmpty && queueEmpty);
 
     TestMap();
+    TestArenaArray();
 }
 
 static void TestEngine()

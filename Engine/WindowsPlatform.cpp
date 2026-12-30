@@ -80,6 +80,63 @@ static StringView PushUtf8(Arena* arena, const wchar_t* text, size_t size)
 }
 
 //////////////////////////////////////////////////////////////////////////
+// DXGI
+//////////////////////////////////////////////////////////////////////////
+#if NVRHI_HAS_D3D11 || NVRHI_HAS_D3D12
+
+static StringView GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc)
+{
+    size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
+    return PushUtf8(arena, aDesc.Description, length);
+}
+
+static bool EnumerateDXGIAdapters(IDXGIFactory* factory, Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters)
+{
+    outAdapters = {};
+
+    // count first, then push once
+    uint32 count = 0;
+    IDXGIAdapter* adapter = nullptr;
+    while (SUCCEEDED(factory->EnumAdapters(count, &adapter)))
+    {
+        adapter->Release();
+        count++;
+    }
+
+    Slice<Core::RHI::AdapterInfo> adapters = PushSlice<Core::RHI::AdapterInfo>(arena, count);
+
+    for (uint32 i = 0; i < count; i++)
+    {
+        HRESULT hr = factory->EnumAdapters(i, &adapter);
+        if (FAILED(hr))
+            return false;
+
+        DXGI_ADAPTER_DESC desc;
+        hr = adapter->GetDesc(&desc);
+        adapter->Release();
+        if (FAILED(hr))
+            return false;
+
+        Core::RHI::AdapterInfo adapterInfo;
+        adapterInfo.name = GetAdapterName(arena, desc);
+        adapterInfo.vendorID = desc.VendorId;
+        adapterInfo.deviceID = desc.DeviceId;
+        adapterInfo.dedicatedVideoMemory = desc.DedicatedVideoMemory;
+
+        static_assert(sizeof(adapterInfo.luid.bytes) == sizeof(desc.AdapterLuid));
+        memcpy(adapterInfo.luid.bytes, &desc.AdapterLuid, sizeof(adapterInfo.luid.bytes));
+        adapterInfo.luidValid = true;
+
+        adapters[i] = adapterInfo;
+    }
+
+    outAdapters = adapters;
+    return true;
+}
+
+#endif // NVRHI_HAS_D3D11 || NVRHI_HAS_D3D12
+
+//////////////////////////////////////////////////////////////////////////
 // D3D11
 //////////////////////////////////////////////////////////////////////////
 #ifdef NVRHI_HAS_D3D11
@@ -133,11 +190,10 @@ struct DX11DeviceManager : public Core::RHI::DeviceManager
     nvrhi::Device* GetDevice() const override { return nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
     void ReportLiveObjects() override;
-    bool EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
 
-    static StringView GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc);
     static bool IsNvDeviceID(UINT id) { return id == 0x10DE; }
 };
 
@@ -269,40 +325,15 @@ void DX11DeviceManager::ReportLiveObjects()
         pDebug->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_DETAIL);
 }
 
-bool DX11DeviceManager::EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters)
+bool DX11DeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
     if (!dxgiFactory)
         return false;
 
-    outAdapters.clear();
-
-    while (true)
-    {
-        IDXGIAdapter* adapter;
-        HRESULT hr = dxgiFactory->EnumAdapters(uint32(outAdapters.size()), &adapter);
-        if (FAILED(hr))
-            return true;
-
-        DXGI_ADAPTER_DESC desc;
-        hr = adapter->GetDesc(&desc);
-        if (FAILED(hr))
-            return false;
-
-        Core::RHI::AdapterInfo adapterInfo;
-        adapterInfo.name = GetAdapterName(arena, desc);
-        //adapterInfo.adapter = adapter;
-        adapterInfo.vendorID = desc.VendorId;
-        adapterInfo.deviceID = desc.DeviceId;
-        adapterInfo.dedicatedVideoMemory = desc.DedicatedVideoMemory;
-
-        static_assert(sizeof(adapterInfo.luid.bytes) == sizeof(desc.AdapterLuid));
-        memcpy(adapterInfo.luid.bytes, &desc.AdapterLuid, sizeof(adapterInfo.luid.bytes));
-        adapterInfo.luidValid = true;
-
-        outAdapters.push_back(::move(adapterInfo));
-    }
+    IDXGIFactory* factory = dxgiFactory.Get();
+    return EnumerateDXGIAdapters(factory, arena, outAdapters);
 }
 
 bool DX11DeviceManager::CreateInstanceInternal()
@@ -399,12 +430,6 @@ bool DX11DeviceManager::CreateDevice()
     }
 
     return true;
-}
-
-StringView DX11DeviceManager::GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc)
-{
-    size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
-    return PushUtf8(arena, aDesc.Description, length);
 }
 
 Core::RHI::DeviceManager* Core::RHI::CreateD3D11() { return new DX11DeviceManager(); }
@@ -540,12 +565,11 @@ struct DX12DeviceManager : public Core::RHI::DeviceManager
     StringView GetRendererString() const override;
     nvrhi::IDevice* GetDevice() const override;
     void ReportLiveObjects() override;
-    bool EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
     
     static bool IsNvDeviceID(UINT id);
-    static StringView GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc);
 };
 
 struct DX12SwapChain : public Core::SwapChain
@@ -726,40 +750,15 @@ void DX12DeviceManager::ReportLiveObjects()
     }
 }
 
-bool DX12DeviceManager::EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters)
+bool DX12DeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
     if (!dxgiFactory2)
         return false;
 
-    outAdapters.clear();
-
-    while (true)
-    {
-        IDXGIAdapter* adapter;
-        HRESULT hr = dxgiFactory2->EnumAdapters(uint32(outAdapters.size()), &adapter);
-        if (FAILED(hr))
-            return true;
-
-        DXGI_ADAPTER_DESC desc;
-        hr = adapter->GetDesc(&desc);
-        if (FAILED(hr))
-            return false;
-
-        Core::RHI::AdapterInfo adapterInfo;
-        adapterInfo.name = GetAdapterName(arena, desc);
-        //adapterInfo.adapter = adapter;
-        adapterInfo.vendorID = desc.VendorId;
-        adapterInfo.deviceID = desc.DeviceId;
-        adapterInfo.dedicatedVideoMemory = desc.DedicatedVideoMemory;
-
-        static_assert(sizeof(adapterInfo.luid.bytes) == sizeof(desc.AdapterLuid));
-        memcpy(adapterInfo.luid.bytes, &desc.AdapterLuid, sizeof(adapterInfo.luid.bytes));
-        adapterInfo.luidValid = true;
-
-        outAdapters.push_back(::move(adapterInfo));
-    }
+    IDXGIFactory* factory = dxgiFactory2.Get();
+    return EnumerateDXGIAdapters(factory, arena, outAdapters);
 }
 
 bool DX12DeviceManager::CreateInstanceInternal()
@@ -930,12 +929,6 @@ bool DX12DeviceManager::CreateDevice()
 }
 
 bool DX12DeviceManager::IsNvDeviceID(UINT id) { return id == 0x10DE; }
-
-StringView DX12DeviceManager::GetAdapterName(Arena* arena, DXGI_ADAPTER_DESC const& aDesc)
-{
-    size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
-    return PushUtf8(arena, aDesc.Description, length);
-}
 
 Core::RHI::DeviceManager* Core::RHI::CreateD3D12() { return new DX12DeviceManager(); }
 
@@ -2903,7 +2896,7 @@ namespace Core {
             DragAcceptFiles(hWnd, TRUE);
 
         ApplicationContext& context = GetAppContext();
-        context.windows.push_back(&window);
+        ArenaArrayInsert(context.windows, context.windows.count, &window);
 
         // the main window is created before the device, the application creates its swap chain
         if (!context.managers.empty())
@@ -2914,12 +2907,13 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
-        Array<Window*>& windows = GetAppContext().windows;
-        for (size_t i = 0; i < windows.size(); i++)
+        // the window may never have been opened
+        ArenaArray<Window*>& windows = GetAppContext().windows;
+        for (size_t i = 0; i < windows.count; i++)
         {
             if (windows[i] == &window)
             {
-                windows.erase(i);
+                ArenaArrayRemove(windows, i);
                 break;
             }
         }

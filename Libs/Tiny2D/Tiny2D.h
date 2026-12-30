@@ -1174,9 +1174,9 @@ void Tiny2D::Init(nvrhi::Device* device)
 			vsDesc.debugName = "line_vs";
 			psDesc.debugName = "line_ps";
 			gsDesc.debugName = "line_gs";
-			s_Data->lineVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_vs), nullptr, vsDesc);
-			s_Data->linePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_ps), nullptr, psDesc);
-			s_Data->lineGeoShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_gs), nullptr, gsDesc);
+			s_Data->lineVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_vs), {}, vsDesc);
+			s_Data->linePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_ps), {}, psDesc);
+			s_Data->lineGeoShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_gs), {}, gsDesc);
 			ASSERT(s_Data->lineVertexShader);
 			ASSERT(s_Data->linePixelShader);
 			ASSERT(s_Data->lineGeoShader);
@@ -1186,8 +1186,8 @@ void Tiny2D::Init(nvrhi::Device* device)
 		{
 			vsDesc.debugName = "sprite_vs";
 			psDesc.debugName = "sprite_ps";
-			s_Data->spriteVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(sprite_main_vs), nullptr, vsDesc);
-			s_Data->spritePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(sprite_main_ps), nullptr, psDesc);
+			s_Data->spriteVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(sprite_main_vs), {}, vsDesc);
+			s_Data->spritePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(sprite_main_ps), {}, psDesc);
 			CORE_ASSERT(s_Data->spriteVertexShader);
 			CORE_ASSERT(s_Data->spritePixelShader);
 		}
@@ -1196,8 +1196,8 @@ void Tiny2D::Init(nvrhi::Device* device)
 		{
 			vsDesc.debugName = "circle_vs";
 			psDesc.debugName = "circle_ps";
-			s_Data->circleVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(circle_main_vs), nullptr, vsDesc);
-			s_Data->circlePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(circle_main_ps), nullptr, psDesc);
+			s_Data->circleVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(circle_main_vs), {}, vsDesc);
+			s_Data->circlePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(circle_main_ps), {}, psDesc);
 			ASSERT(s_Data->circleVertexShader);
 			ASSERT(s_Data->circlePixelShader);
 		}
@@ -1206,8 +1206,8 @@ void Tiny2D::Init(nvrhi::Device* device)
 		{
 			vsDesc.debugName = "text_vs";
 			psDesc.debugName = "text_ps";
-			s_Data->textVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(text_main_vs), nullptr, vsDesc);
-			s_Data->textPixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(text_main_ps), nullptr, psDesc);
+			s_Data->textVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(text_main_vs), {}, vsDesc);
+			s_Data->textPixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(text_main_ps), {}, psDesc);
 			CORE_ASSERT(s_Data->textVertexShader);
 			CORE_ASSERT(s_Data->textPixelShader);
 		}
@@ -1216,8 +1216,8 @@ void Tiny2D::Init(nvrhi::Device* device)
 		{
 			vsDesc.debugName = "box_vs";
 			psDesc.debugName = "box_ps";
-			s_Data->boxVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(box_main_vs), nullptr, vsDesc);
-			s_Data->boxPixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(box_main_ps), nullptr, psDesc);
+			s_Data->boxVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(box_main_vs), {}, vsDesc);
+			s_Data->boxPixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(box_main_ps), {}, psDesc);
 			ASSERT(s_Data->boxVertexShader);
 			ASSERT(s_Data->boxPixelShader);
 		}

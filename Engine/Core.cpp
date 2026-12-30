@@ -126,21 +126,35 @@ namespace Core {
 
     void LayerStack::Clear()
     {
-        for (Layer* layer : layers)
+        // read the first one every time, OnDetach may pop other layers
+        while (layers.count)
         {
+            Layer* layer = layers[0];
             layer->OnDetach();
+            Remove(layer);
             delete layer;
         }
+    }
 
-        layers.clear();
-        layerInsertIndex = 0;
+    void LayerStack::Remove(Layer* layer)
+    {
+        for (size_t i = 0; i < layers.count; i++)
+        {
+            if (layers[i] != layer)
+                continue;
+
+            ArenaArrayRemove(layers, i);
+            if (i < layerInsertIndex)
+                layerInsertIndex--;
+            return;
+        }
     }
 
     void LayerStack::PushLayer(Layer* layer)
     {
         ASSERT(layer);
 
-        layers.insert(layerInsertIndex, layer);
+        ArenaArrayInsert(layers, layerInsertIndex, layer);
         layerInsertIndex++;
         layer->OnAttach();
     }
@@ -149,7 +163,7 @@ namespace Core {
     {
         ASSERT(overlay);
 
-        layers.push_back(overlay);
+        ArenaArrayInsert(layers, layers.count, overlay);
         overlay->OnAttach();
     }
 
@@ -157,13 +171,12 @@ namespace Core {
     {
         ASSERT(layer);
 
-        for (uint32 i = 0; i < layerInsertIndex; i++)
+        for (size_t i = 0; i < layerInsertIndex; i++)
         {
             if (layers[i] == layer)
             {
                 layer->OnDetach();
-                layers.erase(i);
-                layerInsertIndex--;
+                Remove(layer);
                 return;
             }
         }
@@ -173,12 +186,12 @@ namespace Core {
     {
         ASSERT(overlay);
 
-        for (size_t i = layerInsertIndex; i < layers.size(); i++)
+        for (size_t i = layerInsertIndex; i < layers.count; i++)
         {
             if (layers[i] == overlay)
             {
                 overlay->OnDetach();
-                layers.erase(i);
+                Remove(overlay);
                 return;
             }
         }
@@ -249,7 +262,7 @@ namespace Core {
         }
 
         auto& c = GetAppContext();
-        for (size_t i = c.layerStack.layers.size(); i > 0; i--)
+        for (size_t i = c.layerStack.layers.count; i > 0; i--)
         {
             if (c.layerStack.layers[i - 1]->OnEvent(event))
                 break;
@@ -287,8 +300,8 @@ namespace Core {
 
             blockingEventsUntilNextFrame = false;
             bool headlessDevice = applicationDesc.deviceDesc.headlessDevice;
-            bool minimized = !windows.empty();
-            bool focused = windows.empty();
+            bool minimized = windows.count != 0;
+            bool focused = windows.count == 0;
             for (Window* window : windows)
             {
                 if (!IsWindowMinimized(*window))
@@ -343,24 +356,24 @@ namespace Core {
                         CORE_PROFILE_SCOPE("LayerStack OnBegin");
                         BUILTIN_PROFILE_CPU("OnBegin");
 
-                        for (Layer* layer : layerStack)
-                            layer->OnBegin(timestep);
+                        for (size_t i = 0; i < layerStack.layers.count; i++)
+                            layerStack.layers[i]->OnBegin(timestep);
                     }
 
                     {
                         CORE_PROFILE_SCOPE("LayerStack OnUpdate");
                         BUILTIN_PROFILE_CPU("OnUpdate");
 
-                        for (Layer* layer : layerStack)
-                            layer->OnUpdate(timestep);
+                        for (size_t i = 0; i < layerStack.layers.count; i++)
+                            layerStack.layers[i]->OnUpdate(timestep);
                     }
 
                     {
                         CORE_PROFILE_SCOPE("LayerStack OnEnd");
                         BUILTIN_PROFILE_CPU("OnEnd");
 
-                        for (Layer* layer : layerStack)
-                            layer->OnEnd(timestep);
+                        for (size_t i = 0; i < layerStack.layers.count; i++)
+                            layerStack.layers[i]->OnEnd(timestep);
                     }
 
                     {
@@ -501,6 +514,10 @@ namespace Core {
         frameDesc.name = "frame";
         frameArena = ArenaAlloc(frameDesc);
 
+        // pointers only, a small range is plenty
+        ArenaArrayInit(windows, "windows", 64 * 1024, 4096);
+        ArenaArrayInit(layerStack.layers, "layers", 64 * 1024, 4096);
+
         // the caller's strings only have to live until here
         applicationDesc.workingDirectory = PushString(permanentArena, desc.workingDirectory);
         applicationDesc.logFile = PushString(permanentArena, desc.logFile);
@@ -514,8 +531,10 @@ namespace Core {
 
         s_Instance = this;
         
-        cpuProfilerRecords.resize(100);
+        ArenaArrayInit(cpuProfilerRecords, "cpuProfiler");
+#ifdef ENABLE_GPU_PROFILER
         gpuProfilerRecords.resize(100);
+#endif // ENABLE_GPU_PROFILER
 
         auto commandLineArgs = applicationDesc.commandLineArgs;
         if (commandLineArgs.count > 1)
@@ -552,8 +571,10 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
+#ifdef ENABLE_GPU_PROFILER
         // GPU queries must be released while their device is alive
         gpuProfilerRecords.clear();
+#endif // ENABLE_GPU_PROFILER
 
         // queued and running jobs may execute code from a module, running jobs can still queue more
         auto dropJobs = [this]()
@@ -624,6 +645,9 @@ namespace Core {
             }
         }
 
+        ArenaArrayRelease(cpuProfilerRecords);
+        ArenaArrayRelease(layerStack.layers);
+        ArenaArrayRelease(windows);
         ArenaRelease(frameArena);
         ArenaRelease(jobArena);
         ArenaRelease(permanentArena);
@@ -663,7 +687,7 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
-        swapChainFramebuffers.clear();
+        swapChainFramebuffers.resize(0); // releases the handles
     }
 
     void SwapChain::ResizeBackBuffers()
@@ -727,6 +751,12 @@ namespace Core {
             auto& c = GetAppContext();
             auto& managers = c.managers;
 
+            if (managers.size() == managers.max_size())
+            {
+                LOG_ERROR("Too many device managers");
+                return nullptr;
+            }
+
             DeviceManager* dm = nullptr;
 
             const char* apiName = nvrhi::utils::GraphicsAPIToString(desc.api);
@@ -760,7 +790,7 @@ namespace Core {
         {
             auto& managers = GetAppContext().managers;
 
-            if (index < managers.size() && managers.size() >= 1)
+            if (index < managers.size())
                 return managers[index];
 
             return nullptr;
@@ -770,7 +800,7 @@ namespace Core {
         {
             auto& managers = GetAppContext().managers;
 
-            if (index < managers.size() && managers.size() >= 1)
+            if (index < managers.size())
                 return managers[index]->GetDevice();
 
             return {};
@@ -790,7 +820,7 @@ namespace Core {
             }
         }
 
-        nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, const Array<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc)
+        nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines, const nvrhi::ShaderDesc& desc)
         {
             CORE_PROFILE_FUNCTION();
 
@@ -807,18 +837,16 @@ namespace Core {
             const void* permutationBytecode = buffer.data;
             size_t permutationSize = buffer.size;
 
-            if (pDefines)
-            {
-                Array<ShaderMake::ShaderConstant> constants;
-                constants.reserve(pDefines->size());
-                for (const ShaderMacro& define : *pDefines)
-                    constants.push_back({ define.name, define.definition });
+            ArenaScope scratch(ScratchBegin());
+            ShaderMake::ShaderConstant* constants = PushArray<ShaderMake::ShaderConstant>(scratch, defines.count);
+            for (size_t i = 0; i < defines.count; i++)
+                constants[i] = { defines[i].name, defines[i].definition };
 
-                if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32(constants.size()), &permutationBytecode, &permutationSize))
-                {
-                    const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32(constants.size()));
-                    LOG_ERROR("CreateStaticShader : %s", message.c_str());
-                }
+            const uint32 constantCount = uint32(defines.count);
+            if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants, constantCount, &permutationBytecode, &permutationSize))
+            {
+                const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants, constantCount);
+                LOG_ERROR("CreateStaticShader : %s", message.c_str());
             }
 
             shader = nvrhi::createShader(device, desc, permutationBytecode, permutationSize);
@@ -826,7 +854,7 @@ namespace Core {
             return shader;
         }
 
-        nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, const Array<ShaderMacro>* pDefines)
+        nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines)
         {
             CORE_PROFILE_FUNCTION();
 
@@ -843,18 +871,16 @@ namespace Core {
             const void* permutationBytecode = buffer.data;
             size_t permutationSize = buffer.size;
 
-            if (pDefines)
-            {
-                Array<ShaderMake::ShaderConstant> constants;
-                constants.reserve(pDefines->size());
-                for (const ShaderMacro& define : *pDefines)
-                    constants.push_back({ define.name, define.definition });
+            ArenaScope scratch(ScratchBegin());
+            ShaderMake::ShaderConstant* constants = PushArray<ShaderMake::ShaderConstant>(scratch, defines.count);
+            for (size_t i = 0; i < defines.count; i++)
+                constants[i] = { defines[i].name, defines[i].definition };
 
-                if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants.data(), uint32(constants.size()), &permutationBytecode, &permutationSize))
-                {
-                    const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants.data(), uint32(constants.size()));
-                    LOG_ERROR("CreateStaticShader : %s", message.c_str());
-                }
+            const uint32 constantCount = uint32(defines.count);
+            if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants, constantCount, &permutationBytecode, &permutationSize))
+            {
+                const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants, constantCount);
+                LOG_ERROR("CreateStaticShader : %s", message.c_str());
             }
 
             shader = nvrhi::createShaderLibrary(device, permutationBytecode, permutationSize);
@@ -1370,8 +1396,8 @@ namespace Core {
 
             const int index = ctx.cpuProfilerIndex;
 
-            if (index >= (int)ctx.cpuProfilerRecords.size())
-                ctx.cpuProfilerRecords.resize(ctx.cpuProfilerRecords.size() * 2);
+            if (index == (int)ctx.cpuProfilerRecords.count)
+                ArenaArrayInsert(ctx.cpuProfilerRecords, ctx.cpuProfilerRecords.count, CPURecord{});
 
             auto& record = ctx.cpuProfilerRecords[index];
             ctx.cpuProfilerIndex++;
@@ -1392,6 +1418,7 @@ namespace Core {
             ctx.cpuProfilerDepth--;
         }
 
+#ifdef ENABLE_GPU_PROFILER
         static int BeginGPURecord(nvrhi::Device* device, nvrhi::CommandList* commandList, StringView name)
         {
             auto& ctx = GetAppContext();
@@ -1417,7 +1444,9 @@ namespace Core {
             ctx.gpuProfilerDepth++;
             return index;
         }
+#endif // ENABLE_GPU_PROFILER
 
+#ifdef ENABLE_GPU_PROFILER
         static void EndGPURecord(nvrhi::Device* device, nvrhi::CommandList* commandList, int index)
         {
             auto& ctx = GetAppContext();
@@ -1436,6 +1465,7 @@ namespace Core {
 
             ctx.gpuProfilerDepth--;
         }
+#endif // ENABLE_GPU_PROFILER
 
         CPUScope::CPUScope(StringView pName)
             : name(pName)
@@ -1446,6 +1476,7 @@ namespace Core {
 
         CPUScope::~CPUScope() { EndCPURecord(index, start); }
 
+#ifdef ENABLE_GPU_PROFILER
         GPUScope::GPUScope(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName)
             : device(pDevice)
             , commandList(pCommandList)
@@ -1455,6 +1486,7 @@ namespace Core {
         }
 
         GPUScope::~GPUScope() { EndGPURecord(device, commandList, index); }
+#endif // ENABLE_GPU_PROFILER
 
         void BeginFrame()
         {
@@ -1464,9 +1496,11 @@ namespace Core {
             ctx.cpuProfilerIndex = 0;
             ctx.cpuProfilerDepth = 0;
             
+#ifdef ENABLE_GPU_PROFILER
             ctx.gpuProfilerRecordCount = ctx.gpuProfilerIndex;
             ctx.gpuProfilerIndex = 0;
             ctx.gpuProfilerDepth = 0;
+#endif // ENABLE_GPU_PROFILER
 
             BUILTIN_PROFILE_CPU_BEGIN("Core Loop");
         }
@@ -1492,6 +1526,7 @@ namespace Core {
                 }
             }
 
+#ifdef ENABLE_GPU_PROFILER
             for (size_t i = 0; i < ctx.gpuProfilerRecordCount; i++)
             {
                 auto& p = ctx.gpuProfilerRecords[i];
@@ -1503,6 +1538,7 @@ namespace Core {
                     p.timeSum = 0.0f;
                 }
             }
+#endif // ENABLE_GPU_PROFILER
 
             if (ctx.frameTimeSum > ctx.averageTimeUpdateInterval && ctx.numberOfAccumulatedFrames > 0)
             {
@@ -1535,6 +1571,7 @@ namespace Core {
             EndCPURecord(marker.index, marker.start);
         }
 
+#ifdef ENABLE_GPU_PROFILER
         void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName)
         {
             GPUMarker marker;
@@ -1544,7 +1581,9 @@ namespace Core {
             ApplicationContext& context = GetAppContext();
             StackPush(context.permanentArena, context.gpuProfilerStack, marker);
         }
+#endif // ENABLE_GPU_PROFILER
 
+#ifdef ENABLE_GPU_PROFILER
         void GPUEnd()
         {
             GPUMarker marker;
@@ -1555,6 +1594,7 @@ namespace Core {
             }
             EndGPURecord(marker.device, marker.commandList, marker.index);
         }
+#endif // ENABLE_GPU_PROFILER
     }
 
     namespace FileSystem {

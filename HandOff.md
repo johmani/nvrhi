@@ -1,6 +1,6 @@
 # Engine port & arena migration: handoff
 
-Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (step 60 patch is based on commit `1d792dd`).
+Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (step 61 patch is based on commit `9d7e0a0`).
 
 ## 1. Start here & workflow
 
@@ -65,7 +65,19 @@ Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase wi
 |---|---|---|
 | App-settable allocation-failure handler | not added | — |
 | Free list of popped blocks (`ARENA_FREE_LIST`) | off, as raddebugger | — |
-| `FixedMap`, growing `Array` in place | not added | — |
+| `FixedMap` | not added | — |
+| General slot free list (remove any item, reuse its slot) | not added until something needs it | — |
+
+- **Arena design follows raddebugger** (confirmed by the user). Don't carry `std` habits over: **no growing array that relocates its elements**, and no `std::vector`-like `Array<T>`.
+- An arena per subsystem or lifetime is fine, especially for data that grows or shrinks. Not one per small object.
+
+### Which container (confirmed by the user)
+- **What has been pushed doesn't move.**
+- Growing contiguous array: `ArenaArray<T>` (`core.h`). It owns a `NoChain` arena and never relocates. Append, insert and remove (the last two shift elements). Plain data only.
+- **Don't add `next`/`prev` links to public structs** such as `Window` or `Layer` (rejected by the user); keep their pointers in an `ArenaArray`.
+- Internal items that come and go: `next`/`prev` links. If the arena owns them, add a free list (a generation counter if handles outlive removal). An arena can't free a hole.
+- Known size: count, then push once. Small fixed bound: `StaticArray`. Unknown size: `ChunkList`, then flatten.
+- Shrinking from the end: `ArenaPop` / `ArenaPopTo`. All at once: `ArenaClear` / `ArenaRelease`.
 
 ### NVRHI desc strings (confirmed by the user)
 - Desc strings are `StringView`s and descs don't own them. Caller memory only has to live during the create call.
@@ -93,6 +105,7 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 | `job` | main-thread queue | shutdown |
 | `frame` | `ApplicationContext` | start of each frame |
 | `module` | each `ModuleData` | unload, after its layers are deleted |
+| `cpuProfiler`, `windows`, `layers` | their `ArenaArray` | shutdown (the profiler is never cleared per frame, times accumulate) |
 
 - `WindowDesc::title` is a `StringView` read by `InitWindow` and not kept (`iconFilePath` removed).
 - `ApplicationDesc::workingDirectory`, `logFile`, adapter names, `ModuleData::name` are copied into their owning arena.
@@ -102,7 +115,7 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 ## 4. Build & verification pipeline
 
 ### Every step in a sandbox (state exactly which ran)
-1. Run `bash Scripts/sandbox-check.sh` before editing (baseline) and after. It runs `premake5 amalgamate`, then a MinGW syntax check of every example (which includes NVRHI, D3D11 and the Windows engine) in default, `NO_CRT` and `NDEBUG` + `BUILD_DIST` variants.
+1. Run `bash Scripts/sandbox-check.sh` before editing (baseline) and after. It runs `premake5 amalgamate`, then a MinGW syntax check of every example (which includes NVRHI, D3D11 and the Windows engine) in default, `NO_CRT`, `NDEBUG` + `BUILD_DIST` and `ENABLE_GPU_PROFILER` variants.
    - Passing means no errors except the known MinGW D3D11 header gaps (5 per example).
    - It needs `apt-get` (or MinGW already installed) and access to `github.com` for premake.
    - **Not covered:** linking, running, shader compilation, MSVC, `LinuxPlatform.cpp`, Vulkan, D3D12, NVAPI.
@@ -117,8 +130,8 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 
 ## 5. Current plan: arena migration (steps 55–63)
 
-> **Currently working on:** Step 60 had a `FeatureTest` crash on Windows (fixed in the patch); waiting for a new Windows build/run.
-> **Next step:** Step 61 (engine arrays), after the user confirms step 60.
+> **Currently working on:** Step 61 delivered, waiting for a Windows build/run.
+> **Next step:** Step 62 (NVRHI arrays), after the user confirms step 61.
 
 Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof` & `Math` operators in `core.h`) are **done**.
 
@@ -129,22 +142,13 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 | 57 | `HashMap` to `Map` | done |
 | 58 | Engine string APIs to arenas | done (user confirmed) |
 | 59 | Engine-owned strings and lifetimes | done (user confirmed) |
-| 60 | NVRHI strings; resources copy their desc | delivered, waiting for Windows build |
-| 61 | Engine arrays | not started |
+| 60 | NVRHI strings; resources copy their desc | done (user confirmed builds & runs) |
+| 61 | Engine arrays | delivered, waiting for Windows build |
 | 62 | NVRHI arrays and desc slices | not started |
 | 63 | Remove `String`, `formatString`, `pathJoin`, `HeapArray` | not started |
 
-### Step 60: NVRHI strings (delivered)
-Desc strings are non-owning `StringView`s; resources copy them into their own heap block. Done when all examples draw, debug names show in a graphics debugger, and the leak check is clean.
-
-### Step 61: engine arrays
-- First rename old `Array` to `HeapArray` everywhere (mechanical, its own commit).
-- Then add arena-backed `Array<T>` (rejects types with destructors) and convert the engine:
-  - `swapChainFramebuffers`, `gpuProfilerRecords` → `StaticArray` with a count.
-  - `cpuProfilerRecords`, `layers`, `windows`, `managers` → `Array` in `permanent` arena (add insert/erase for layers).
-  - `EnumerateAdapters` → `EnumerateAdapters(Arena*, Slice<AdapterInfo>&)`.
-  - `CreateStaticShader(..., const Array<ShaderMacro>*, ...)` → `Slice<ShaderMacro>`.
-  - Vulkan members in `Core.h` → update declarations; bodies wait for Vulkan port.
+### Step 61: engine arrays (delivered)
+Layers, windows and CPU profiler records are `ArenaArray`s, device managers and back buffer framebuffers are `StaticArray`s, adapters and shader macros are `Slice`s, and the GPU profiler is off behind `ENABLE_GPU_PROFILER`. Done when all examples draw, resize and exit cleanly.
 
 ### Step 62: NVRHI arrays and desc slices
 - `BindingLayoutDesc::bindings`, `BindingSetDesc::bindings`, `rt::PipelineDesc::shaders` / `hitGroups`, `bottomLevelGeometries`, `counts` → `Slice<T>`. Remove `addBottomLevelGeometry`.
@@ -161,24 +165,21 @@ nvrhi::BindingSetDesc desc = { .bindings = items };
 ```
 
 ### Step 63: cleanup
-- Delete `String`, `formatString`, `pathJoin`, and `HeapArray` once nothing that builds uses them. Keep `StaticArray`, `Pair`, and `StringView`.
+- Delete `String`, `formatString`, `pathJoin`, and `Array` once nothing that builds uses them (the GPU profiler records still use `Array` when `ENABLE_GPU_PROFILER` is defined). Keep `StaticArray`, `Pair`, and `StringView`.
 - Record that `src/d3d12`, `src/vulkan`, and `state-tracking.*` still use `String`, `Array`, and `HashMap` and must be converted when ported.
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Step 60 (delivered, waiting for Windows build):** NVRHI desc strings are `StringView`; `Texture`, `Buffer`, `Shader`, `InputLayout` copy them into one heap block; `formatString` removed from the D3D11 backend and `utils.cpp`; `Generate*DebugName` take `Arena*`; `FeatureTest` gained `TestDescStrings`.
-  - *Checks:* MinGW syntax check of common, D3D11, `Core.cpp`, `WindowsPlatform.cpp` and examples (CRT and `NO_CRT`, temporary shims for missing headers, `-fpermissive -w`) and compile of the amalgamated `nvrhi.h` implementation (CRT, `NO_CRT`, `NDEBUG`): no errors. NVAPI paths not compiled. Not linked, built with MSVC, or run.
-  - *Windows result:* `FeatureTest` crashed in `TestDescStrings`. The test left `textureDesc.format` as `UNKNOWN`, so `createTexture` returned null. Fixed: format set, and the handles are checked before use.
-  - *Added after delivery:* `PushFormatV`; D3D11 `Context::errorf` replaces the format-then-`error` blocks (24 sites). Fixed `formatBuffer` reading one byte past a `%.*s` argument. `PushFormatV` tested on Linux with ASan/UBSan.
-  - *Added:* `Scripts/sandbox-check.sh` (sandbox setup and check); passes on this patch.
-  - *Checks after the fix:* MinGW syntax check of `FeatureTest` (CRT, stub shader headers): only the 5 known D3D11 header gap errors. Not rerun on Windows.
-  - *Check on Windows:* `Debug` and `Dist` (`NoCRT` true/false), `FeatureTest`, all examples draw/exit with no leaks, debug names visible in a graphics debugger.
+- **Step 61 (delivered, waiting for Windows build):** engine arrays, as summarized in Section 5. Also: `CreateStaticShader` / `CreateShaderLibrary` take `Slice<ShaderMacro>` (pass `{}` instead of `nullptr`) and always look the permutation up; `EnumerateAdapters` is one shared DXGI helper that releases each adapter; `BUILTIN_PROFILE_GPU_END` called a function that doesn't exist, fixed; at most 8 device managers.
+  - *Checks:* `sandbox-check.sh` passes, now with an `ENABLE_GPU_PROFILER` variant. Profiler macros compiled with the switch on and off. `ArenaArray` tested on Linux with ASan/UBSan (temporary harness); `FeatureTest` gained `TestArenaArray`. Not linked, built with MSVC, or run. D3D12 and Vulkan changes not compiled. `EnumerateAdapters` has no caller, so it is compiled only.
+  - *Check on Windows:* `Debug` and `Dist` (`NoCRT` true/false), `FeatureTest`, all examples draw, resize and exit with no leaks.
+- **Step 60 (`9d7e0a0` — done):** NVRHI desc strings are `StringView`s copied into the resource.
 - **Step 59 (`b6f39ec` — done):** engine-owned strings and lifetimes moved to arenas.
-- **Step 58 (`c4ea581` — done):** engine string/path APIs converted to `Arena*`.
 
 ## 7. Remaining backlog (outside arena plan)
 
 - `FileWatcher` not implemented on Linux.
+- GPU profiler: disabled. When it returns, move its records to their own arena (`TimerQueryHandle` has a destructor, so hold raw queries and release them before the device).
 - Vulkan backend: move to new NVRHI API and off GLFW once `r2`/`r3` supports Vulkan. D3D12/Vulkan also need `inline` definitions checked (like D3D11 had in step 54) and `HashMap` → `Map` when ported.
 - `Tiny2D`: sprites (recommended: 16-slot texture array + `switch` in `main_ps`) and text (`msdf-atlas-gen` or another glyph source) still unported behind `ENABLE_TINY2D_SPRITE` / `ENABLE_TINY2D_TEXT`.
 - NVRHI D3D11 `writeBuffer` uses `D3D11_MAP_WRITE` for partial writes to `CpuAccessMode::Write` buffers (invalid for dynamic buffers; found in step 54, not fixed).
@@ -188,6 +189,7 @@ nvrhi::BindingSetDesc desc = { .bindings = items };
 ## 8. Open limits & risks
 
 - No blocking risks.
+- A layer that pops during a layer loop shifts the array, so one layer can be skipped for that frame.
 - `ShaderDesc::pCustomSemantics` and `pCoordinateSwizzling` are still caller pointers in the stored desc, so `getDesc()` must not read them after the create call (and custom semantic names are now views).
 - 64-bit only; `size_t` and `ptrdiff_t` keep their names.
 - `NO_CRT` trig functions return NaN beyond ±1,048,576 rad. Other libm functions added as needed (so far: `atan2f`, `fabsf`, `expf`).

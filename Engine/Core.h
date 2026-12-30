@@ -434,11 +434,13 @@ namespace Core {
     void GetWindowClientSize(void* windowHandle, int& width, int& height);
     bool GetGamepadState(Joystick id, GamepadState& state);
 
+    constexpr uint32 c_MaxBackBuffers = 16; // DXGI_MAX_SWAP_CHAIN_BUFFERS
+
     struct SwapChain
     {
         SwapChainDesc desc;
         void* windowHandle = nullptr;
-        Array<nvrhi::FramebufferHandle> swapChainFramebuffers;
+        StaticArray<nvrhi::FramebufferHandle, c_MaxBackBuffers> swapChainFramebuffers;
         nvrhi::DeviceHandle nvrhiDevice;
         bool isVSync = false;
 
@@ -511,6 +513,8 @@ namespace Core {
     //////////////////////////////////////////////////////////////////////////
 
     namespace RHI {
+
+        constexpr uint32 c_MaxDeviceManagers = 8;
 
         struct DeviceInstanceDesc
         {
@@ -590,7 +594,7 @@ namespace Core {
             CORE_API bool CreateDevice(const DeviceDesc& desc);
             CORE_API bool CreateInstance(const DeviceInstanceDesc& desc);
             virtual SwapChain* CreateSwapChain(const SwapChainDesc& swapChainDesc, void* windowHandle) = 0;
-            virtual bool EnumerateAdapters(Arena* arena, Array<AdapterInfo>& outAdapters) = 0; // the names go in arena
+            virtual bool EnumerateAdapters(Arena* arena, Slice<AdapterInfo>& outAdapters) = 0; // the adapters and names go in arena
             virtual nvrhi::Device* GetDevice() const = 0;
             virtual StringView GetRendererString() const = 0;
             virtual bool CreateInstanceInternal() = 0;
@@ -636,8 +640,8 @@ namespace Core {
             const char* definition;
         };
 
-        CORE_API nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, const Array<ShaderMacro>* pDefines, const nvrhi::ShaderDesc& desc);
-        CORE_API nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, const Array<ShaderMacro>* pDefines);
+        CORE_API nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines, const nvrhi::ShaderDesc& desc);
+        CORE_API nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines);
     }
 
 
@@ -760,6 +764,7 @@ namespace Core {
             float timeSum = 0.0;
         };
 
+#ifdef ENABLE_GPU_PROFILER
         struct GPURecord
         {
             StringView name;
@@ -772,6 +777,7 @@ namespace Core {
             float time = 0.0f;
             float timeSum = 0.0;
         };
+#endif // ENABLE_GPU_PROFILER
 
         // an open scope, kept by CPUBegin / GPUBegin until the matching end
         struct CPUMarker
@@ -780,12 +786,14 @@ namespace Core {
             float start = 0.0f;
         };
 
+#ifdef ENABLE_GPU_PROFILER
         struct GPUMarker
         {
             nvrhi::Device* device = nullptr;
             nvrhi::CommandList* commandList = nullptr;
             int index = 0;
         };
+#endif // ENABLE_GPU_PROFILER
 
         struct CPUScope
         {
@@ -797,6 +805,7 @@ namespace Core {
             CORE_API ~CPUScope();
         };
 
+#ifdef ENABLE_GPU_PROFILER
         struct GPUScope
         {
             nvrhi::Device* device;
@@ -807,13 +816,16 @@ namespace Core {
             CORE_API GPUScope(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName);
             CORE_API ~GPUScope();
         };
+#endif // ENABLE_GPU_PROFILER
 
         void BeginFrame();
         void EndFrame();
         CORE_API void CPUBegin(StringView pName);
         CORE_API void CPUEnd();
+#ifdef ENABLE_GPU_PROFILER
         CORE_API void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName);
         CORE_API void GPUEnd();
+#endif // ENABLE_GPU_PROFILER
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -834,6 +846,7 @@ namespace Core {
         inline virtual void OnEnd(Timestep ts) {}
     };
 
+    // Layers come first, then overlays. The stack deletes what is still on it in Clear
     struct LayerStack
     {
         LayerStack() = default;
@@ -845,12 +858,9 @@ namespace Core {
         void PopLayer(Layer* layer);
         void PopOverlay(Layer* overlay);
 
-        Layer** begin() { return layers.begin(); }
-        Layer** end() { return layers.end(); }
-        Layer* const* begin() const { return layers.begin(); }
-        Layer* const* end() const { return layers.end(); }
+        void Remove(Layer* layer); // without OnDetach
 
-        Array<Layer*> layers;
+        ArenaArray<Layer*> layers; // loop by index, a layer may push or pop from its callbacks
         uint32 layerInsertIndex = 0;
     };
 
@@ -905,9 +915,9 @@ namespace Core {
         Arena* permanentArena = nullptr; // lives as long as the application
         Arena* jobArena = nullptr;       // main thread queue, only touched with mainThreadQueueMutex held
         Arena* frameArena = nullptr;     // cleared at the start of each frame, main thread only
-        Array<RHI::DeviceManager*> managers;
+        StaticArray<RHI::DeviceManager*, RHI::c_MaxDeviceManagers> managers;
         Window mainWindow;
-        Array<Window*> windows; // every open window, not owned
+        ArenaArray<Window*> windows; // every open window, not owned
         Window* inputWindow = &mainWindow; // last focused window, read by Input
        
         LayerStack layerStack;
@@ -924,17 +934,19 @@ namespace Core {
         Mutex mainThreadQueueMutex;
 
         // profiler
-        Array<Profiler::CPURecord> cpuProfilerRecords;
+        ArenaArray<Profiler::CPURecord> cpuProfilerRecords; // only appended to, so the records never move
         Stack<Profiler::CPUMarker> cpuProfilerStack;
         int cpuProfilerRecordCount = 0;
         int cpuProfilerDepth = 0;
         int cpuProfilerIndex = 0;
 
+#ifdef ENABLE_GPU_PROFILER
         Array<Profiler::GPURecord> gpuProfilerRecords;
         Stack<Profiler::GPUMarker> gpuProfilerStack;
         int gpuProfilerRecordCount = 0;
         int gpuProfilerDepth = 0;
         int gpuProfilerIndex = 0;
+#endif // ENABLE_GPU_PROFILER
 
         Stats appStats;
         bool running = true;

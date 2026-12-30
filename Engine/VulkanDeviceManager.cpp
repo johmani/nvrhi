@@ -129,7 +129,7 @@ struct VKDeviceManager : public Core::RHI::DeviceManager
     ~VKDeviceManager();
     nvrhi::IDevice* GetDevice() const override { return validationLayer ? validationLayer : nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
-    bool EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters) override;
     bool CreateInstance();
     bool CreateInstanceInternal();
     bool CreateDevice() override;
@@ -287,7 +287,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL VKDeviceManager::vulkanDebugCallback(vk::DebugRep
     return VK_FALSE;
 }
 
-bool VKDeviceManager::EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterInfo>& outAdapters)
+bool VKDeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -295,10 +295,12 @@ bool VKDeviceManager::EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterIn
         return false;
 
     std::vector<vk::PhysicalDevice> devices = vulkanInstance.enumeratePhysicalDevices();
-    outAdapters.clear();
+    outAdapters = PushSlice<Core::RHI::AdapterInfo>(arena, devices.size());
 
-    for (auto physicalDevice : devices)
+    for (size_t i = 0; i < devices.size(); i++)
     {
+        auto physicalDevice = devices[i];
+
         vk::PhysicalDeviceProperties2 properties2;
         vk::PhysicalDeviceIDProperties idProperties;
         properties2.pNext = &idProperties;
@@ -335,7 +337,7 @@ bool VKDeviceManager::EnumerateAdapters(Arena* arena, Array<Core::RHI::AdapterIn
             }
         }
 
-        outAdapters.push_back(std::move(adapterInfo));
+        outAdapters[i] = adapterInfo;
     }
 
     return true;

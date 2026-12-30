@@ -391,6 +391,64 @@ Slice<T> PushSliceFromList(Arena* arena, const ChunkList<T>& list)
     return result;
 }
 
+// Contiguous array that grows inside its own NoChain arena, so it never relocates. Nothing else may be pushed there.
+// Insert and remove shift the elements after the index. Indices and pointers stay valid only while appending.
+template <class T>
+struct ArenaArray
+{
+    Arena* arena = nullptr;
+    T* data = nullptr;
+    size_t count = 0;
+
+    T* begin() const { return data; }
+    T* end() const { return data + count; }
+    T& operator[](size_t i) const { ASSERT(i < count); return data[i]; }
+};
+
+template <class T>
+void ArenaArrayInit(ArenaArray<T>& array, const char* name, size_t reserveSize = c_ArenaReserveSize, size_t commitSize = c_ArenaCommitSize, const char* file = __builtin_FILE(), int line = __builtin_LINE())
+{
+    static_assert(IS_TRIVIALLY_DESTRUCTIBLE(T), "arenas never run destructors");
+    static_assert(__is_trivially_copyable(T), "insert and remove move elements with memmove");
+
+    ArenaDesc desc = { .reserveSize = reserveSize, .commitSize = commitSize, .flags = ArenaFlag_NoChain, .name = name };
+    array.arena = ArenaAlloc(desc, file, line);
+    array.data = (T*)ArenaPush(array.arena, 0, alignof(T));
+    array.count = 0;
+}
+
+template <class T>
+void ArenaArrayInsert(ArenaArray<T>& array, size_t index, T value) // index == count appends
+{
+    ASSERT(index <= array.count);
+
+    // not PushArray, its minimum alignment would leave gaps between small elements
+    ArenaPush(array.arena, sizeof(T), alignof(T), false);
+
+    size_t tail = array.count - index;
+    memmove(array.data + index + 1, array.data + index, tail * sizeof(T));
+    memcpy(array.data + index, &value, sizeof(T));
+    array.count++;
+}
+
+template <class T>
+void ArenaArrayRemove(ArenaArray<T>& array, size_t index)
+{
+    ASSERT(index < array.count);
+
+    size_t tail = array.count - index - 1;
+    memmove(array.data + index, array.data + index + 1, tail * sizeof(T));
+    ArenaPop(array.arena, sizeof(T));
+    array.count--;
+}
+
+template <class T>
+void ArenaArrayRelease(ArenaArray<T>& array)
+{
+    ArenaRelease(array.arena);
+    array = {};
+}
+
 // implemented in the platform file
 void*  ReserveMemory(size_t size);
 bool   CommitMemory(void* memory, size_t size);

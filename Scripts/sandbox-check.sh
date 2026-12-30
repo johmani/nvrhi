@@ -65,7 +65,7 @@ check() # name, compiler arguments
 }
 
 echo "== syntax check"
-for flags in "" "-DNO_CRT" "-DNDEBUG -DBUILD_DIST"; do
+for flags in "" "-DNO_CRT" "-DNDEBUG -DBUILD_DIST" "-DENABLE_GPU_PROFILER"; do
     echo "-- ${flags:-default}"
     for main in Examples/*/main.cpp; do
         # shellcheck disable=SC2086

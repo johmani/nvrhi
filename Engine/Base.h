@@ -137,16 +137,22 @@
 #define BUILTIN_PROFILE_CPU_BEGIN(name) Core::Profiler::CPUBegin(name)
 #define BUILTIN_PROFILE_CPU_END() Core::Profiler::CPUEnd()
 
+// define ENABLE_GPU_PROFILER before including the engine to measure GPU scopes
+#ifdef ENABLE_GPU_PROFILER
 #define BUILTIN_PROFILE_GPU_BEGIN(device, commandList, name) Core::Profiler::GPUBegin(device, commandList, name)
-#define BUILTIN_PROFILE_GPU_END() Core::Profiler::GPUProfileEnd()
+#define BUILTIN_PROFILE_GPU_END() Core::Profiler::GPUEnd()
+#else
+#define BUILTIN_PROFILE_GPU_BEGIN(device, commandList, name)
+#define BUILTIN_PROFILE_GPU_END()
+#endif // ENABLE_GPU_PROFILER
 
 #define BUILTIN_PROFILE_BEGIN(device, commandList, name)\
-            Core::Profiler::CPUBegin(name);\
-            Core::Profiler::GPUBegin(device, commandList, name)
+            BUILTIN_PROFILE_CPU_BEGIN(name);\
+            BUILTIN_PROFILE_GPU_BEGIN(device, commandList, name)
 
 #define BUILTIN_PROFILE_END()\
-            Core::Profiler::CPUEnd();\
-            Core::Profiler::GPUEnd();
+            BUILTIN_PROFILE_CPU_END();\
+            BUILTIN_PROFILE_GPU_END()
 
 #define PROFILER_CONCAT_IMPL(a, b) a##b
 #define PROFILER_CONCAT(a, b) PROFILER_CONCAT_IMPL(a, b)
@@ -155,8 +161,12 @@
 #define BUILTIN_PROFILE_CPU(name) \
     Core::Profiler::CPUScope PROFILER_UNIQUE_NAME(profilerCpuScope)(name)
 
+#ifdef ENABLE_GPU_PROFILER
 #define BUILTIN_PROFILE_GPU(device, commandList, name) \
     Core::Profiler::GPUScope PROFILER_UNIQUE_NAME(profilerGpuScope)(device, commandList, name)
+#else
+#define BUILTIN_PROFILE_GPU(device, commandList, name)
+#endif // ENABLE_GPU_PROFILER
 
 #define BUILTIN_PROFILE(device, commandList, name) \
     BUILTIN_PROFILE_CPU(name); \
