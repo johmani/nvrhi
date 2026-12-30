@@ -428,28 +428,28 @@ extern "C"
 
 size_t StringView::find(char c, size_t pos) const
 {
-    for (size_t i = pos; i < m_size; i++)
-        if (m_data[i] == c)
+    for (size_t i = pos; i < size; i++)
+        if (data[i] == c)
             return i;
     return npos;
 }
 
 size_t StringView::find(StringView v, size_t pos) const
 {
-    if (pos > m_size || v.m_size > m_size - pos)
+    if (pos > size || v.size > size - pos)
         return npos;
-    if (!v.m_size)
+    if (!v.size)
         return pos;
-    for (size_t i = pos; i <= m_size - v.m_size; i++)
-        if (memcmp(m_data + i, v.m_data, v.m_size) == 0)
+    for (size_t i = pos; i <= size - v.size; i++)
+        if (memcmp(data + i, v.data, v.size) == 0)
             return i;
     return npos;
 }
 
 size_t StringView::rfind(char c) const
 {
-    for (size_t i = m_size; i > 0; i--)
-        if (m_data[i - 1] == c)
+    for (size_t i = size; i > 0; i--)
+        if (data[i - 1] == c)
             return i - 1;
     return npos;
 }
@@ -851,10 +851,10 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
 
 StringView PushString(Arena* arena, StringView text)
 {
-    char* data = PushArray<char>(arena, text.size() + 1);
-    if (text.size())
-        memcpy(data, text.data(), text.size());
-    return StringView(data, text.size());
+    char* data = PushArray<char>(arena, text.size + 1);
+    if (text.size)
+        memcpy(data, text.data, text.size);
+    return StringView(data, text.size);
 }
 
 StringView PushFormatV(Arena* arena, const char* fmt, va_list args)
@@ -894,15 +894,15 @@ bool isPathSeparator(char c)
 size_t pathRootLength(StringView path)
 {
 #ifdef _WIN32
-    if (path.size() >= 2 && path[1] == ':')
-        return path.size() > 2 && isPathSeparator(path[2]) ? 3 : 2;
+    if (path.size >= 2 && path[1] == ':')
+        return path.size > 2 && isPathSeparator(path[2]) ? 3 : 2;
 #endif
     return !path.empty() && isPathSeparator(path[0]) ? 1 : 0;
 }
 
 StringView pathFileName(StringView path)
 {
-    size_t start = path.size();
+    size_t start = path.size;
     size_t root = pathRootLength(path);
     while (start > root && !isPathSeparator(path[start - 1]))
         start--;
@@ -914,7 +914,7 @@ StringView pathExtension(StringView path)
     StringView name = pathFileName(path);
     size_t dot = name.rfind('.');
     if (dot == StringView::npos || dot == 0 || name == "..")
-        return name.substr(name.size());
+        return name.substr(name.size);
     return name.substr(dot);
 }
 
@@ -922,13 +922,13 @@ StringView pathStem(StringView path)
 {
     StringView name = pathFileName(path);
     StringView extension = pathExtension(path);
-    return name.substr(0, name.size() - extension.size());
+    return name.substr(0, name.size - extension.size);
 }
 
 StringView pathParent(StringView path)
 {
     size_t root = pathRootLength(path);
-    size_t end = path.size();
+    size_t end = path.size;
     while (end > root && !isPathSeparator(path[end - 1]))
         end--;
     while (end > root && isPathSeparator(path[end - 1]))
@@ -941,16 +941,16 @@ StringView PushPathJoin(Arena* arena, StringView parent, StringView child)
     if (parent.empty() || pathRootLength(child))
         return PushString(arena, child);
 
-    bool drive = pathRootLength(parent) == 2 && parent.size() == 2;
+    bool drive = pathRootLength(parent) == 2 && parent.size == 2;
     size_t separator = !drive && !isPathSeparator(parent.back()) ? 1 : 0;
-    size_t size = parent.size() + separator + child.size();
+    size_t size = parent.size + separator + child.size;
 
     char* data = PushArray<char>(arena, size + 1);
-    memcpy(data, parent.data(), parent.size());
+    memcpy(data, parent.data, parent.size);
     if (separator)
-        data[parent.size()] = '/';
-    if (child.size())
-        memcpy(data + parent.size() + separator, child.data(), child.size());
+        data[parent.size] = '/';
+    if (child.size)
+        memcpy(data + parent.size + separator, child.data, child.size);
     return StringView(data, size);
 }
 

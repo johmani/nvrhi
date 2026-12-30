@@ -70,7 +70,7 @@ namespace nvrhi
         pso->pRS = device->getRasterizerState(renderState.rasterState);
         pso->pBlendState = device->getBlendState(renderState.blendState);
         pso->pDepthStencilState = device->getDepthStencilState(renderState.depthStencilState);
-        pso->requiresBlendFactor = renderState.blendState.usesConstantColor(uint32(pso->framebufferInfo.colorFormats.size()));
+        pso->requiresBlendFactor = renderState.blendState.usesConstantColor(uint32(pso->framebufferInfo.colorFormats.size));
         
         pso->shaderMask = ShaderType::None;
 
@@ -129,8 +129,8 @@ namespace nvrhi
     {
         d3d11::DX11_ViewportState ret;
 
-        ret.numViewports = UINT(vpState.viewports.size());
-        for (size_t rt = 0; rt < vpState.viewports.size(); rt++)
+        ret.numViewports = UINT(vpState.viewports.size);
+        for (size_t rt = 0; rt < vpState.viewports.size; rt++)
         {
             ret.viewports[rt].TopLeftX = vpState.viewports[rt].minX;
             ret.viewports[rt].TopLeftY = vpState.viewports[rt].minY;
@@ -140,8 +140,8 @@ namespace nvrhi
             ret.viewports[rt].MaxDepth = vpState.viewports[rt].maxZ;
         }
 
-        ret.numScissorRects = UINT(vpState.scissorRects.size());
-        for(size_t rt = 0; rt < vpState.scissorRects.size(); rt++)
+        ret.numScissorRects = UINT(vpState.scissorRects.size);
+        for(size_t rt = 0; rt < vpState.scissorRects.size; rt++)
         {
             ret.scissorRects[rt].left = (LONG)vpState.scissorRects[rt].minX;
             ret.scissorRects[rt].top = (LONG)vpState.scissorRects[rt].minY;
@@ -199,14 +199,14 @@ namespace nvrhi
             if (pipeline->pixelShaderHasUAVs)
             {
                 commandList->m_Context.immediateContext->OMSetRenderTargetsAndUnorderedAccessViews(
-                    UINT(RTVs.size()), RTVs.data(),
+                    UINT(RTVs.size), RTVs.data,
                     framebuffer->DSV,
                     D3D11_KEEP_UNORDERED_ACCESS_VIEWS, 0, nullptr, nullptr);
             }
             else
             {
                 commandList->m_Context.immediateContext->OMSetRenderTargets(
-                    UINT(RTVs.size()),RTVs.data(),
+                    UINT(RTVs.size),RTVs.data,
                     framebuffer->DSV);
             }
         }
@@ -299,7 +299,7 @@ namespace nvrhi
             uint32 maxVbIndex = 0;
 
             const auto *inputLayout = pipeline->inputLayout;
-            for (size_t i = 0; i < state.vertexBuffers.size(); i++)
+            for (size_t i = 0; i < state.vertexBuffers.size; i++)
             {
                 const VertexBufferBinding& binding = state.vertexBuffers[i];
 
@@ -354,8 +354,8 @@ namespace nvrhi
             commandList->m_CurrentViewports = state.viewport;
             commandList->m_CurrentBlendConstantColor = state.blendConstantColor;
 
-            commandList->m_CurrentBindings.resize(state.bindings.size());
-            for(size_t i = 0; i < state.bindings.size(); i++)
+            commandList->m_CurrentBindings.resize(state.bindings.size);
+            for(size_t i = 0; i < state.bindings.size; i++)
             {
                 commandList->m_CurrentBindings[i] = state.bindings[i];
             }
@@ -363,8 +363,8 @@ namespace nvrhi
             commandList->m_CurrentVertexBufferBindings = state.vertexBuffers;
             commandList->m_CurrentIndexBufferBinding = state.indexBuffer;
 
-            commandList->m_CurrentVertexBuffers.resize(state.vertexBuffers.size());
-            for (size_t i = 0; i < state.vertexBuffers.size(); i++)
+            commandList->m_CurrentVertexBuffers.resize(state.vertexBuffers.size);
+            for (size_t i = 0; i < state.vertexBuffers.size; i++)
             {
                 commandList->m_CurrentVertexBuffers[i] = state.vertexBuffers[i].buffer;
             }

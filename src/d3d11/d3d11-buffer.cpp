@@ -120,7 +120,7 @@ namespace nvrhi
         if (FAILED(res))
         {
             const StringView debugName = utils::DebugNameToString(d.debugName);
-            device->m_Context.errorf("CreataeBuffer call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+            device->m_Context.errorf("CreataeBuffer call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             return nullptr;
         }
 
@@ -157,7 +157,7 @@ namespace nvrhi
             if (FAILED(res))
             {
                 const StringView debugName = utils::DebugNameToString(buffer->desc.debugName);
-                commandList->m_Context.errorf("Map call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+                commandList->m_Context.errorf("Map call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return;
             }
 
@@ -319,7 +319,7 @@ namespace nvrhi
         if (FAILED(res))
         {
             const StringView debugName = utils::DebugNameToString(desc.debugName);
-            m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+            m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return srv;
@@ -379,7 +379,7 @@ namespace nvrhi
         if (FAILED(res))
         {
             const StringView debugName = utils::DebugNameToString(desc.debugName);
-            m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+            m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return uav;

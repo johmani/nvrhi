@@ -117,7 +117,7 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
     for (uint32 n = 0; n < numConstants; n++)
     {
         const char* separator = n + 1 < numConstants ? " " : "";
-        permutation = PushFormat(scratch, "%.*s%s=%s%s", int(permutation.size()), permutation.data(), constants[n].name, constants[n].value, separator);
+        permutation = PushFormat(scratch, "%.*s%s=%s%s", int(permutation.size), permutation.data, constants[n].name, constants[n].value, separator);
     }
 
     while (blobSize > sizeof(ShaderBlobEntry))
@@ -132,7 +132,7 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
 
         const char* entryPermutation = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry);
 
-        if ((header->permutationSize == permutation.size()) && ((permutation.size() == 0) || (memcmp(entryPermutation, permutation.data(), permutation.size()) == 0)))
+        if ((header->permutationSize == permutation.size) && ((permutation.size == 0) || (memcmp(entryPermutation, permutation.data, permutation.size) == 0)))
         {
             const char* binary = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry) + header->permutationSize;
 
@@ -192,7 +192,7 @@ StringView FormatShaderNotFoundMessage(Arena* arena, const void* blob, size_t bl
     ArenaArray<char> message;
     ArenaArrayInit(message, "shaderMessage");
 
-    auto Append = [&message](StringView text) { ArenaArrayAppend(message, text.data(), text.size()); };
+    auto Append = [&message](StringView text) { ArenaArrayAppend(message, text.data, text.size); };
 
     Append("Couldn't find the required shader permutation in the blob, or the blob is corrupted.\n");
     Append("Required permutation key: \n");
@@ -246,12 +246,12 @@ bool WritePermutation(
     size_t binarySize)
 {
     ShaderBlobEntry binaryEntry{};
-    binaryEntry.permutationSize = (uint32)permutationKey.size();
+    binaryEntry.permutationSize = (uint32)permutationKey.size;
     binaryEntry.dataSize = (uint32)binarySize;
 
     bool success;
     success = write(&binaryEntry, sizeof(binaryEntry), context);
-    success &= write(permutationKey.data(), binaryEntry.permutationSize, context);
+    success &= write(permutationKey.data, binaryEntry.permutationSize, context);
     success &= write(binary, binarySize, context);
     return success;
 }

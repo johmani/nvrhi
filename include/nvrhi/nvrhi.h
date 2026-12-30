@@ -1220,8 +1220,8 @@ namespace nvrhi
 
         static bool formatsEqual(const StaticArray<Format, c_MaxRenderTargets>& a, const StaticArray<Format, c_MaxRenderTargets>& b)
         {
-            if (a.size() != b.size()) return false;
-            for (size_t i = 0; i < a.size(); i++) if (a[i] != b[i]) return false;
+            if (a.size != b.size) return false;
+            for (size_t i = 0; i < a.size; i++) if (a[i] != b[i]) return false;
             return true;
         }
     };

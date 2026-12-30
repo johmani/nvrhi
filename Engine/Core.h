@@ -669,13 +669,13 @@ namespace Core {
             {
                 ArenaScope scratch(ScratchBegin());
                 const char* extension = decorations ? c_SharedLibExtension : "";
-                StringView finalPath = PushFormat(scratch, "%.*s%s", (int)filePath.size(), filePath.data(), extension);
+                StringView finalPath = PushFormat(scratch, "%.*s%s", (int)filePath.size, filePath.data, extension);
 
-                handle = Open(finalPath.data());
+                handle = Open(finalPath.data);
                 if (!handle)
                 {
                     StringView error = GetError(scratch);
-                    LOG_ERROR("SharedLib : Could not load library %s : %s", finalPath.data(), error.data());
+                    LOG_ERROR("SharedLib : Could not load library %s : %s", finalPath.data, error.data);
                 }
             }
 
@@ -694,7 +694,7 @@ namespace Core {
                 {
                     ArenaScope scratch(ScratchBegin());
                     StringView error = GetError(scratch);
-                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol %s : %s", symbolName, error.data());
+                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol %s : %s", symbolName, error.data);
                 }
 
                 return symbol;

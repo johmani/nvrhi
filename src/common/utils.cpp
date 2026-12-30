@@ -287,16 +287,16 @@ namespace nvrhi::utils
             TextureDimensionToString(desc.dimension), getFormatInfo(desc.format).name, desc.width);
 
         if (desc.dimension >= TextureDimension::Texture2D)
-            name = PushFormat(scratch, "%s, Height = %u", name.data(), desc.height);
+            name = PushFormat(scratch, "%s, Height = %u", name.data, desc.height);
 
         if (desc.dimension == TextureDimension::Texture3D)
-            name = PushFormat(scratch, "%s, Depth = %u", name.data(), desc.depth);
+            name = PushFormat(scratch, "%s, Depth = %u", name.data, desc.depth);
 
         if (desc.dimension == TextureDimension::Texture1DArray ||
             desc.dimension == TextureDimension::Texture2DArray ||
             desc.dimension == TextureDimension::TextureCubeArray ||
             desc.dimension == TextureDimension::Texture2DMSArray)
-            name = PushFormat(scratch, "%s, ArraySize = %u", name.data(), desc.arraySize);
+            name = PushFormat(scratch, "%s, ArraySize = %u", name.data, desc.arraySize);
 
         if (desc.dimension == TextureDimension::Texture1D ||
             desc.dimension == TextureDimension::Texture1DArray ||
@@ -304,17 +304,17 @@ namespace nvrhi::utils
             desc.dimension == TextureDimension::Texture2DArray ||
             desc.dimension == TextureDimension::TextureCube ||
             desc.dimension == TextureDimension::TextureCubeArray)
-            name = PushFormat(scratch, "%s, MipLevels = %u", name.data(), desc.mipLevels);
+            name = PushFormat(scratch, "%s, MipLevels = %u", name.data, desc.mipLevels);
 
         if (desc.dimension == TextureDimension::Texture2DMS ||
             desc.dimension == TextureDimension::Texture2DMSArray)
-            name = PushFormat(scratch, "%s, SampleCount = %u, SampleQuality = %u", name.data(), desc.sampleCount, desc.sampleQuality);
+            name = PushFormat(scratch, "%s, SampleCount = %u, SampleQuality = %u", name.data, desc.sampleCount, desc.sampleQuality);
 
         const char* isRenderTarget = desc.isRenderTarget ? ", IsRenderTarget" : "";
         const char* isUAV = desc.isUAV ? ", IsUAV" : "";
         const char* isTypeless = desc.isTypeless ? ", IsTypeless" : "";
 
-        return PushFormat(arena, "%s%s%s%s)", name.data(), isRenderTarget, isUAV, isTypeless);
+        return PushFormat(arena, "%s%s%s%s)", name.data, isRenderTarget, isUAV, isTypeless);
     }
 
     StringView GenerateBufferDebugName(Arena* arena, const BufferDesc& desc)
@@ -323,13 +323,13 @@ namespace nvrhi::utils
         StringView name = PushFormat(scratch, "Unnamed Buffer (ByteSize = %llu", (unsigned long long)desc.byteSize);
 
         if (desc.format != Format::UNKNOWN)
-            name = PushFormat(scratch, "%s, Format = %s", name.data(), getFormatInfo(desc.format).name);
+            name = PushFormat(scratch, "%s, Format = %s", name.data, getFormatInfo(desc.format).name);
 
         if (desc.structStride > 0)
-            name = PushFormat(scratch, "%s, StructStride = %u", name.data(), desc.structStride);
+            name = PushFormat(scratch, "%s, StructStride = %u", name.data, desc.structStride);
 
         if (desc.isVolatile)
-            name = PushFormat(scratch, "%s, IsVolatile, MaxVersions = %u", name.data(), desc.maxVersions);
+            name = PushFormat(scratch, "%s, IsVolatile, MaxVersions = %u", name.data, desc.maxVersions);
 
         const char* canHaveUAVs = desc.canHaveUAVs ? ", CanHaveUAVs" : "";
         const char* canHaveTypedViews = desc.canHaveTypedViews ? ", CanHaveTypedViews" : "";
@@ -342,7 +342,7 @@ namespace nvrhi::utils
         const char* isAccelStructStorage = desc.isAccelStructStorage ? ", IsAccelStructStorage" : "";
         const char* isShaderBindingTable = desc.isShaderBindingTable ? ", IsShaderBindingTable" : "";
 
-        return PushFormat(arena, "%s%s%s%s%s%s%s%s%s%s%s)", name.data(), canHaveUAVs, canHaveTypedViews, canHaveRawViews, isVertexBuffer, isIndexBuffer, isConstantBuffer, isDrawIndirectArgs, isAccelStructBuildInput, isAccelStructStorage, isShaderBindingTable);
+        return PushFormat(arena, "%s%s%s%s%s%s%s%s%s%s%s)", name.data, canHaveUAVs, canHaveTypedViews, canHaveRawViews, isVertexBuffer, isIndexBuffer, isConstantBuffer, isDrawIndirectArgs, isAccelStructBuildInput, isAccelStructStorage, isShaderBindingTable);
     }
 
     void NotImplemented()

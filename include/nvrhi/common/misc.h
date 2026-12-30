@@ -33,10 +33,10 @@ namespace nvrhi
 
     template<typename T, typename U> [[nodiscard]] bool arraysAreDifferent(const T& a, const U& b)
     {
-        if (a.size() != b.size())
+        if (a.size != b.size)
             return true;
 
-        for (uint32 i = 0; i < uint32(a.size()); i++)
+        for (uint32 i = 0; i < uint32(a.size); i++)
         {
             if (a[i] != b[i])
                 return true;
@@ -47,14 +47,14 @@ namespace nvrhi
 
     template<typename T, typename U> [[nodiscard]] uint32 arrayDifferenceMask(const T& a, const U& b)
     {
-        ASSERT(a.size() <= 32);
-        ASSERT(b.size() <= 32);
+        ASSERT(a.size <= 32);
+        ASSERT(b.size <= 32);
 
-        if (a.size() != b.size())
+        if (a.size != b.size)
             return ~0u;
 
         uint32 mask = 0;
-        for (uint32 i = 0; i < uint32(a.size()); i++)
+        for (uint32 i = 0; i < uint32(a.size); i++)
         {
             if (a[i] != b[i])
                 mask |= (1 << i);

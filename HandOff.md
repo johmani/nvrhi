@@ -126,11 +126,23 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 2. Only when `core.h` changes: build & run tests of the new code on Linux with `-std=c++20 -Wall -Wextra -fsanitize=address,undefined` (using a temporary stand-in platform file, not committed).
 3. Verify the patch applies cleanly on top of the stated base commit (`git apply --check` on a fresh clone).
 
-### Every step on Windows (by the user)
-1. `ThirdParty\premake\premake5.exe amalgamate`, then `ThirdParty\premake\premake5.exe vs2022`.
-2. MSVC `Debug` and `Dist` with `NoCRT = true` and `false` (toggle `NoCRT` in root `premake5.lua`).
-3. `FeatureTest` passes (exit code is failure count; `-quiet` skips message box).
-4. `Triangle`, `SpinningCube`, `Tiny2D`, and `DeferredRenderer` draw, resize, and exit with no device leak message.
+### Every step on Windows
+1. Build with `Scripts\generate.bat` (runs `amalgamate` for `Libs/nvrhi.h` + `Libs/engine.h`, `premake5 vs2022`, and `MSBuild`, then prints exe sizes):
+   ```powershell
+   Scripts\generate.bat build --config=Debug
+   Scripts\generate.bat build --config=Dist
+   ```
+   Optional: `--target=FeatureTest` builds a single project (`Build\<Name>.vcxproj`); valid configs are `Debug`, `Release` (default), `Profile`, `Dist`. Toggle `NoCRT` in root `premake5.lua` (`true` = no CRT, `false` = static CRT) and rebuild both `Debug` and `Dist`.
+2. Run `FeatureTest` and check its exit code (failure count; `-quiet` skips the message box). Because it is a GUI-subsystem exe, wait on it in PowerShell:
+   ```powershell
+   (Start-Process .\Build\Windows-x86_64\Debug\Bin\FeatureTest.exe -ArgumentList "-quiet" -Wait -PassThru -NoNewWindow).ExitCode
+   (Start-Process .\Build\Windows-x86_64\Dist\Bin\FeatureTest.exe -ArgumentList "-quiet" -Wait -PassThru -NoNewWindow).ExitCode
+   ```
+3. Run `Triangle`, `SpinningCube`, `Tiny2D`, and `DeferredRenderer` to confirm they draw, resize, and exit with no device leak message.
+
+### AST refactoring helper (`Scripts/refactor-ast.py`)
+- Requires `pip install libclang` (bundles `libclang.dll`; auto-detects VS/MSVC and Windows SDK via `vswhere.exe`).
+- Dry-run by default: `check`, `find <Owner> <member>`, `rename-member <Owner> <old> <new> [--apply]`, `getter-to-field <Owner> <getter> <field> [--apply]`. Never edits `Libs/nvrhi.h` or `Libs/engine.h`; review `git diff` for macros/uninstantiated templates and re-run `premake5 amalgamate` after edits.
 
 ## 5. Current plan: arena migration (steps 55–63)
 

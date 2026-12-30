@@ -33,7 +33,7 @@ namespace nvrhi::d3d11
         // the callback needs a terminator, which a view may not have
         ArenaScope scratch(ScratchBegin());
         const StringView text = PushString(scratch, message);
-        sendMessage(messageCallback, MessageSeverity::Error, text.data());
+        sendMessage(messageCallback, MessageSeverity::Error, text.data);
     }
 
     void Context::errorf(const char* fmt, ...) const
@@ -43,12 +43,12 @@ namespace nvrhi::d3d11
         va_start(args, fmt);
         const StringView text = PushFormatV(scratch, fmt, args);
         va_end(args);
-        sendMessage(messageCallback, MessageSeverity::Error, text.data());
+        sendMessage(messageCallback, MessageSeverity::Error, text.data);
     }
 
     void SetDebugName(ID3D11DeviceChild* pObject, StringView name)
     {
-        D3D_SET_OBJECT_NAME_N_A(pObject, UINT(name.size()), name.data());
+        D3D_SET_OBJECT_NAME_N_A(pObject, UINT(name.size), name.data);
     }
 
     DeviceHandle createDevice(const DeviceDesc& desc)

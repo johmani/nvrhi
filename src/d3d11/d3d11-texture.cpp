@@ -129,7 +129,7 @@ namespace nvrhi
             if (FAILED(res))
             {
                 const StringView debugName = utils::DebugNameToString(d.debugName);
-                m_Context.errorf("CreateTexture1D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+                m_Context.errorf("CreateTexture1D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return nullptr;
             }
 
@@ -165,7 +165,7 @@ namespace nvrhi
             if (FAILED(res))
             {
                 const StringView debugName = utils::DebugNameToString(d.debugName);
-                m_Context.errorf("CreateTexture2D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+                m_Context.errorf("CreateTexture2D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return nullptr;
             }
 
@@ -191,7 +191,7 @@ namespace nvrhi
             if (FAILED(res))
             {
                 const StringView debugName = utils::DebugNameToString(d.debugName);
-                m_Context.errorf("CreateTexture3D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+                m_Context.errorf("CreateTexture3D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return nullptr;
             }
 
@@ -613,7 +613,7 @@ namespace nvrhi
             default: {
                 const StringView debugName = utils::DebugNameToString(desc.debugName);
                 const char* dimension = utils::TextureDimensionToString(desc.dimension);
-                m_Context.errorf("Texture %.*s has unsupported dimension for SRV: %s", int(debugName.size()), debugName.data(), dimension);
+                m_Context.errorf("Texture %.*s has unsupported dimension for SRV: %s", int(debugName.size), debugName.data, dimension);
                 return nullptr;
             }
             }
@@ -622,7 +622,7 @@ namespace nvrhi
             if (FAILED(res))
             {
                 const StringView debugName = utils::DebugNameToString(desc.debugName);
-                m_Context.errorf("CreateShaderResourceView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+                m_Context.errorf("CreateShaderResourceView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             }
         }
         return srvPtr;
@@ -695,7 +695,7 @@ namespace nvrhi
             default: {
                 const StringView debugName = utils::DebugNameToString(desc.debugName);
                 const char* dimension = utils::TextureDimensionToString(desc.dimension);
-                m_Context.errorf("Texture %.*s has unsupported dimension for RTV: %s", int(debugName.size()), debugName.data(), dimension);
+                m_Context.errorf("Texture %.*s has unsupported dimension for RTV: %s", int(debugName.size), debugName.data, dimension);
                 return nullptr;
             }
             }
@@ -704,7 +704,7 @@ namespace nvrhi
             if (FAILED(res))
             {
                 const StringView debugName = utils::DebugNameToString(desc.debugName);
-                m_Context.errorf("CreateRenderTargetView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+                m_Context.errorf("CreateRenderTargetView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             }
         }
         return rtvPtr;
@@ -775,7 +775,7 @@ namespace nvrhi
             default: {
                 const StringView debugName = utils::DebugNameToString(desc.debugName);
                 const char* dimension = utils::TextureDimensionToString(desc.dimension);
-                m_Context.errorf("Texture %.*s has unsupported dimension for DSV: %s", int(debugName.size()), debugName.data(), dimension);
+                m_Context.errorf("Texture %.*s has unsupported dimension for DSV: %s", int(debugName.size), debugName.data, dimension);
                 return nullptr;
             }
             }
@@ -784,7 +784,7 @@ namespace nvrhi
             if (FAILED(res))
             {
                 const StringView debugName = utils::DebugNameToString(desc.debugName);
-                m_Context.errorf("CreateDepthStencilView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+                m_Context.errorf("CreateDepthStencilView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             }
         }
         return dsvPtr;
@@ -843,7 +843,7 @@ namespace nvrhi
             default: {
                 const StringView debugName = utils::DebugNameToString(desc.debugName);
                 const char* dimension = utils::TextureDimensionToString(desc.dimension);
-                m_Context.errorf("Texture %.*s has unsupported dimension for UAV: %s", int(debugName.size()), debugName.data(), dimension);
+                m_Context.errorf("Texture %.*s has unsupported dimension for UAV: %s", int(debugName.size), debugName.data, dimension);
                 return nullptr;
             }
             }
@@ -852,7 +852,7 @@ namespace nvrhi
             if (FAILED(res))
             {
                 const StringView debugName = utils::DebugNameToString(desc.debugName);
-                m_Context.errorf("CreateUnorderedAccessView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
+                m_Context.errorf("CreateUnorderedAccessView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             }
         }
         return uavPtr;

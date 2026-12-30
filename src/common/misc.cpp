@@ -140,7 +140,7 @@ namespace nvrhi
     
     FramebufferInfo::FramebufferInfo(const FramebufferDesc& desc)
     {
-        for (size_t i = 0; i < desc.colorAttachments.size(); i++)
+        for (size_t i = 0; i < desc.colorAttachments.size; i++)
         {
             const FramebufferAttachment& attachment = desc.colorAttachments[i];
             colorFormats.push_back(attachment.format == Format::UNKNOWN && attachment.texture ? getDesc(attachment.texture).format : attachment.format);

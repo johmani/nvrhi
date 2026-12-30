@@ -1029,7 +1029,7 @@ struct InstancedPass
 			psoDesc.renderState.rasterState.antialiasedLineEnable = true;
 
 			const nvrhi::FramebufferDesc& fbDesc = nvrhi::getDesc(fb);
-			for (uint32 i = 0; i < fbDesc.colorAttachments.size(); i++)
+			for (uint32 i = 0; i < fbDesc.colorAttachments.size; i++)
 			{
 				const nvrhi::TextureDesc& texDesc = nvrhi::getDesc(fbDesc.colorAttachments[i].texture);
 				const nvrhi::FormatInfo& formatInfo = nvrhi::getFormatInfo(texDesc.format);

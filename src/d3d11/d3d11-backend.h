@@ -127,11 +127,11 @@ namespace nvrhi::d3d11
     inline StringView CopyString(char*& cursor, StringView text)
     {
         char* copy = cursor;
-        if (text.size())
-            memcpy(copy, text.data(), text.size());
-        copy[text.size()] = 0;
-        cursor += text.size() + 1;
-        return StringView(copy, text.size());
+        if (text.size)
+            memcpy(copy, text.data, text.size);
+        copy[text.size] = 0;
+        cursor += text.size + 1;
+        return StringView(copy, text.size);
     }
 
     // The views of one texture or buffer. A list on the heap, because it dies with its resource
@@ -474,7 +474,7 @@ namespace nvrhi
     template <typename T, typename TDesc>
     T* NewNamedResource(const d3d11::Context& context, const TDesc& desc)
     {
-        const size_t size = sizeof(T) + desc.debugName.size() + 1;
+        const size_t size = sizeof(T) + desc.debugName.size + 1;
         void* memory = operator new(size);
         T* resource = new (PlacementTag{}, memory) T(context);
         char* strings = (char*)(resource + 1);

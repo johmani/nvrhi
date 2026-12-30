@@ -120,7 +120,7 @@ bool Core::FileSystem::Open(StringView path)
 
     ArenaScope scratch(ScratchBegin());
     const StringView file = PushString(scratch, path);
-    const char* args[] { "xdg-open", file.data(), NULL };
+    const char* args[] { "xdg-open", file.data, NULL };
     pid_t pid = fork();
     if (pid < 0)
         return false;
@@ -143,7 +143,7 @@ Core::FileSystem::PathType Core::FileSystem::GetPathType(StringView path)
     ArenaScope scratch(ScratchBegin());
     const StringView file = PushString(scratch, path);
     struct stat info;
-    if (lstat(file.data(), &info) != 0)
+    if (lstat(file.data, &info) != 0)
         return PathType_None;
 
     if (S_ISLNK(info.st_mode))
@@ -157,7 +157,7 @@ bool Core::FileSystem::Exists(StringView path)
     ArenaScope scratch(ScratchBegin());
     const StringView file = PushString(scratch, path);
     struct stat info;
-    return stat(file.data(), &info) == 0;
+    return stat(file.data, &info) == 0;
 }
 
 bool Core::FileSystem::IsDirectory(StringView path)
@@ -165,7 +165,7 @@ bool Core::FileSystem::IsDirectory(StringView path)
     ArenaScope scratch(ScratchBegin());
     const StringView file = PushString(scratch, path);
     struct stat info;
-    return stat(file.data(), &info) == 0 && S_ISDIR(info.st_mode);
+    return stat(file.data, &info) == 0 && S_ISDIR(info.st_mode);
 }
 
 bool Core::FileSystem::ListDirectory(Arena* arena, StringView path, Slice<StringView>& names)
@@ -174,7 +174,7 @@ bool Core::FileSystem::ListDirectory(Arena* arena, StringView path, Slice<String
 
     ArenaScope scratch(ScratchBegin(arena));
     StringView directory = PushString(scratch, path);
-    DIR* stream = opendir(directory.data());
+    DIR* stream = opendir(directory.data);
     if (!stream)
         return false;
 
@@ -197,7 +197,7 @@ bool Core::FileSystem::MakeDirectory(StringView path)
 {
     ArenaScope scratch(ScratchBegin());
     const StringView directory = PushString(scratch, path);
-    if (mkdir(directory.data(), 0777) == 0)
+    if (mkdir(directory.data, 0777) == 0)
         return true;
 
     return errno == EEXIST && IsDirectory(path);
@@ -207,7 +207,7 @@ bool Core::FileSystem::RemovePath(StringView path)
 {
     ArenaScope scratch(ScratchBegin());
     const StringView file = PushString(scratch, path);
-    return remove(file.data()) == 0;
+    return remove(file.data) == 0;
 }
 
 bool Core::FileSystem::CopySingleFile(StringView from, StringView to, bool overwrite)
@@ -216,7 +216,7 @@ bool Core::FileSystem::CopySingleFile(StringView from, StringView to, bool overw
     const StringView source = PushString(scratch, from);
     const StringView destination = PushString(scratch, to);
 
-    int input = open(source.data(), O_RDONLY | O_CLOEXEC);
+    int input = open(source.data, O_RDONLY | O_CLOEXEC);
     if (input < 0)
         return false;
 
@@ -224,7 +224,7 @@ bool Core::FileSystem::CopySingleFile(StringView from, StringView to, bool overw
     bool result = fstat(input, &sourceInfo) == 0;
 
     // truncating the destination would destroy the source if both are the same file
-    if (result && stat(destination.data(), &destinationInfo) == 0)
+    if (result && stat(destination.data, &destinationInfo) == 0)
     {
         if (sourceInfo.st_dev == destinationInfo.st_dev && sourceInfo.st_ino == destinationInfo.st_ino)
         {
@@ -237,7 +237,7 @@ bool Core::FileSystem::CopySingleFile(StringView from, StringView to, bool overw
     if (result)
     {
         int flags = O_WRONLY | O_CREAT | O_CLOEXEC | (overwrite ? O_TRUNC : O_EXCL);
-        output = open(destination.data(), flags, sourceInfo.st_mode & 0777);
+        output = open(destination.data, flags, sourceInfo.st_mode & 0777);
         result = output >= 0;
     }
 
@@ -261,10 +261,10 @@ bool Core::FileSystem::Rename(StringView oldPath, StringView newPath)
     ArenaScope scratch(ScratchBegin());
     const StringView from = PushString(scratch, oldPath);
     const StringView to = PushString(scratch, newPath);
-    if (rename(from.data(), to.data()) == 0)
+    if (rename(from.data, to.data) == 0)
         return true;
 
-    LOG_ERROR("Failed to rename %s to %s, error %u", from.data(), to.data(), LastError());
+    LOG_ERROR("Failed to rename %s to %s, error %u", from.data, to.data, LastError());
     return false;
 }
 
@@ -272,10 +272,10 @@ bool Core::FileSystem::SetWorkingDirectory(StringView path)
 {
     ArenaScope scratch(ScratchBegin());
     const StringView directory = PushString(scratch, path);
-    if (chdir(directory.data()) == 0)
+    if (chdir(directory.data) == 0)
         return true;
 
-    LOG_ERROR("Failed to set working directory %s, error %u", directory.data(), LastError());
+    LOG_ERROR("Failed to set working directory %s, error %u", directory.data, LastError());
     return false;
 }
 
@@ -283,14 +283,14 @@ void* Core::FileSystem::OpenForRead(StringView path)
 {
     ArenaScope scratch(ScratchBegin());
     const StringView file = PushString(scratch, path);
-    return ToHandle(open(file.data(), O_RDONLY | O_CLOEXEC));
+    return ToHandle(open(file.data, O_RDONLY | O_CLOEXEC));
 }
 
 void* Core::FileSystem::OpenForWrite(StringView path)
 {
     ArenaScope scratch(ScratchBegin());
     const StringView file = PushString(scratch, path);
-    return ToHandle(open(file.data(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666));
+    return ToHandle(open(file.data, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666));
 }
 
 void* Core::FileSystem::StandardOutput()

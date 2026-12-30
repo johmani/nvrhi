@@ -599,17 +599,17 @@ struct StaticArray
     typedef const T* const_iterator;
 
     StaticArray()
-        : current_size(0)
+        : size(0)
     { }
 
-    StaticArray(size_t size)
-        : current_size(size)
+    StaticArray(size_t count)
+        : size(count)
     {
-        ASSERT(size <= max_elements);
+        ASSERT(count <= max_elements);
     }
 
     StaticArray(std::initializer_list<T> il)
-        : current_size(0)
+        : size(0)
     {
         for(auto i : il)
             push_back(i);
@@ -617,97 +617,93 @@ struct StaticArray
 
     reference operator[] (size_type pos)
     {
-        ASSERT(pos < current_size);
-        return m_data[pos];
+        ASSERT(pos < size);
+        return data[pos];
     }
 
     const_reference operator[] (size_type pos) const
     {
-        ASSERT(pos < current_size);
-        return m_data[pos];
+        ASSERT(pos < size);
+        return data[pos];
     }
 
-    reference front() noexcept                  { return m_data[0]; }
-    const_reference front() const noexcept      { return m_data[0]; }
-    reference back() noexcept                   { return m_data[current_size - 1]; }
-    const_reference back() const noexcept       { return m_data[current_size - 1]; }
+    reference front() noexcept                  { return data[0]; }
+    const_reference front() const noexcept      { return data[0]; }
+    reference back() noexcept                   { return data[size - 1]; }
+    const_reference back() const noexcept       { return data[size - 1]; }
 
-    pointer data() noexcept                     { return m_data; }
-    const_pointer data() const noexcept         { return m_data; }
-    iterator begin() noexcept                   { return m_data; }
-    const_iterator begin() const noexcept       { return m_data; }
-    const_iterator cbegin() const noexcept      { return m_data; }
-    iterator end() noexcept                     { return m_data + current_size; }
-    const_iterator end() const noexcept         { return m_data + current_size; }
-    const_iterator cend() const noexcept        { return m_data + current_size; }
+    iterator begin() noexcept                   { return data; }
+    const_iterator begin() const noexcept       { return data; }
+    const_iterator cbegin() const noexcept      { return data; }
+    iterator end() noexcept                     { return data + size; }
+    const_iterator end() const noexcept         { return data + size; }
+    const_iterator cend() const noexcept        { return data + size; }
 
-    bool empty() const noexcept                 { return current_size == 0; }
-    size_t size() const noexcept                { return current_size; }
+    bool empty() const noexcept                 { return size == 0; }
     constexpr size_t max_size() const noexcept  { return max_elements; }
 
     void fill(const T& value) noexcept
     {
         for (size_type i = 0; i < max_elements; i++)
-            m_data[i] = value;
-        current_size = max_elements;
+            data[i] = value;
+        size = max_elements;
     }
 
     void swap(StaticArray& other) noexcept
     {
         for (size_type i = 0; i < max_elements; i++)
-            ::swap(m_data[i], other.m_data[i]);
-        ::swap(current_size, other.current_size);
+            ::swap(data[i], other.data[i]);
+        ::swap(size, other.size);
     }
 
     void push_back(const T& value) noexcept
     {
-        ASSERT(current_size < max_elements);
-        *(data() + current_size) = value;
-        current_size++;
+        ASSERT(size < max_elements);
+        *(data + size) = value;
+        size++;
     }
 
     void push_back(T&& value) noexcept
     {
-        ASSERT(current_size < max_elements);
-        *(data() + current_size) = ::move(value);
-        current_size++;
+        ASSERT(size < max_elements);
+        *(data + size) = ::move(value);
+        size++;
     }
 
     void pop_back() noexcept
     {
-        ASSERT(current_size > 0);
-        current_size--;
+        ASSERT(size > 0);
+        size--;
     }
 
     void resize(size_type new_size) noexcept
     {
         ASSERT(new_size <= max_elements);
 
-        if (current_size > new_size)
+        if (size > new_size)
         {
-            for (size_type i = new_size; i < current_size; i++)
-                *(data() + i) = T{};
+            for (size_type i = new_size; i < size; i++)
+                *(data + i) = T{};
         }
         else
         {
-            for (size_type i = current_size; i < new_size; i++)
-                *(data() + i) = T{};
+            for (size_type i = size; i < new_size; i++)
+                *(data + i) = T{};
         }
 
-        current_size = new_size;
+        size = new_size;
     }
 
     reference emplace_back() noexcept
     {
-        ASSERT(current_size < max_elements);
-        ++current_size;
+        ASSERT(size < max_elements);
+        ++size;
         back() = T{};
         return back();
     }
 
-private:
-    T m_data[N] = {};
-    size_type current_size = 0;
+    T data[N] = {};
+    size_type size = 0;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -1023,7 +1019,7 @@ struct PCG32
 // String and formatting
 //////////////////////////////////////////////////////////////////////////
 
-// Non-owning, not null-terminated. Print with "%.*s", (int)v.size(), v.data()
+// Non-owning, not null-terminated. Print with "%.*s", (int)v.size, v.data
 // wcslen / wcsnlen without the C runtime
 inline size_t wideLength(const wchar_t* s, size_t maxLength = size_t(-1))
 {
@@ -1037,29 +1033,27 @@ struct StringView
 {
     static constexpr size_t npos = (size_t)-1;
 
-    const char* m_data = nullptr;
-    size_t m_size = 0;
+    const char* data = nullptr;
+    size_t size = 0;
 
     StringView() {}
-    StringView(const char* s) : m_data(s), m_size(s ? strlen(s) : 0) {}
-    StringView(const char* s, size_t n) : m_data(s), m_size(n) { ASSERT(s || n == 0); }
+    StringView(const char* s) : data(s), size(s ? strlen(s) : 0) {}
+    StringView(const char* s, size_t n) : data(s), size(n) { ASSERT(s || n == 0); }
 
-    const char* data() const { return m_data; }
-    size_t size() const { return m_size; }
-    bool empty() const { return m_size == 0; }
-    const char* begin() const { return m_data; }
-    const char* end() const { return m_data + m_size; }
-    char front() const { ASSERT(m_size > 0); return m_data[0]; }
-    char back() const { ASSERT(m_size > 0); return m_data[m_size - 1]; }
-    char operator[](size_t i) const { ASSERT(i < m_size); return m_data[i]; }
+    bool empty() const { return size == 0; }
+    const char* begin() const { return data; }
+    const char* end() const { return data + size; }
+    char front() const { ASSERT(size > 0); return data[0]; }
+    char back() const { ASSERT(size > 0); return data[size - 1]; }
+    char operator[](size_t i) const { ASSERT(i < size); return data[i]; }
 
     // pos and n are clamped to the view
     StringView substr(size_t pos, size_t n = npos) const
     {
-        if (pos > m_size)
-            pos = m_size;
-        size_t rest = m_size - pos;
-        return StringView(m_data ? m_data + pos : nullptr, n < rest ? n : rest);
+        if (pos > size)
+            pos = size;
+        size_t rest = size - pos;
+        return StringView(data ? data + pos : nullptr, n < rest ? n : rest);
     }
 
     size_t find(char c, size_t pos = 0) const;
@@ -1068,10 +1062,10 @@ struct StringView
 
     size_t rfind(char c) const;
 
-    bool starts_with(StringView v) const { return substr(0, v.m_size) == v; }
-    bool ends_with(StringView v) const { return v.m_size <= m_size && substr(m_size - v.m_size) == v; }
+    bool starts_with(StringView v) const { return substr(0, v.size) == v; }
+    bool ends_with(StringView v) const { return v.size <= size && substr(size - v.size) == v; }
 
-    friend bool operator==(StringView a, StringView b) { return a.m_size == b.m_size && (a.m_size == 0 || memcmp(a.m_data, b.m_data, a.m_size) == 0); }
+    friend bool operator==(StringView a, StringView b) { return a.size == b.size && (a.size == 0 || memcmp(a.data, b.data, a.size) == 0); }
     friend bool operator!=(StringView a, StringView b) { return !(a == b); }
 };
 

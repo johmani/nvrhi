@@ -64,8 +64,8 @@ namespace nvrhi
         {
             commandList->m_CurrentComputePipeline = pso;
 
-            commandList->m_CurrentBindings.resize(state.bindings.size());
-            for (size_t i = 0; i < state.bindings.size(); i++)
+            commandList->m_CurrentBindings.resize(state.bindings.size);
+            for (size_t i = 0; i < state.bindings.size; i++)
             {
                 commandList->m_CurrentBindings[i] = state.bindings[i];
             }

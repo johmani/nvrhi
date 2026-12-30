@@ -76,17 +76,17 @@ namespace Core {
         StringView time = PushFormat(scratch, "%02d:%02d:%02d", now.tm_hour, now.tm_min, now.tm_sec);
 #endif
 
-        StringView console = PushFormat(scratch, "%s[%s] %s: %s\033[0m%s", colors[level], time.data(), name, s, c_NewLine);
-        StringView line = PushFormat(scratch, "[%s] [%s] %s: %s%s", time.data(), levels[level], name, s, c_NewLine);
+        StringView console = PushFormat(scratch, "%s[%s] %s: %s\033[0m%s", colors[level], time.data, name, s, c_NewLine);
+        StringView line = PushFormat(scratch, "[%s] [%s] %s: %s%s", time.data, levels[level], name, s, c_NewLine);
 
         LockGuard lock(s_Mutex);
 
         void* output = FileSystem::StandardOutput();
         if (output)
-            FileSystem::WriteToFile(output, console.data(), console.size());
+            FileSystem::WriteToFile(output, console.data, console.size);
 
         if (s_File)
-            FileSystem::WriteToFile(s_File, line.data(), line.size());
+            FileSystem::WriteToFile(s_File, line.data, line.size);
     }
 
     void Log::Init(StringView client)
@@ -100,8 +100,8 @@ namespace Core {
         s_File = FileSystem::OpenForWrite(client);
         const StringView stem = pathStem(client);
         const size_t capacity = sizeof(s_ClientName) - 1;
-        const size_t length = stem.size() < capacity ? stem.size() : capacity;
-        memcpy(s_ClientName, stem.data(), length);
+        const size_t length = stem.size < capacity ? stem.size : capacity;
+        memcpy(s_ClientName, stem.data, length);
         s_ClientName[length] = 0;
     }
 
@@ -527,7 +527,7 @@ namespace Core {
         Log::Init(applicationDesc.logFile);
 #endif
 
-        LOG_INFO("Creat Application [%s]", applicationDesc.windowDesc.title.data());
+        LOG_INFO("Creat Application [%s]", applicationDesc.windowDesc.title.data);
 
         s_Instance = this;
         
@@ -741,7 +741,7 @@ namespace Core {
 
     nvrhi::Framebuffer* SwapChain::GetFramebuffer(uint32 index)
     {
-        if (index < swapChainFramebuffers.size())
+        if (index < swapChainFramebuffers.size)
             return swapChainFramebuffers[index];
 
         return nullptr;
@@ -760,7 +760,7 @@ namespace Core {
             auto& c = GetAppContext();
             auto& managers = c.managers;
 
-            if (managers.size() == managers.max_size())
+            if (managers.size == managers.max_size())
             {
                 LOG_ERROR("Too many device managers");
                 return nullptr;
@@ -799,7 +799,7 @@ namespace Core {
         {
             auto& managers = GetAppContext().managers;
 
-            if (index < managers.size())
+            if (index < managers.size)
                 return managers[index];
 
             return nullptr;
@@ -809,7 +809,7 @@ namespace Core {
         {
             auto& managers = GetAppContext().managers;
 
-            if (index < managers.size())
+            if (index < managers.size)
                 return managers[index]->GetDevice();
 
             return {};
@@ -855,7 +855,7 @@ namespace Core {
             if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants, constantCount, &permutationBytecode, &permutationSize))
             {
                 const StringView message = ShaderMake::FormatShaderNotFoundMessage(scratch, buffer.data, buffer.size, constants, constantCount);
-                LOG_ERROR("CreateStaticShader : %s", message.data());
+                LOG_ERROR("CreateStaticShader : %s", message.data);
             }
 
             shader = nvrhi::createShader(device, desc, permutationBytecode, permutationSize);
@@ -889,7 +889,7 @@ namespace Core {
             if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants, constantCount, &permutationBytecode, &permutationSize))
             {
                 const StringView message = ShaderMake::FormatShaderNotFoundMessage(scratch, buffer.data, buffer.size, constants, constantCount);
-                LOG_ERROR("CreateStaticShader : %s", message.data());
+                LOG_ERROR("CreateStaticShader : %s", message.data);
             }
 
             shader = nvrhi::createShaderLibrary(device, permutationBytecode, permutationSize);
@@ -953,7 +953,7 @@ namespace Core {
 
             if (!FileSystem::Exists(filePath))
             {
-                LOG_ERROR("LoadModule failed: File %.*s does not exist.", (int)filePath.size(), filePath.data());
+                LOG_ERROR("LoadModule failed: File %.*s does not exist.", (int)filePath.size, filePath.data);
                 return false;
             }
 
@@ -962,7 +962,7 @@ namespace Core {
             ModuleHandle handle = hashValue(filePath);
             if (MapFind(c.modules, handle))
             {
-                LOG_WARN("Module %.*s has already been loaded.", (int)filePath.size(), filePath.data());
+                LOG_WARN("Module %.*s has already been loaded.", (int)filePath.size, filePath.data);
                 return false;
             }
 
@@ -984,7 +984,7 @@ namespace Core {
                 }
             }
 
-            LOG_ERROR("LoadModule failed: OnModuleLoaded function not found in module %s.", newModule->name.data());
+            LOG_ERROR("LoadModule failed: OnModuleLoaded function not found in module %s.", newModule->name.data);
             delete newModule;
             return false;
         }
@@ -1008,7 +1008,7 @@ namespace Core {
             if (auto func = moduleData.lib.GetFunction<void()>("OnModuleShutdown"))
                 func();
             else
-                LOG_WARN("Module %s does not define an OnModuleShutdown function.", moduleData.name.data());
+                LOG_WARN("Module %s does not define an OnModuleShutdown function.", moduleData.name.data);
             moduleData.shuttingDown = false;
         }
 
@@ -1030,7 +1030,7 @@ namespace Core {
             // its code is running, so it can not be unloaded now
             if (moduleData->shuttingDown)
             {
-                LOG_ERROR("UnloadModule failed: Module %s is shutting down.", moduleData->name.data());
+                LOG_ERROR("UnloadModule failed: Module %s is shutting down.", moduleData->name.data);
                 return false;
             }
 
@@ -1283,15 +1283,15 @@ namespace Core {
         {
             if (width != height * 2)
             {
-                LOG_ERROR("%s is not an equirectangular image!", file.data());
+                LOG_ERROR("%s is not an equirectangular image!", file.data);
                 return;
             }
 
-            data = (uint8*)stbi_loadf(file.data(), &width, &height, &channels, 0);
+            data = (uint8*)stbi_loadf(file.data, &width, &height, &channels, 0);
         }
         else
         {
-            data = stbi_load(file.data(), &width, &height, &channels, desiredChannels);
+            data = stbi_load(file.data, &width, &height, &channels, desiredChannels);
         }
 
         if (!data)
@@ -1356,28 +1356,28 @@ namespace Core {
     bool Image::GetImageInfo(StringView filePath, int& outWidth, int& outHeight, int& outChannels)
     {
         ArenaScope scratch(ScratchBegin());
-        return stbi_info(PushString(scratch, filePath).data(), &outWidth, &outHeight, &outChannels);
+        return stbi_info(PushString(scratch, filePath).data, &outWidth, &outHeight, &outChannels);
     }
 
     bool Image::SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes)
     {
         if (!data) return false;
         ArenaScope scratch(ScratchBegin());
-        return stbi_write_png(PushString(scratch, filePath).data(), width, height, channels, data, strideInBytes);
+        return stbi_write_png(PushString(scratch, filePath).data, width, height, channels, data, strideInBytes);
     }
 
     bool Image::SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality)
     {
         if (!data) return false;
         ArenaScope scratch(ScratchBegin());
-        return stbi_write_jpg(PushString(scratch, filePath).data(), width, height, channels, data, quality);
+        return stbi_write_jpg(PushString(scratch, filePath).data, width, height, channels, data, quality);
     }
 
     bool Image::SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data)
     {
         if (!data) return false;
         ArenaScope scratch(ScratchBegin());
-        return stbi_write_bmp(PushString(scratch, filePath).data(), width, height, channels, data);
+        return stbi_write_bmp(PushString(scratch, filePath).data, width, height, channels, data);
     }
 
     void Image::SetData(uint8* pData)
@@ -1618,7 +1618,7 @@ namespace Core {
 
         static void AppendText(ArenaArray<char>& out, StringView text)
         {
-            ArenaArrayAppend(out, text.data(), text.size());
+            ArenaArrayAppend(out, text.data, text.size);
         }
 
         static bool DeleteTree(StringView path)
@@ -1677,7 +1677,7 @@ namespace Core {
                 return true;
 
             StringView parent = pathParent(path);
-            if (!parent.empty() && parent.size() < path.size() && !CreateDirectories(parent))
+            if (!parent.empty() && parent.size < path.size && !CreateDirectories(parent))
                 return false;
 
             return MakeDirectory(path);
@@ -1687,13 +1687,13 @@ namespace Core {
         {
             if (GetPathType(path) == PathType_None)
             {
-                LOG_ERROR("File or directory %.*s does not exist", (int)path.size(), path.data());
+                LOG_ERROR("File or directory %.*s does not exist", (int)path.size, path.data);
                 return false;
             }
 
             if (!DeleteTree(path))
             {
-                LOG_ERROR("Failed to delete %.*s, error %u", (int)path.size(), path.data(), LastError());
+                LOG_ERROR("Failed to delete %.*s, error %u", (int)path.size, path.data, LastError());
                 return false;
             }
 
@@ -1703,10 +1703,10 @@ namespace Core {
         bool Copy(StringView from, StringView to, CopyMode mode)
         {
             bool fromDirectory = IsDirectory(from);
-            bool intoItself = fromDirectory && to.starts_with(from) && (to.size() == from.size() || isPathSeparator(to[from.size()]));
+            bool intoItself = fromDirectory && to.starts_with(from) && (to.size == from.size || isPathSeparator(to[from.size]));
             if (intoItself || !Exists(from))
             {
-                LOG_ERROR("Cannot copy %.*s to %.*s", (int)from.size(), from.data(), (int)to.size(), to.data());
+                LOG_ERROR("Cannot copy %.*s to %.*s", (int)from.size, from.data, (int)to.size, to.data);
                 return false;
             }
 
@@ -1715,7 +1715,7 @@ namespace Core {
 
             if (!CopyTree(from, destination, mode, 0))
             {
-                LOG_ERROR("Failed to copy %.*s to %s, error %u", (int)from.size(), from.data(), destination.data(), LastError());
+                LOG_ERROR("Failed to copy %.*s to %s, error %u", (int)from.size, from.data, destination.data, LastError());
                 return false;
             }
 
@@ -1729,7 +1729,7 @@ namespace Core {
             void* file = OpenForRead(path);
             if (!file)
             {
-                LOG_ERROR("Unable to open input file %.*s", (int)path.size(), path.data());
+                LOG_ERROR("Unable to open input file %.*s", (int)path.size, path.data);
                 return false;
             }
 
@@ -1746,7 +1746,7 @@ namespace Core {
 
             if (!result)
             {
-                LOG_ERROR("Failed to read file %.*s, error %u", (int)path.size(), path.data(), LastError());
+                LOG_ERROR("Failed to read file %.*s, error %u", (int)path.size, path.data, LastError());
                 ArenaTempEnd(rewind);
                 data = {};
             }
@@ -1759,7 +1759,7 @@ namespace Core {
             void* file = OpenForRead(path);
             if (!file)
             {
-                LOG_ERROR("Unable to open input file %.*s", (int)path.size(), path.data());
+                LOG_ERROR("Unable to open input file %.*s", (int)path.size, path.data);
                 return false;
             }
 
@@ -1808,7 +1808,7 @@ namespace Core {
             void* file = OpenForWrite(path);
             if (!file)
             {
-                LOG_ERROR("Could not open output file: %.*s", (int)path.size(), path.data());
+                LOG_ERROR("Could not open output file: %.*s", (int)path.size, path.data);
                 return false;
             }
 
@@ -1816,7 +1816,7 @@ namespace Core {
             CloseFile(file);
 
             if (!result)
-                LOG_ERROR("Failed to write file %.*s, error %u", (int)path.size(), path.data(), LastError());
+                LOG_ERROR("Failed to write file %.*s, error %u", (int)path.size, path.data, LastError());
 
             return result;
         }
@@ -1829,7 +1829,7 @@ namespace Core {
                 return false;
 
             ArenaArray<char> out;
-            ArenaArrayInit(out, "binaryHeader", data.count * 8 + arrayName.size() * 4 + 4096); // at most 8 chars per byte
+            ArenaArrayInit(out, "binaryHeader", data.count * 8 + arrayName.size * 4 + 4096); // at most 8 chars per byte
             auto Line = [&out](StringView first, StringView second, StringView third)
             {
                 AppendText(out, first);
@@ -1883,29 +1883,29 @@ namespace Core {
                     continue;
 
                 size_t matches = 0;
-                for (size_t found = content.find(oldText); found != StringView::npos; found = content.find(oldText, found + oldText.size()))
+                for (size_t found = content.find(oldText); found != StringView::npos; found = content.find(oldText, found + oldText.size))
                     matches++;
 
                 if (!matches)
                     continue;
 
-                const size_t size = content.size() - matches * oldText.size() + matches * newText.size();
+                const size_t size = content.size - matches * oldText.size + matches * newText.size;
                 char* replaced = PushArray<char>(scratch, size);
                 char* cursor = replaced;
                 size_t pos = 0;
                 for (size_t found = content.find(oldText); found != StringView::npos; found = content.find(oldText, pos))
                 {
-                    memcpy(cursor, content.data() + pos, found - pos);
+                    memcpy(cursor, content.data + pos, found - pos);
                     cursor += found - pos;
-                    memcpy(cursor, newText.data(), newText.size());
-                    cursor += newText.size();
-                    pos = found + oldText.size();
+                    memcpy(cursor, newText.data, newText.size);
+                    cursor += newText.size;
+                    pos = found + oldText.size;
                 }
-                memcpy(cursor, content.data() + pos, content.size() - pos);
+                memcpy(cursor, content.data + pos, content.size - pos);
                 content = StringView(replaced, size);
             }
 
-            return WriteBinaryFile(output, content.data(), content.size());
+            return WriteBinaryFile(output, content.data, content.size);
         }
     }
 }

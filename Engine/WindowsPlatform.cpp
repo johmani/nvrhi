@@ -63,10 +63,10 @@
 // zero terminated
 static wchar_t* PushWide(Arena* arena, StringView text)
 {
-    int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
+    int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data, (int)text.size, nullptr, 0);
     wchar_t* out = PushArray<wchar_t>(arena, (size_t)length + 1);
     if (length)
-        MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), out, length);
+        MultiByteToWideChar(CP_UTF8, 0, text.data, (int)text.size, out, length);
     return out;
 }
 
@@ -219,7 +219,7 @@ DX11DeviceManager::~DX11DeviceManager()
 
             ArenaScope scratch(ScratchBegin());
             StringView message = PushFormat(scratch, "D3D11 device leaked, %u references left", (uint32)references);
-            nvrhi::sendMessage(callback, nvrhi::MessageSeverity::Error, message.data());
+            nvrhi::sendMessage(callback, nvrhi::MessageSeverity::Error, message.data);
         }
     }
     instanceCreated = false;
@@ -380,7 +380,7 @@ bool DX11DeviceManager::CreateDevice()
 
         rendererString = GetAdapterName(Core::GetAppContext().permanentArena, aDesc);
         isNvidia = IsNvDeviceID(aDesc.VendorId);
-        LOG_INFO("Adapter %s", rendererString.data());
+        LOG_INFO("Adapter %s", rendererString.data);
     }
 
     UINT createFlags = 0;
@@ -825,7 +825,7 @@ bool DX12DeviceManager::CreateDevice()
         rendererString = GetAdapterName(Core::GetAppContext().permanentArena, aDesc);
         isNvidia = IsNvDeviceID(aDesc.VendorId);
 
-        LOG_INFO("Adapter %s", rendererString.data());
+        LOG_INFO("Adapter %s", rendererString.data);
     }
 
 
@@ -1007,7 +1007,7 @@ void DX12SwapChain::ResizeSwapChain(uint32 width, uint32 height)
 
 nvrhi::ITexture* DX12SwapChain::GetBackBuffer(uint32 index)
 {
-    if (index < rhiSwapChainBuffers.size())
+    if (index < rhiSwapChainBuffers.size)
         return rhiSwapChainBuffers[index];
     return nullptr;
 }
@@ -1312,13 +1312,13 @@ Core::Http::HttpResult Core::Http::HttpGet(Arena* arena, StringView host, String
     {
         for (size_t i = 0; i < node->count; i++)
         {
-            memcpy(data + offset, node->data[i].data(), node->data[i].size());
-            offset += node->data[i].size();
+            memcpy(data + offset, node->data[i].data, node->data[i].size);
+            offset += node->data[i].size;
         }
     }
     body = StringView(data, total);
 
-    if (hasLength && body.size() != expected)
+    if (hasLength && body.size != expected)
         return HttpResult_Incomplete;
 
     return HttpResult_Ok;
@@ -1505,7 +1505,7 @@ bool Core::FileSystem::Rename(StringView oldPath, StringView newPath)
     if (MoveFileExW(wideOld, wideNew, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED))
         return true;
 
-    LOG_ERROR("Failed to rename %.*s to %.*s, error %u", (int)oldPath.size(), oldPath.data(), (int)newPath.size(), newPath.data(), LastError());
+    LOG_ERROR("Failed to rename %.*s to %.*s, error %u", (int)oldPath.size, oldPath.data, (int)newPath.size, newPath.data, LastError());
     return false;
 }
 
@@ -1517,7 +1517,7 @@ bool Core::FileSystem::SetWorkingDirectory(StringView path)
     if (SetCurrentDirectoryW(wide))
         return true;
 
-    LOG_ERROR("Failed to set working directory %.*s, error %u", (int)path.size(), path.data(), LastError());
+    LOG_ERROR("Failed to set working directory %.*s, error %u", (int)path.size, path.data, LastError());
     return false;
 }
 
@@ -1639,16 +1639,16 @@ bool Core::FileSystem::IsValidExecutable(StringView data)
     constexpr size_t c_PeOffsetPosition = 0x3C;
     constexpr size_t c_DosHeaderSize = 64;
 
-    if (data.size() < c_DosHeaderSize)
+    if (data.size < c_DosHeaderSize)
         return false;
 
-    const char* bytes = data.data();
+    const char* bytes = data.data;
     if (bytes[0] != 'M' || bytes[1] != 'Z')
         return false;
 
     uint32 peOffset = 0;
     memcpy(&peOffset, bytes + c_PeOffsetPosition, sizeof(peOffset));
-    if (peOffset > data.size() - 4)
+    if (peOffset > data.size - 4)
         return false;
 
     return memcmp(bytes + peOffset, "PE\0\0", 4) == 0;
@@ -1696,30 +1696,30 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 
     if (atomicLoad(&running))
     {
-        LOG_ERROR("FileWatcher : is already watching : %s", target.data());
+        LOG_ERROR("FileWatcher : is already watching : %s", target.data);
         return;
     }
 
     Stop(); // releases a watcher whose thread exited on its own
 
-    if (pTarget.size() >= c_TargetCapacity)
+    if (pTarget.size >= c_TargetCapacity)
     {
-        LOG_ERROR("FileWatcher : path is too long: %llu bytes", (unsigned long long)pTarget.size());
+        LOG_ERROR("FileWatcher : path is too long: %llu bytes", (unsigned long long)pTarget.size);
         return;
     }
 
     // pTarget may be the current target
     if (!pTarget.empty())
-        memmove(targetBuffer, pTarget.data(), pTarget.size());
-    targetBuffer[pTarget.size()] = 0;
-    target = StringView(targetBuffer, pTarget.size());
+        memmove(targetBuffer, pTarget.data, pTarget.size);
+    targetBuffer[pTarget.size] = 0;
+    target = StringView(targetBuffer, pTarget.size);
     watchSubtree = pWatchSubtree;
     callback = pCallback;
     userData = pUserData;
 
     if (!Exists(target))
     {
-        LOG_ERROR("FileWatcher : does not exist: %s", target.data());
+        LOG_ERROR("FileWatcher : does not exist: %s", target.data);
         return;
     }
 
@@ -1739,7 +1739,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 
     if (handle == INVALID_HANDLE_VALUE)
     {
-        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.data(), GetLastError());
+        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.data, GetLastError());
         return;
     }
 
@@ -1817,7 +1817,7 @@ void Core::FileSystem::FileWatcher::Watch()
         // too many changes for the buffer: it holds nothing to read
         if (error == ERROR_NOTIFY_ENUM_DIR || (error == ERROR_SUCCESS && bytesReturned == 0))
         {
-            LOG_WARN("FileWatcher : changes lost for: %s", target.data());
+            LOG_WARN("FileWatcher : changes lost for: %s", target.data);
             callback(target, FileWatcherEvent_Overflow, userData);
             continue;
         }
@@ -1897,7 +1897,7 @@ bool Core::OS::StartDetached(StringView executable)
     const wchar_t* directory = PushWide(scratch, pathParent(executable));
 
     // CreateProcessW may modify the command line, so it gets its own buffer
-    StringView quoted = PushFormat(scratch, "\"%.*s\"", (int)executable.size(), executable.data());
+    StringView quoted = PushFormat(scratch, "\"%.*s\"", (int)executable.size, executable.data);
     wchar_t* command = PushWide(scratch, quoted);
 
     STARTUPINFOW startup = { sizeof(startup) };
@@ -2499,7 +2499,7 @@ namespace Core {
             UINT length = DragQueryFileW(drop, i, nullptr, 0);
             wchar_t* buffer = PushArray<wchar_t>(scratch, (size_t)length + 1);
             DragQueryFileW(drop, i, buffer, length + 1);
-            paths[i] = PushUtf8(scratch, buffer, length).data();
+            paths[i] = PushUtf8(scratch, buffer, length).data;
         }
         DragFinish(drop);
 
@@ -3198,7 +3198,7 @@ static bool ShowFileDialog(Arena* arena, REFCLSID type, DWORD options, std::init
                     break;
 
                 // "png,jpg" to "*.png;*.jpg"
-                char* pattern = PushArray<char>(scratch, filter.second.size() * 3 + 3);
+                char* pattern = PushArray<char>(scratch, filter.second.size * 3 + 3);
                 size_t length = 0;
                 pattern[length++] = '*';
                 pattern[length++] = '.';

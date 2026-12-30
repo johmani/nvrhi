@@ -318,10 +318,10 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
         if (currentPipeline->shaderMask == newPipeline->shaderMask)
         {
-            for (uint32 i = 0; i < uint32(outSetsToBind.size()); i++)
+            for (uint32 i = 0; i < uint32(outSetsToBind.size); i++)
             {
                 if (outSetsToBind[i])
-                    for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
+                    for (uint32 j = 0; j < uint32(setsToUnbind.size); j++)
                     {
                         if (outSetsToBind[i] == setsToUnbind[j])
                         {
@@ -334,10 +334,10 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
             if (!updateFramebuffer)
             {
-                for (uint32 i = 0; i < uint32(outSetsToBind.size()); i++)
+                for (uint32 i = 0; i < uint32(outSetsToBind.size); i++)
                 {
                     if (outSetsToBind[i])
-                        for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
+                        for (uint32 j = 0; j < uint32(setsToUnbind.size); j++)
                         {
                             if (setsToUnbind[j] && outSetsToBind[i]->isSupersetOf(*setsToUnbind[j]))
                             {
@@ -492,10 +492,10 @@ void CommandList::bindComputeResourceSets(
             setsToUnbind.push_back(bindingSet);
         }
 
-        for (uint32 i = 0; i < uint32(setsToBind.size()); i++)
+        for (uint32 i = 0; i < uint32(setsToBind.size); i++)
         {
             if (setsToBind[i])
-                for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
+                for (uint32 j = 0; j < uint32(setsToUnbind.size); j++)
                 {
                     if (setsToBind[i] == setsToUnbind[j])
                     {
@@ -506,10 +506,10 @@ void CommandList::bindComputeResourceSets(
                 }
         }
         
-        for (uint32 i = 0; i < uint32(setsToBind.size()); i++)
+        for (uint32 i = 0; i < uint32(setsToBind.size); i++)
         {
             if (setsToBind[i])
-                for (uint32 j = 0; j < uint32(setsToUnbind.size()); j++)
+                for (uint32 j = 0; j < uint32(setsToUnbind.size); j++)
                 {
                     BindingSet* setToBind = setsToBind[i];
                     BindingSet* setToUnbind = setsToUnbind[j];

@@ -29,7 +29,7 @@ int Core::Main(int argc, char** argv)
     {
         Slice<char*> pointers = PushSlice<char*>(argumentArena, arguments.count + 1);
         for (size_t i = 0; i < arguments.count; i++)
-            pointers[i] = const_cast<char*>(arguments[i].data());
+            pointers[i] = const_cast<char*>(arguments[i].data);
 
         argc = (int)arguments.count;
         argv = pointers.data;

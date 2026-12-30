@@ -21,15 +21,15 @@ static void Check(const char* name, bool ok)
 {
     ArenaScope scratch(ScratchBegin());
     StringView line = PushFormat(scratch, "%s  %s", ok ? "PASS" : "FAIL", name);
-    ArenaArrayAppend(g_Report, line.data(), line.size());
+    ArenaArrayAppend(g_Report, line.data, line.size);
     ArenaArrayAppend(g_Report, "\n", 1);
     if (ok)
     {
-        LOG_INFO("%s", line.data());
+        LOG_INFO("%s", line.data);
     }
     else
     {
-        LOG_ERROR("%s", line.data());
+        LOG_ERROR("%s", line.data);
         g_Failures++;
     }
 }
@@ -771,14 +771,14 @@ static void TestEngine()
     // past MAX_PATH needs the \\?\ prefix and backslashes only
     Slice<char> segment = PushSlice<char>(scratch, 150);
     memset(segment.data, 'a', segment.count);
-    StringView longBase = PushFormat(scratch, "\\\\?\\%.*s", (int)root.size(), root.data());
-    for (size_t i = 4; i < longBase.size(); i++)
+    StringView longBase = PushFormat(scratch, "\\\\?\\%.*s", (int)root.size, root.data);
+    for (size_t i = 4; i < longBase.size; i++)
         if (longBase[i] == '/')
-            const_cast<char*>(longBase.data())[i] = '\\';
-    StringView first = PushFormat(scratch, "%.*s\\%.*s", (int)longBase.size(), longBase.data(), 150, segment.data);
-    StringView second = PushFormat(scratch, "%.*s\\%.*s", (int)first.size(), first.data(), 150, segment.data);
+            const_cast<char*>(longBase.data)[i] = '\\';
+    StringView first = PushFormat(scratch, "%.*s\\%.*s", (int)longBase.size, longBase.data, 150, segment.data);
+    StringView second = PushFormat(scratch, "%.*s\\%.*s", (int)first.size, first.data, 150, segment.data);
     bool longWritten = fs::MakeDirectory(first) && fs::MakeDirectory(second);
-    StringView longFile = PushFormat(scratch, "%.*s\\text.txt", (int)second.size(), second.data());
+    StringView longFile = PushFormat(scratch, "%.*s\\text.txt", (int)second.size, second.data);
     longWritten = longWritten && fs::WriteBinaryFile(longFile, "long", 4);
     Check("path longer than 260 characters", longWritten && fs::ReadTextFile(scratch, longFile, text) && text == "long");
     fs::RemovePath(longFile);
