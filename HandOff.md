@@ -1,6 +1,6 @@
 # Engine port & arena migration: handoff
 
-Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (step 61 patch is based on commit `9d7e0a0`).
+Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (step 62 patch is based on commit `1002f6f`).
 
 ## 1. Start here & workflow
 
@@ -79,6 +79,10 @@ Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase wi
 - Known size: count, then push once. Small fixed bound: `StaticArray`. Unknown size: `ChunkList`, then flatten.
 - Shrinking from the end: `ArenaPop` / `ArenaPopTo`. All at once: `ArenaClear` / `ArenaRelease`.
 
+### NVRHI desc arrays
+- Desc arrays are `Slice`s with the same lifetime rules as desc strings. Callers pass named arrays.
+- `rt` and micromap descs are not copied by D3D11 (not implemented). D3D12 and Vulkan must copy them when ported.
+
 ### NVRHI desc strings (confirmed by the user)
 - Desc strings are `StringView`s and descs don't own them. Caller memory only has to live during the create call.
 - A resource copies the strings into its own heap block, so `getDesc()` views last as long as the resource. A desc copied out of `getDesc()` must not be used after the resource is released without setting its strings again.
@@ -130,8 +134,8 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 
 ## 5. Current plan: arena migration (steps 55–63)
 
-> **Currently working on:** Step 61 delivered, waiting for a Windows build/run.
-> **Next step:** Step 62 (NVRHI arrays), after the user confirms step 61.
+> **Currently working on:** Step 62 delivered, waiting for a Windows build/run.
+> **Next step:** Step 63 (cleanup), after the user confirms step 62.
 
 Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof` & `Math` operators in `core.h`) are **done**.
 
@@ -143,26 +147,12 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 | 58 | Engine string APIs to arenas | done (user confirmed) |
 | 59 | Engine-owned strings and lifetimes | done (user confirmed) |
 | 60 | NVRHI strings; resources copy their desc | done (user confirmed builds & runs) |
-| 61 | Engine arrays | delivered, waiting for Windows build |
-| 62 | NVRHI arrays and desc slices | not started |
+| 61 | Engine arrays | done (user confirmed builds & runs) |
+| 62 | NVRHI arrays and desc slices | delivered, waiting for Windows build |
 | 63 | Remove `String`, `formatString`, `pathJoin`, `HeapArray` | not started |
 
-### Step 61: engine arrays (delivered)
-Layers, windows and CPU profiler records are `ArenaArray`s, device managers and back buffer framebuffers are `StaticArray`s, adapters and shader macros are `Slice`s, and the GPU profiler is off behind `ENABLE_GPU_PROFILER`. Done when all examples draw, resize and exit cleanly.
-
-### Step 62: NVRHI arrays and desc slices
-- `BindingLayoutDesc::bindings`, `BindingSetDesc::bindings`, `rt::PipelineDesc::shaders` / `hitGroups`, `bottomLevelGeometries`, `counts` → `Slice<T>`. Remove `addBottomLevelGeometry`.
-- `matMulFormats` query takes `Arena*`.
-- Resources copy these arrays into their single heap block; keep explicit ref add/release for binding sets.
-- Add `==` and hashing for `Slice` where descs are compared/hashed.
-- `bytecode`, `attributes`, `resources` move into the resource block; NVAPI semantic arrays use scratch.
-- `utils.cpp` `convertSetToLayout` builds in scratch; `utils.h` `m_Allocated` uses `memAlloc`.
-- Update every example including `Tiny2D` and `DeferredRenderer`. Callers pass named arrays (a temporary braced list won't compile, preventing dangling pointers):
-
-```cpp
-nvrhi::BindingSetItem items[] = { nvrhi::BindingSetItem::ConstantBuffer(0, buffer) };
-nvrhi::BindingSetDesc desc = { .bindings = items };
-```
+### Step 62: NVRHI arrays and desc slices (delivered)
+Desc arrays are `Slice`s, and binding layouts, binding sets, input layouts and vertex shaders keep their arrays in their single heap block. Done when `FeatureTest` passes and all examples draw, resize and exit cleanly.
 
 ### Step 63: cleanup
 - Delete `String`, `formatString`, `pathJoin`, and `Array` once nothing that builds uses them (the GPU profiler records still use `Array` when `ENABLE_GPU_PROFILER` is defined). Keep `StaticArray`, `Pair`, and `StringView`.
@@ -170,11 +160,11 @@ nvrhi::BindingSetDesc desc = { .bindings = items };
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Step 61 (delivered, waiting for Windows build):** engine arrays, as summarized in Section 5. Also: `CreateStaticShader` / `CreateShaderLibrary` take `Slice<ShaderMacro>` (pass `{}` instead of `nullptr`) and always look the permutation up; `EnumerateAdapters` is one shared DXGI helper that releases each adapter; `BUILTIN_PROFILE_GPU_END` called a function that doesn't exist, fixed; at most 8 device managers.
-  - *Checks:* `sandbox-check.sh` passes, now with an `ENABLE_GPU_PROFILER` variant. Profiler macros compiled with the switch on and off. `ArenaArray` tested on Linux with ASan/UBSan (temporary harness); `FeatureTest` gained `TestArenaArray`. Not linked, built with MSVC, or run. D3D12 and Vulkan changes not compiled. `EnumerateAdapters` has no caller, so it is compiled only.
+- **Step 62 (delivered, waiting for Windows build):** NVRHI desc arrays are `Slice`s. `addBottomLevelGeometry` is removed (set `bottomLevelGeometries` and `isTopLevel`). `queryCoopVecFeatures` takes `Arena*` first. `Slice` has `==` and `hashValue`. `BitSetAllocator` uses `memAlloc`.
+  - *Checks:* `sandbox-check.sh` passes before and after. `Slice` compare/hash tested on Linux with ASan/UBSan (temporary harness). `FeatureTest` gained a binding layout copy check. Not linked, built with MSVC, or run. The NVAPI shader paths, D3D12 and Vulkan were not compiled.
   - *Check on Windows:* `Debug` and `Dist` (`NoCRT` true/false), `FeatureTest`, all examples draw, resize and exit with no leaks.
+- **Step 61 (`1002f6f` — done):** engine arrays moved to `ArenaArray`, `StaticArray` and `Slice`.
 - **Step 60 (`9d7e0a0` — done):** NVRHI desc strings are `StringView`s copied into the resource.
-- **Step 59 (`b6f39ec` — done):** engine-owned strings and lifetimes moved to arenas.
 
 ## 7. Remaining backlog (outside arena plan)
 

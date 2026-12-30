@@ -1451,6 +1451,26 @@ template <class T> inline void hash_combine(size_t& seed, const T& v)
     seed ^= hashValue(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 }
 
+template <class T>
+bool operator==(const Slice<T>& a, const Slice<T>& b)
+{
+    if (a.count != b.count)
+        return false;
+    for (size_t i = 0; i < a.count; i++)
+        if (!(a.data[i] == b.data[i]))
+            return false;
+    return true;
+}
+
+template <class T>
+size_t hashValue(const Slice<T>& slice)
+{
+    size_t hash = 0;
+    for (const T& item : slice)
+        hash_combine(hash, item);
+    return hash;
+}
+
 //////////////////////////////////////////////////////////////////////////
 // Map
 //////////////////////////////////////////////////////////////////////////

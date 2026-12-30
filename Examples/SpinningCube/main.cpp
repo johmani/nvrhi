@@ -265,22 +265,24 @@ struct CubeLayer : Core::Layer
         inputLayout = nvrhi::createInputLayout(device, attribs, 3, shaders[0].Get());
 
         // ---- bindings: constant buffer b0, texture t0, sampler s0 ----
+        nvrhi::BindingLayoutItem bldItems[] = {
+            nvrhi::BindingLayoutItem::VolatileConstantBuffer(0),
+            nvrhi::BindingLayoutItem::Texture_SRV(0),
+            nvrhi::BindingLayoutItem::Sampler(0),
+        };
         nvrhi::BindingLayoutDesc bld = {
             .visibility = nvrhi::ShaderType::All,
-            .bindings = {
-                nvrhi::BindingLayoutItem::VolatileConstantBuffer(0),
-                nvrhi::BindingLayoutItem::Texture_SRV(0),
-                nvrhi::BindingLayoutItem::Sampler(0)
-            }
+            .bindings = bldItems
         };
         bindingLayout = nvrhi::createBindingLayout(device, bld);
 
+        nvrhi::BindingSetItem bsdItems[] = {
+            nvrhi::BindingSetItem::ConstantBuffer(0, cb.Get()),
+            nvrhi::BindingSetItem::Texture_SRV(0, checker.Get()),
+            nvrhi::BindingSetItem::Sampler(0, sampler.Get()),
+        };
         nvrhi::BindingSetDesc bsd = {
-            .bindings = {
-                nvrhi::BindingSetItem::ConstantBuffer(0, cb.Get()),
-                nvrhi::BindingSetItem::Texture_SRV(0, checker.Get()),
-                nvrhi::BindingSetItem::Sampler(0, sampler.Get())
-            }
+            .bindings = bsdItems
         };
         bindingSet = nvrhi::createBindingSet(device, bsd, bindingLayout.Get());
 

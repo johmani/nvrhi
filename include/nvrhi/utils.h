@@ -112,12 +112,15 @@ namespace nvrhi::utils
     {
         explicit BitSetAllocator(size_t capacity, bool multithreaded);
 
+        ~BitSetAllocator() { memFree(m_Allocated); }
+
         int allocate();
         void release(int index);
-        [[nodiscard]] size_t getCapacity() const { return m_Allocated.size(); }
+        [[nodiscard]] size_t getCapacity() const { return m_Capacity; }
 
         int m_NextAvailable = 0;
-        Array<bool> m_Allocated;
+        bool* m_Allocated = nullptr;
+        size_t m_Capacity = 0;
         bool m_MultiThreaded;
         Mutex m_Mutex;
     };

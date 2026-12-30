@@ -417,37 +417,41 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     sampDesc.mipFilter = true;
     nvrhi::SamplerHandle sampler = nvrhi::createSampler(dev, sampDesc);
 
+    nvrhi::BindingLayoutItem gbufBLDItems[] = { nvrhi::BindingLayoutItem::VolatileConstantBuffer(0) };
     nvrhi::BindingLayoutDesc gbufBLD = {
         .visibility = nvrhi::ShaderType::All,
-        .bindings = { nvrhi::BindingLayoutItem::VolatileConstantBuffer(0) }
+        .bindings = gbufBLDItems
     };
     nvrhi::BindingLayoutHandle gbufBL = nvrhi::createBindingLayout(dev, gbufBLD);
 
+    nvrhi::BindingLayoutItem lightBLDItems[] = {
+        nvrhi::BindingLayoutItem::VolatileConstantBuffer(0),
+        nvrhi::BindingLayoutItem::Texture_SRV(0),
+        nvrhi::BindingLayoutItem::Texture_SRV(1),
+        nvrhi::BindingLayoutItem::Texture_SRV(2),
+        nvrhi::BindingLayoutItem::Sampler(0),
+    };
     nvrhi::BindingLayoutDesc lightBLD = {
         .visibility = nvrhi::ShaderType::All,
-        .bindings = {
-            nvrhi::BindingLayoutItem::VolatileConstantBuffer(0),
-            nvrhi::BindingLayoutItem::Texture_SRV(0),
-            nvrhi::BindingLayoutItem::Texture_SRV(1),
-            nvrhi::BindingLayoutItem::Texture_SRV(2),
-            nvrhi::BindingLayoutItem::Sampler(0)
-        }
+        .bindings = lightBLDItems
     };
     nvrhi::BindingLayoutHandle lightBL = nvrhi::createBindingLayout(dev, lightBLD);
 
+    nvrhi::BindingSetItem gbufBSDItems[] = { nvrhi::BindingSetItem::ConstantBuffer(0, frameCB.Get()) };
     nvrhi::BindingSetDesc gbufBSD = {
-        .bindings = { nvrhi::BindingSetItem::ConstantBuffer(0, frameCB.Get()) }
+        .bindings = gbufBSDItems
     };
     nvrhi::BindingSetHandle gbufBS = nvrhi::createBindingSet(dev, gbufBSD, gbufBL.Get());
 
+    nvrhi::BindingSetItem lightBSDItems[] = {
+        nvrhi::BindingSetItem::ConstantBuffer(0, lightCB.Get()),
+        nvrhi::BindingSetItem::Texture_SRV(0, gAlbedo.Get()),
+        nvrhi::BindingSetItem::Texture_SRV(1, gNormal.Get()),
+        nvrhi::BindingSetItem::Texture_SRV(2, gWPos.Get()),
+        nvrhi::BindingSetItem::Sampler(0, sampler.Get()),
+    };
     nvrhi::BindingSetDesc lightBSD = {
-        .bindings = {
-            nvrhi::BindingSetItem::ConstantBuffer(0, lightCB.Get()),
-            nvrhi::BindingSetItem::Texture_SRV(0, gAlbedo.Get()),
-            nvrhi::BindingSetItem::Texture_SRV(1, gNormal.Get()),
-            nvrhi::BindingSetItem::Texture_SRV(2, gWPos.Get()),
-            nvrhi::BindingSetItem::Sampler(0, sampler.Get())
-        }
+        .bindings = lightBSDItems
     };
     nvrhi::BindingSetHandle lightBS = nvrhi::createBindingSet(dev, lightBSD, lightBL.Get());
 

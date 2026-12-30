@@ -416,7 +416,7 @@ namespace nvrhi
         return SamplerHandle::Create(sampler);
     }
 
-    coopvec::DeviceFeatures queryCoopVecFeatures(Device* device)
+    coopvec::DeviceFeatures queryCoopVecFeatures(Arena* arena, Device* device)
     {
         utils::NotSupported();
         return coopvec::DeviceFeatures();

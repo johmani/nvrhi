@@ -280,7 +280,7 @@ namespace nvrhi
         d3d11::ComPtr<ID3D11GeometryShader> GS;
         d3d11::ComPtr<ID3D11PixelShader> PS;
         d3d11::ComPtr<ID3D11ComputeShader> CS;
-        Array<char> bytecode;
+        Slice<char> bytecode; // vertex shaders only, in this heap block
     };
 
     struct Sampler
@@ -320,7 +320,7 @@ namespace nvrhi
         NVRHI_D3D11_LIVE_RESOURCE
 
         d3d11::ComPtr<ID3D11InputLayout> layout;
-        Array<VertexAttributeDesc> attributes;
+        Slice<VertexAttributeDesc> attributes; // in this heap block
         // maps a binding slot number to a stride
         uint32 elementStrides[c_MaxVertexAttributes] = {}; // 0 means unset
     };
@@ -407,7 +407,7 @@ namespace nvrhi
         uint32 minUAVSlot = D3D11_1_UAV_SLOT_COUNT;
         uint32 maxUAVSlot = 0;
 
-        Array<BindingSetItem> resources; // one reference each
+        Slice<BindingSetItem> resources; // one reference each, in this heap block
 
         BindingSet() = default;
         ~BindingSet();

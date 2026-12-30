@@ -1291,7 +1291,7 @@ namespace nvrhi
             // OMM flags. Applies to all OMMs in array.
             OpacityMicromapBuildFlags flags;
             // OMM counts for each subdivision level and format combination in the inputs.
-            Array<OpacityMicromapUsageCount> counts;
+            Slice<OpacityMicromapUsageCount> counts;
 
             // Base pointer for raw OMM input data.
             // Individual OMMs must be 1B aligned, though natural alignment is recommended.
@@ -1531,7 +1531,7 @@ namespace nvrhi
         struct AccelStructDesc
         {
             size_t topLevelMaxInstances = 0; // only applies when isTopLevel = true
-            Array<GeometryDesc> bottomLevelGeometries; // only applies when isTopLevel = false
+            Slice<GeometryDesc> bottomLevelGeometries; // only applies when isTopLevel = false
             AccelStructBuildFlags buildFlags = AccelStructBuildFlags::None;
             StringView debugName;
             bool trackLiveness = true;
@@ -1539,7 +1539,6 @@ namespace nvrhi
             bool isVirtual = false;
 
             void setTopLevelMaxInstances(size_t value) { topLevelMaxInstances = value; isTopLevel = true; }
-            void addBottomLevelGeometry(const GeometryDesc& value) { bottomLevelGeometries.push_back(value); isTopLevel = false; }
         };
 
         //////////////////////////////////////////////////////////////////////////
@@ -1815,7 +1814,7 @@ namespace nvrhi
         //   an error.
         bool registerSpaceIsDescriptorSet = false;
 
-        Array<BindingLayoutItem> bindings;
+        Slice<BindingLayoutItem> bindings;
         VulkanBindingOffsets bindingOffsets;
 
         // Sets both registerSpace and registerSpaceIsDescriptorSet
@@ -2181,26 +2180,14 @@ namespace nvrhi
     // Describes a set of bindings corresponding to one binding layout
     struct BindingSetDesc
     {
-        Array<BindingSetItem> bindings;
+        Slice<BindingSetItem> bindings;
        
         // Enables automatic liveness tracking of this binding set by nvrhi command lists.
         // By setting trackLiveness to false, you take the responsibility of not releasing it 
         // until all rendering commands using the binding set are finished.
         bool trackLiveness = true;
 
-        bool operator ==(const BindingSetDesc& b) const
-        {
-            if (bindings.size() != b.bindings.size())
-                return false;
-
-            for (size_t i = 0; i < bindings.size(); ++i)
-            {
-                if (bindings[i] != b.bindings[i])
-                    return false;
-            }
-
-            return true;
-        }
+        bool operator ==(const BindingSetDesc& b) const { return bindings == b.bindings; }
 
         bool operator !=(const BindingSetDesc& b) const
         {
@@ -2519,8 +2506,8 @@ namespace nvrhi
 
         struct PipelineDesc
         {
-            Array<PipelineShaderDesc> shaders;
-            Array<PipelineHitGroupDesc> hitGroups;
+            Slice<PipelineShaderDesc> shaders;
+            Slice<PipelineHitGroupDesc> hitGroups;
             BindingLayoutVector globalBindingLayouts;
             uint32 maxPayloadSize = 0;
             uint32 maxAttributeSize = sizeof(float) * 2; // typical case: float2 uv;
@@ -2669,7 +2656,7 @@ namespace nvrhi
         struct DeviceFeatures
         {
             // Format combinations supported by the device for CoopVec matrix multiplication.
-            Array<MatMulFormatCombo> matMulFormats;
+            Slice<MatMulFormatCombo> matMulFormats;
 
             // True if the backend supports a complete buffer training path for Float16 accumulation.
             bool trainingFloat16 = false;
@@ -3478,7 +3465,7 @@ namespace nvrhi
     // queryCoopVecTrainingFormatSupport(...) instead.
     // Some backends may not populate matMulFormats; use queryCoopVecMatMulFormatSupport(...)
     // to query specific matrix multiplication combinations.
-    coopvec::DeviceFeatures queryCoopVecFeatures(Device* device);
+    coopvec::DeviceFeatures queryCoopVecFeatures(Arena* arena, Device* device);
 
     // Queries support for CoopVec matrix multiplication with the given type combination.
     // combination.transposeSupported is ignored; transpose capability is reported in MatMulFormatSupport.
@@ -3561,10 +3548,7 @@ namespace nvrhi
 
     inline size_t hashValue(const BindingSetDesc& s)
     {
-        size_t value = 0;
-        for (const auto& item : s.bindings)
-            hash_combine(value, item);
-        return value;
+        return hashValue(s.bindings);
     }
 
     inline size_t hashValue(const FramebufferInfo& s)

@@ -151,22 +151,24 @@ static void RunTests(nvrhi::Device* dev)
     Check("clear UAV", ReadBuffer(dev, cl.Get(), out.Get(), output, sizeof(output)) && output[0] == 0x1234 && output[63] == 0x1234);
 
     // ---- compute with push constants, direct and indirect ----
+    nvrhi::BindingLayoutItem cldItems[] = {
+        nvrhi::BindingLayoutItem::PushConstants(0, sizeof(Push)),
+        nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0),
+        nvrhi::BindingLayoutItem::StructuredBuffer_UAV(0),
+    };
     nvrhi::BindingLayoutDesc cld = {
         .visibility = nvrhi::ShaderType::Compute,
-        .bindings {
-            nvrhi::BindingLayoutItem::PushConstants(0, sizeof(Push)),
-            nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0),
-            nvrhi::BindingLayoutItem::StructuredBuffer_UAV(0)
-        },
+        .bindings = cldItems,
     };
     nvrhi::BindingLayoutHandle computeLayout = nvrhi::createBindingLayout(dev, cld);
 
+    nvrhi::BindingSetItem csdItems[] = {
+        nvrhi::BindingSetItem::PushConstants(0, sizeof(Push)),
+        nvrhi::BindingSetItem::StructuredBuffer_SRV(0, in.Get()),
+        nvrhi::BindingSetItem::StructuredBuffer_UAV(0, out.Get()),
+    };
     nvrhi::BindingSetDesc csd = {
-        .bindings {
-            nvrhi::BindingSetItem::PushConstants(0, sizeof(Push)),
-            nvrhi::BindingSetItem::StructuredBuffer_SRV(0, in.Get()),
-            nvrhi::BindingSetItem::StructuredBuffer_UAV(0, out.Get())
-        },
+        .bindings = csdItems,
     };
     
     nvrhi::BindingSetHandle computeSet = nvrhi::createBindingSet(dev, csd, computeLayout.Get());
@@ -251,18 +253,16 @@ static void RunTests(nvrhi::Device* dev)
 
     const nvrhi::FramebufferInfoEx& fbInfo = nvrhi::getFramebufferInfo(fb);
 
+    nvrhi::BindingLayoutItem gldItems[] = { nvrhi::BindingLayoutItem::PushConstants(0, sizeof(Push)) };
     nvrhi::BindingLayoutDesc gld = {
         .visibility = nvrhi::ShaderType::All,
-        .bindings = {
-            nvrhi::BindingLayoutItem::PushConstants(0, sizeof(Push))
-        }
+        .bindings = gldItems
     };
 
     nvrhi::BindingLayoutHandle drawLayout = nvrhi::createBindingLayout(dev, gld);
+    nvrhi::BindingSetItem gsdItems[] = { nvrhi::BindingSetItem::PushConstants(0, sizeof(Push)) };
     nvrhi::BindingSetDesc gsd = {
-        .bindings = {
-            nvrhi::BindingSetItem::PushConstants(0, sizeof(Push))
-        }
+        .bindings = gsdItems
     };
     nvrhi::BindingSetHandle drawSet = nvrhi::createBindingSet(dev, gsd, drawLayout.Get());
 
@@ -388,6 +388,12 @@ static void TestDescStrings(nvrhi::Device* dev)
     Check("shader keeps debugName and entryName",
         nvrhi::getDesc(shader.Get()).debugName == "kept" && nvrhi::getDesc(shader.Get()).entryName == "main");
     Check("input layout keeps attribute name", nvrhi::getAttributeDesc(layout.Get(), 0)->name == "POSITION");
+
+    nvrhi::BindingLayoutItem layoutItems[] = { nvrhi::BindingLayoutItem::ConstantBuffer(0) };
+    nvrhi::BindingLayoutDesc layoutDesc = { .visibility = nvrhi::ShaderType::All, .bindings = layoutItems };
+    nvrhi::BindingLayoutHandle bindingLayout = nvrhi::createBindingLayout(dev, layoutDesc);
+    layoutItems[0].slot = 1;
+    Check("binding layout keeps bindings", nvrhi::getDesc(bindingLayout.Get())->bindings[0].slot == 0);
 }
 
 // A binding set must keep its resources alive after the handles are gone.
@@ -410,22 +416,24 @@ static void TestLifetimes(nvrhi::Device* dev)
 
             nvrhi::SamplerHandle sampler = nvrhi::createSampler(dev, nvrhi::SamplerDesc());
 
+            nvrhi::BindingLayoutItem ldItems[] = {
+                nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0),
+                nvrhi::BindingLayoutItem::Texture_SRV(1),
+                nvrhi::BindingLayoutItem::Sampler(0),
+            };
             nvrhi::BindingLayoutDesc ld = {
                 .visibility = nvrhi::ShaderType::Pixel,
-                .bindings = {
-                    nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0),
-                    nvrhi::BindingLayoutItem::Texture_SRV(1),
-                    nvrhi::BindingLayoutItem::Sampler(0)
-                }
+                .bindings = ldItems
             };
             nvrhi::BindingLayoutHandle layout = nvrhi::createBindingLayout(dev, ld);
 
+            nvrhi::BindingSetItem sdItems[] = {
+                nvrhi::BindingSetItem::StructuredBuffer_SRV(0, buffer),
+                nvrhi::BindingSetItem::Texture_SRV(1, texture),
+                nvrhi::BindingSetItem::Sampler(0, sampler),
+            };
             nvrhi::BindingSetDesc sd = {
-                .bindings = {
-                    nvrhi::BindingSetItem::StructuredBuffer_SRV(0, buffer),
-                    nvrhi::BindingSetItem::Texture_SRV(1, texture),
-                    nvrhi::BindingSetItem::Sampler(0, sampler)
-                }
+                .bindings = sdItems
             };
             set = nvrhi::createBindingSet(dev, sd, layout);
             alive = nvrhi::getLiveResourceCount();

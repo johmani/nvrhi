@@ -1249,11 +1249,10 @@ void Tiny2D::Init(nvrhi::Device* device)
 #endif
 
 	{
+		nvrhi::BindingLayoutItem descItems[] = { nvrhi::BindingLayoutItem::VolatileConstantBuffer(0) };
 		nvrhi::BindingLayoutDesc desc = {
 			.visibility = nvrhi::ShaderType::All,
-			.bindings = {
-				nvrhi::BindingLayoutItem::VolatileConstantBuffer(0)
-			}
+			.bindings = descItems
 		};
 		s_Data->bindingLayout = nvrhi::createBindingLayout(s_Data->device, desc);
 		ASSERT(s_Data->bindingLayout);
@@ -1371,10 +1370,9 @@ void Tiny2D::EndScene()
 
 	if (!viewData->bindingSet)
 	{
+		nvrhi::BindingSetItem descItems[] = { nvrhi::BindingSetItem::ConstantBuffer(0, viewData->viewBuffer.Get()) };
 		nvrhi::BindingSetDesc desc = {
-			.bindings = {
-				nvrhi::BindingSetItem::ConstantBuffer(0, viewData->viewBuffer.Get())
-			}
+			.bindings = descItems
 		};
 
 		viewData->bindingSet = nvrhi::createBindingSet(s_Data->device, desc, s_Data->bindingLayout.Get());

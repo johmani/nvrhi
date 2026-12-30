@@ -73,27 +73,26 @@ namespace nvrhi::utils
         nvrhi::BindingSetHandle& bindingSet,
         bool registerSpaceIsDescriptorSet)
     {
-        auto convertSetToLayout = [](const Array<BindingSetItem>& setDesc, Array<BindingLayoutItem>& layoutDesc)
-        {
-            for (auto& item : setDesc)
-            {
-                BindingLayoutItem layoutItem{};
-                layoutItem.slot = item.slot;
-                layoutItem.type = item.type;
-                layoutItem.size = 1;
-                if (item.type == ResourceType::PushConstants)
-                    layoutItem.size = uint32(item.range.byteSize);
-                layoutDesc.push_back(layoutItem);
-            }
-        };
-
         if (!bindingLayout)
         {
             nvrhi::BindingLayoutDesc bindingLayoutDesc;
             bindingLayoutDesc.visibility = visibility;
             bindingLayoutDesc.registerSpace = registerSpace;
             bindingLayoutDesc.registerSpaceIsDescriptorSet = registerSpaceIsDescriptorSet;
-            convertSetToLayout(bindingSetDesc.bindings, bindingLayoutDesc.bindings);
+
+            ArenaScope scratch(ScratchBegin());
+            bindingLayoutDesc.bindings = PushSlice<BindingLayoutItem>(scratch, bindingSetDesc.bindings.count);
+
+            for (size_t i = 0; i < bindingSetDesc.bindings.count; i++)
+            {
+                const BindingSetItem& item = bindingSetDesc.bindings[i];
+                BindingLayoutItem& layoutItem = bindingLayoutDesc.bindings[i];
+                layoutItem.slot = item.slot;
+                layoutItem.type = item.type;
+                layoutItem.size = 1;
+                if (item.type == ResourceType::PushConstants)
+                    layoutItem.size = uint32(item.range.byteSize);
+            }
             
             bindingLayout = createBindingLayout(device, bindingLayoutDesc);
 
@@ -136,8 +135,8 @@ namespace nvrhi::utils
     void BuildBottomLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::AccelStructDesc& desc)
     {
         buildBottomLevelAccelStruct(commandList, as, 
-            desc.bottomLevelGeometries.data(),
-            desc.bottomLevelGeometries.size(),
+            desc.bottomLevelGeometries.data,
+            desc.bottomLevelGeometries.count,
             desc.buildFlags);
     }
 
@@ -364,7 +363,9 @@ namespace nvrhi::utils
     BitSetAllocator::BitSetAllocator(const size_t capacity, bool multithreaded)
         : m_MultiThreaded(multithreaded)
     {
-        m_Allocated.resize(capacity);
+        m_Allocated = (bool*)memAlloc(capacity);
+        memset(m_Allocated, 0, capacity);
+        m_Capacity = capacity;
     }
 
     int BitSetAllocator::allocate()
@@ -374,7 +375,7 @@ namespace nvrhi::utils
 
         int result = -1;
 
-        int capacity = static_cast<int>(m_Allocated.size());
+        int capacity = static_cast<int>(m_Capacity);
         for (int i = 0; i < capacity; i++)
         {
             int ii = (m_NextAvailable + i) % capacity;
@@ -396,7 +397,7 @@ namespace nvrhi::utils
 
     void BitSetAllocator::release(const int index)
     {
-        if (index >= 0 && index < static_cast<int>(m_Allocated.size()))
+        if (index >= 0 && index < static_cast<int>(m_Capacity))
         {
             if (m_MultiThreaded)
                 m_Mutex.lock();

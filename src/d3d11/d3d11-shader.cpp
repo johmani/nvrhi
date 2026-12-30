@@ -32,22 +32,21 @@ namespace nvrhi
 {
     void getBytecode(Shader* shader, const void** ppBytecode, size_t* pSize)
     {
-        if (ppBytecode) *ppBytecode = shader->bytecode.data();
-        if (pSize) *pSize = shader->bytecode.size();
+        if (ppBytecode) *ppBytecode = shader->bytecode.data;
+        if (pSize) *pSize = shader->bytecode.count;
     }
     
     const VertexAttributeDesc* getAttributeDesc(InputLayout* inputLayout, uint32 index)
     {
-        if (index < uint32(inputLayout->attributes.size()))
+        if (index < uint32(inputLayout->attributes.count))
             return &inputLayout->attributes[index];
 
         return nullptr;
     }
 
 #if NVRHI_D3D11_WITH_NVAPI
-    static bool convertCustomSemantics(uint32 numSemantics, const CustomSemantic* semantics, Array<NV_CUSTOM_SEMANTIC>& output)
+    static bool convertCustomSemantics(uint32 numSemantics, const CustomSemantic* semantics, NV_CUSTOM_SEMANTIC* output)
     {
-        output.resize(numSemantics);
         for (uint32 i = 0; i < numSemantics; i++)
         {
             const CustomSemantic& src = semantics[i];
@@ -95,8 +94,9 @@ namespace nvrhi
     ShaderHandle createShader(Device* device, const ShaderDesc& d, const void* binary, const size_t binarySize)
     {
         // Attach a RefCountPtr right away so that it's destroyed on an error exit
-        // debugName and entryName follow the struct in the same heap block
-        const size_t size = sizeof(Shader) + d.debugName.size() + 1 + d.entryName.size() + 1;
+        // vertex bytecode, debugName and entryName follow the struct in the same heap block
+        const size_t bytecodeSize = d.shaderType == ShaderType::Vertex ? binarySize : 0;
+        const size_t size = sizeof(Shader) + bytecodeSize + d.debugName.size() + 1 + d.entryName.size() + 1;
         void* memory = operator new(size);
         Shader* shader = new (PlacementTag{}, memory) Shader();
         ShaderHandle handle = ShaderHandle::Create(shader);
@@ -106,8 +106,8 @@ namespace nvrhi
         case ShaderType::Vertex:
         {
             // Save the bytecode for potential input layout creation later
-            shader->bytecode.resize(binarySize);
-            memcpy(shader->bytecode.data(), binary, binarySize);
+            shader->bytecode = Slice<char>((char*)(shader + 1), binarySize);
+            memcpy(shader->bytecode.data, binary, binarySize);
 
             if (d.numCustomSemantics == 0)
             {
@@ -121,13 +121,14 @@ namespace nvrhi
             else
             {
 #if NVRHI_D3D11_WITH_NVAPI
-                Array<NV_CUSTOM_SEMANTIC> nvapiSemantics;
+                ArenaScope scratch(ScratchBegin());
+                NV_CUSTOM_SEMANTIC* nvapiSemantics = PushArray<NV_CUSTOM_SEMANTIC>(scratch, d.numCustomSemantics);
                 convertCustomSemantics(d.numCustomSemantics, d.pCustomSemantics, nvapiSemantics);
 
                 NvAPI_D3D11_CREATE_VERTEX_SHADER_EX Args = {};
                 Args.version = NVAPI_D3D11_CREATEVERTEXSHADEREX_VERSION;
                 Args.NumCustomSemantics = d.numCustomSemantics;
-                Args.pCustomSemantics = nvapiSemantics.data();
+                Args.pCustomSemantics = nvapiSemantics;
                 Args.UseSpecificShaderExt = d.useSpecificShaderExt;
 
                 if (NvAPI_D3D11_CreateVertexShaderEx(device->m_Context.device, binary, binarySize, nullptr, &Args, &shader->VS) != NVAPI_OK)
@@ -152,13 +153,14 @@ namespace nvrhi
             else
             {
 #if NVRHI_D3D11_WITH_NVAPI
-                Array<NV_CUSTOM_SEMANTIC> nvapiSemantics;
+                ArenaScope scratch(ScratchBegin());
+                NV_CUSTOM_SEMANTIC* nvapiSemantics = PushArray<NV_CUSTOM_SEMANTIC>(scratch, d.numCustomSemantics);
                 convertCustomSemantics(d.numCustomSemantics, d.pCustomSemantics, nvapiSemantics);
 
                 NvAPI_D3D11_CREATE_HULL_SHADER_EX Args = {};
                 Args.version = NVAPI_D3D11_CREATEHULLSHADEREX_VERSION;
                 Args.NumCustomSemantics = d.numCustomSemantics;
-                Args.pCustomSemantics = nvapiSemantics.data();
+                Args.pCustomSemantics = nvapiSemantics;
                 Args.UseSpecificShaderExt = d.useSpecificShaderExt;
 
                 if (NvAPI_D3D11_CreateHullShaderEx(device->m_Context.device, binary, binarySize, nullptr, &Args, &shader->HS) != NVAPI_OK)
@@ -183,13 +185,14 @@ namespace nvrhi
             else
             {
 #if NVRHI_D3D11_WITH_NVAPI
-                Array<NV_CUSTOM_SEMANTIC> nvapiSemantics;
+                ArenaScope scratch(ScratchBegin());
+                NV_CUSTOM_SEMANTIC* nvapiSemantics = PushArray<NV_CUSTOM_SEMANTIC>(scratch, d.numCustomSemantics);
                 convertCustomSemantics(d.numCustomSemantics, d.pCustomSemantics, nvapiSemantics);
 
                 NvAPI_D3D11_CREATE_DOMAIN_SHADER_EX Args = {};
                 Args.version = NVAPI_D3D11_CREATEDOMAINSHADEREX_VERSION;
                 Args.NumCustomSemantics = d.numCustomSemantics;
-                Args.pCustomSemantics = nvapiSemantics.data();
+                Args.pCustomSemantics = nvapiSemantics;
                 Args.UseSpecificShaderExt = d.useSpecificShaderExt;
 
                 if (NvAPI_D3D11_CreateDomainShaderEx(device->m_Context.device, binary, binarySize, nullptr, &Args, &shader->DS) != NVAPI_OK)
@@ -214,13 +217,14 @@ namespace nvrhi
             else
             {
 #if NVRHI_D3D11_WITH_NVAPI           
-                Array<NV_CUSTOM_SEMANTIC> nvapiSemantics;
+                ArenaScope scratch(ScratchBegin());
+                NV_CUSTOM_SEMANTIC* nvapiSemantics = PushArray<NV_CUSTOM_SEMANTIC>(scratch, d.numCustomSemantics);
                 convertCustomSemantics(d.numCustomSemantics, d.pCustomSemantics, nvapiSemantics);
 
                 NvAPI_D3D11_CREATE_GEOMETRY_SHADER_EX Args = {};
                 Args.version = NVAPI_D3D11_CREATEGEOMETRYSHADEREX_2_VERSION;
                 Args.NumCustomSemantics = d.numCustomSemantics;
-                Args.pCustomSemantics = nvapiSemantics.data();
+                Args.pCustomSemantics = nvapiSemantics;
                 Args.UseCoordinateSwizzle = d.pCoordinateSwizzling != nullptr;
                 Args.pCoordinateSwizzling = d.pCoordinateSwizzling;
                 Args.ForceFastGS = (d.fastGSFlags & FastGeometryShaderFlags::ForceFastGS) != 0;
@@ -297,7 +301,7 @@ namespace nvrhi
             return nullptr;
         }
 
-        char* strings = (char*)(shader + 1);
+        char* strings = (char*)(shader + 1) + bytecodeSize;
         shader->desc = d;
         shader->desc.debugName = d3d11::CopyString(strings, d.debugName);
         shader->desc.entryName = d3d11::CopyString(strings, d.entryName);
@@ -324,16 +328,16 @@ namespace nvrhi
             return nullptr;
         }
 
-        // the attribute names follow the struct in the same heap block
-        size_t size = sizeof(InputLayout);
+        // the attributes and their names follow the struct in the same heap block
+        size_t size = sizeof(InputLayout) + attributeCount * sizeof(VertexAttributeDesc);
         for (uint32 i = 0; i < attributeCount; i++)
             size += d[i].name.size() + 1;
 
         void* memory = operator new(size);
         InputLayout* inputLayout = new (PlacementTag{}, memory) InputLayout();
-        char* strings = (char*)(inputLayout + 1);
-
-        inputLayout->attributes.resize(attributeCount);
+        VertexAttributeDesc* attributes = (VertexAttributeDesc*)(inputLayout + 1);
+        inputLayout->attributes = Slice<VertexAttributeDesc>(attributes, attributeCount);
+        char* strings = (char*)(attributes + attributeCount);
 
         StaticArray<D3D11_INPUT_ELEMENT_DESC, c_MaxVertexAttributes> elementDesc;
         for (uint32 i = 0; i < attributeCount; i++)
@@ -362,7 +366,7 @@ namespace nvrhi
             }
         }
 
-        const HRESULT res = device->m_Context.device->CreateInputLayout(elementDesc.data(), uint32(elementDesc.size()), vertexShader->bytecode.data(), vertexShader->bytecode.size(), &inputLayout->layout);
+        const HRESULT res = device->m_Context.device->CreateInputLayout(elementDesc.data(), uint32(elementDesc.size()), vertexShader->bytecode.data, vertexShader->bytecode.count, &inputLayout->layout);
         if (FAILED(res))
         {
             const StringView debugName = utils::DebugNameToString(vertexShader->desc.debugName);
@@ -387,7 +391,7 @@ namespace nvrhi
 
     const ShaderDesc& getDesc(Shader* object) { return object->desc; }
     const SamplerDesc& getDesc(Sampler* object) { return object->desc; }
-    uint32 getNumAttributes(InputLayout* inputLayout) { return uint32(inputLayout->attributes.size()); }
+    uint32 getNumAttributes(InputLayout* inputLayout) { return uint32(inputLayout->attributes.count); }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

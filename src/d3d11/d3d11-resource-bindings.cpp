@@ -94,8 +94,16 @@ BindingSet::~BindingSet()
 
 BindingLayoutHandle createBindingLayout(Device* device, const BindingLayoutDesc& desc)
 {
-    BindingLayout* layout = new BindingLayout();
+    // the bindings follow the struct in the same heap block
+    void* memory = operator new(sizeof(BindingLayout) + desc.bindings.count * sizeof(BindingLayoutItem));
+    BindingLayout* layout = new (PlacementTag{}, memory) BindingLayout();
+
+    BindingLayoutItem* bindings = (BindingLayoutItem*)(layout + 1);
+    for (size_t i = 0; i < desc.bindings.count; i++)
+        bindings[i] = desc.bindings[i];
+
     layout->desc = desc;
+    layout->desc.bindings = Slice<BindingLayoutItem>(bindings, desc.bindings.count);
     return BindingLayoutHandle::Create(layout);
 }
 
@@ -106,8 +114,17 @@ BindingLayoutHandle createBindlessLayout(Device* device, const BindlessLayoutDes
 
 BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, BindingLayout* layout)
 {
-    BindingSet *ret = new BindingSet();
+    // the bindings and then the referenced resources follow the struct in the same heap block
+    void* memory = operator new(sizeof(BindingSet) + 2 * desc.bindings.count * sizeof(BindingSetItem));
+    BindingSet* ret = new (PlacementTag{}, memory) BindingSet();
+
+    BindingSetItem* bindings = (BindingSetItem*)(ret + 1);
+    for (size_t i = 0; i < desc.bindings.count; i++)
+        bindings[i] = desc.bindings[i];
+
     ret->desc = desc;
+    ret->desc.bindings = Slice<BindingSetItem>(bindings, desc.bindings.count);
+    ret->resources = Slice<BindingSetItem>(bindings + desc.bindings.count, 0);
     ret->layout = layout;
     ret->visibility = getDesc(layout)->visibility;
 
@@ -234,7 +251,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
         if (binding.resourceHandle)
         {
             addRefResource(binding);
-            ret->resources.push_back(binding);
+            ret->resources.data[ret->resources.count++] = binding;
         }
     }
 
