@@ -54,25 +54,25 @@ void coreAssertFail(const char* expression, const char* file, int line, const ch
 // Types
 //////////////////////////////////////////////////////////////////////////
 
-typedef signed char int8;
-typedef unsigned char uint8;
-typedef short int16;
-typedef unsigned short uint16;
-typedef int int32;
-typedef unsigned int uint32;
+using int8 = signed char;
+using uint8 = unsigned char;
+using int16 = short;
+using uint16 = unsigned short;
+using int32 = int;
+using uint32 = unsigned int;
 #if defined(_MSC_VER)
-typedef long long int64;
-typedef unsigned long long uint64;
-typedef unsigned long long size_t;
-typedef long long ptrdiff_t;
+using int64 = long long;
+using uint64 = unsigned long long;
+using size_t = unsigned long long;
+using ptrdiff_t = long long;
 #else
-typedef __INT64_TYPE__ int64;
-typedef __UINT64_TYPE__ uint64;
-typedef __SIZE_TYPE__ size_t;
-typedef __PTRDIFF_TYPE__ ptrdiff_t;
+using int64 = __INT64_TYPE__;
+using uint64 = __UINT64_TYPE__;
+using size_t = __SIZE_TYPE__;
+using ptrdiff_t = __PTRDIFF_TYPE__;
 #endif
-typedef unsigned char byte;
-typedef uint64 uintptr;
+using byte = unsigned char;
+using uintptr = uint64;
 
 constexpr uint32 c_MaxUint32 = ~uint32(0);
 
@@ -80,7 +80,7 @@ static_assert(sizeof(int8) == 1 && sizeof(uint8) == 1);
 static_assert(sizeof(int16) == 2 && sizeof(uint16) == 2 && sizeof(int32) == 4 && sizeof(uint32) == 4);
 static_assert(sizeof(int64) == 8 && sizeof(uint64) == 8 && sizeof(void*) == 8 && sizeof(size_t) == 8);
 
-typedef decltype(nullptr) NullPtr;
+using NullPtr = decltype(nullptr);
 
 //////////////////////////////////////////////////////////////////////////
 // Compiler intrinsics and macros
@@ -315,7 +315,7 @@ inline ArenaTemp ScratchBegin(Arena* conflict) { return ScratchBegin(&conflict, 
 #define IS_TRIVIALLY_DESTRUCTIBLE(T) __is_trivially_destructible(T)
 #endif
 
-template <class T>
+template <typename T>
 T* PushArray(Arena* arena, size_t count)
 {
     static_assert(IS_TRIVIALLY_DESTRUCTIBLE(T), "arenas never run destructors");
@@ -334,7 +334,7 @@ struct ArenaScope
     operator Arena*() const { return temp.arena; }
 };
 
-template <class T>
+template <typename T>
 struct Slice
 {
     T* data = nullptr;
@@ -350,19 +350,19 @@ struct Slice
     T& operator[](size_t i) const { ASSERT(i < count); return data[i]; }
 };
 
-template <class T>
+template <typename T>
 Slice<T> PushSlice(Arena* arena, size_t count)
 {
     return Slice<T>(PushArray<T>(arena, count), count);
 }
 
 // growing list of unknown length, a "chunk list" as in https://github.com/EpicGamesExt/raddebugger/tree/d33d0a4/src/base
-template <class T>
+template <typename T>
 struct Chunk { Chunk* next; T* data; size_t count; size_t capacity; };
-template <class T>
+template <typename T>
 struct ChunkList { Chunk<T>* first; Chunk<T>* last; size_t count; };
 
-template <class T>
+template <typename T>
 T* ChunkListPush(Arena* arena, ChunkList<T>& list, const T& value, size_t chunkCapacity = 64)
 {
     Chunk<T>* chunk = list.last;
@@ -380,7 +380,7 @@ T* ChunkListPush(Arena* arena, ChunkList<T>& list, const T& value, size_t chunkC
     return slot;
 }
 
-template <class T>
+template <typename T>
 Slice<T> PushSliceFromList(Arena* arena, const ChunkList<T>& list)
 {
     Slice<T> result = PushSlice<T>(arena, list.count);
@@ -393,7 +393,7 @@ Slice<T> PushSliceFromList(Arena* arena, const ChunkList<T>& list)
 
 // Contiguous array that grows inside its own NoChain arena, so it never relocates. Nothing else may be pushed there.
 // Insert and remove shift the elements after the index. Indices and pointers stay valid only while appending.
-template <class T>
+template <typename T>
 struct ArenaArray
 {
     Arena* arena = nullptr;
@@ -405,7 +405,7 @@ struct ArenaArray
     T& operator[](size_t i) const { ASSERT(i < count); return data[i]; }
 };
 
-template <class T>
+template <typename T>
 void ArenaArrayInit(ArenaArray<T>& array, const char* name, size_t reserveSize = c_ArenaReserveSize, size_t commitSize = c_ArenaCommitSize, const char* file = __builtin_FILE(), int line = __builtin_LINE())
 {
     static_assert(IS_TRIVIALLY_DESTRUCTIBLE(T), "arenas never run destructors");
@@ -417,7 +417,7 @@ void ArenaArrayInit(ArenaArray<T>& array, const char* name, size_t reserveSize =
     array.count = 0;
 }
 
-template <class T>
+template <typename T>
 void ArenaArrayInsert(ArenaArray<T>& array, size_t index, T value) // index == count appends
 {
     ASSERT(index <= array.count);
@@ -431,7 +431,7 @@ void ArenaArrayInsert(ArenaArray<T>& array, size_t index, T value) // index == c
     array.count++;
 }
 
-template <class T>
+template <typename T>
 void ArenaArrayAppend(ArenaArray<T>& array, const T* items, size_t count)
 {
     ArenaPush(array.arena, count * sizeof(T), alignof(T), false);
@@ -440,7 +440,7 @@ void ArenaArrayAppend(ArenaArray<T>& array, const T* items, size_t count)
     array.count += count;
 }
 
-template <class T>
+template <typename T>
 void ArenaArrayRemove(ArenaArray<T>& array, size_t index)
 {
     ASSERT(index < array.count);
@@ -451,7 +451,7 @@ void ArenaArrayRemove(ArenaArray<T>& array, size_t index)
     array.count--;
 }
 
-template <class T>
+template <typename T>
 void ArenaArrayRelease(ArenaArray<T>& array)
 {
     ArenaRelease(array.arena);
@@ -469,27 +469,27 @@ Arena** ScratchSlots(); // two pointers, per fiber on Windows
 // Utilities
 //////////////////////////////////////////////////////////////////////////
 
-template <class T> struct RemoveRef      { typedef T type; };
-template <class T> struct RemoveRef<T&>  { typedef T type; };
-template <class T> struct RemoveRef<T&&> { typedef T type; };
+template <typename T> struct RemoveRef      { typedef T type; };
+template <typename T> struct RemoveRef<T&>  { typedef T type; };
+template <typename T> struct RemoveRef<T&&> { typedef T type; };
 
-template <class A, class B> struct IsSame { static constexpr bool value = false; };
-template <class A> struct IsSame<A, A> { static constexpr bool value = true; };
+template <typename A, typename B> struct IsSame { static constexpr bool value = false; };
+template <typename A> struct IsSame<A, A> { static constexpr bool value = true; };
 
-template <class T> constexpr typename RemoveRef<T>::type&& move(T&& t) noexcept { return static_cast<typename RemoveRef<T>::type&&>(t); }
-template <class T> constexpr T&& forward(typename RemoveRef<T>::type& t) noexcept { return static_cast<T&&>(t); }
-template <class T> constexpr void swap(T& a, T& b) { T t = ::move(a); a = ::move(b); b = ::move(t); }
+template <typename T> constexpr typename RemoveRef<T>::type&& move(T&& t) noexcept { return static_cast<typename RemoveRef<T>::type&&>(t); }
+template <typename T> constexpr T&& forward(typename RemoveRef<T>::type& t) noexcept { return static_cast<T&&>(t); }
+template <typename T> constexpr void swap(T& a, T& b) { T t = ::move(a); a = ::move(b); b = ::move(t); }
 inline int floorToInt(float v) { int i = (int)v; return i - (v < (float)i ? 1 : 0); }
 inline int ceilToInt(float v) { int i = (int)v; return i + (v > (float)i ? 1 : 0); }
 
-template <class T> constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
-template <class T> constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
+template <typename T> constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
+template <typename T> constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
 
 //////////////////////////////////////////////////////////////////////////
 // Containers: Pair, StaticArray
 //////////////////////////////////////////////////////////////////////////
 
-template <class A, class B>
+template <typename A, typename B>
 struct Pair
 {
     A first;
@@ -506,10 +506,10 @@ struct Pair
 // Linked lists on an arena. A new or zeroed struct is empty. Always pass the same arena for a given container.
 // Popped nodes are reused, so clearing the arena also means zeroing the container.
 
-template <class T>
+template <typename T>
 struct ListNode { ListNode* next; T value; };
 
-template <class T>
+template <typename T>
 ListNode<T>* NodeAlloc(Arena* arena, ListNode<T>*& freeList, const T& value)
 {
     ListNode<T>* node = freeList;
@@ -520,7 +520,7 @@ ListNode<T>* NodeAlloc(Arena* arena, ListNode<T>*& freeList, const T& value)
     return node;
 }
 
-template <class T>
+template <typename T>
 struct Stack
 {
     ListNode<T>* top = nullptr;
@@ -528,7 +528,7 @@ struct Stack
     size_t count = 0;
 };
 
-template <class T>
+template <typename T>
 T* StackPush(Arena* arena, Stack<T>& stack, const T& value)
 {
     ListNode<T>* node = NodeAlloc(arena, stack.freeList, value);
@@ -538,7 +538,7 @@ T* StackPush(Arena* arena, Stack<T>& stack, const T& value)
     return &node->value;
 }
 
-template <class T>
+template <typename T>
 bool StackPop(Stack<T>& stack, T& value)
 {
     ListNode<T>* node = stack.top;
@@ -551,7 +551,7 @@ bool StackPop(Stack<T>& stack, T& value)
     return true;
 }
 
-template <class T>
+template <typename T>
 struct Queue
 {
     ListNode<T>* first = nullptr;
@@ -560,7 +560,7 @@ struct Queue
     size_t count = 0;
 };
 
-template <class T>
+template <typename T>
 T* QueuePush(Arena* arena, Queue<T>& queue, const T& value)
 {
     ListNode<T>* node = NodeAlloc(arena, queue.freeList, value);
@@ -570,7 +570,7 @@ T* QueuePush(Arena* arena, Queue<T>& queue, const T& value)
     return &node->value;
 }
 
-template <class T>
+template <typename T>
 bool QueuePop(Queue<T>& queue, T& value)
 {
     ListNode<T>* node = queue.first;
@@ -589,14 +589,14 @@ struct StaticArray
 {
     enum { max_elements = N };
 
-    typedef T value_type;
-    typedef size_t size_type;
-    typedef T& reference;
-    typedef const T& const_reference;
-    typedef T* pointer;
-    typedef const T* const_pointer;
-    typedef T* iterator;
-    typedef const T* const_iterator;
+    using value_type = T;
+    using size_type = size_t;
+    using reference = T&;
+    using const_reference = const T&;
+    using pointer = T*;
+    using const_pointer = const T*;
+    using iterator = T*;
+    using const_iterator = const T*;
 
     StaticArray()
         : size(0)
@@ -1120,7 +1120,7 @@ inline size_t hashMix(uint64 x)
     return (size_t)x;
 }
 
-template <class T> inline size_t hashValue(const T& v)
+template <typename T> inline size_t hashValue(const T& v)
 {
     static_assert(!__is_class(T) && !__is_union(T) && sizeof(T) <= 8, "hashValue: add an overload for this type");
     uint64 x = 0;
@@ -1132,12 +1132,12 @@ template <class T> inline size_t hashValue(const T& v)
 size_t hashValue(StringView v);
 
 
-template <class T> inline void hash_combine(size_t& seed, const T& v)
+template <typename T> inline void hash_combine(size_t& seed, const T& v)
 {
     seed ^= hashValue(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 }
 
-template <class T>
+template <typename T>
 bool operator==(const Slice<T>& a, const Slice<T>& b)
 {
     if (a.count != b.count)
@@ -1148,7 +1148,7 @@ bool operator==(const Slice<T>& a, const Slice<T>& b)
     return true;
 }
 
-template <class T>
+template <typename T>
 size_t hashValue(const Slice<T>& slice)
 {
     size_t hash = 0;
@@ -1162,10 +1162,10 @@ size_t hashValue(const Slice<T>& slice)
 //////////////////////////////////////////////////////////////////////////
 
 // Keys need hashValue(key) and ==. Keys are copied as they are: a StringView key must outlive its entry.
-template <class K, class V>
+template <typename K, typename V>
 struct MapNode { MapNode* next; size_t hash; K key; V value; };
 
-template <class K, class V>
+template <typename K, typename V>
 struct Map
 {
     MapNode<K, V>** slots = nullptr;
@@ -1174,7 +1174,7 @@ struct Map
     size_t count = 0;
 };
 
-template <class K, class V>
+template <typename K, typename V>
 V* MapFind(const Map<K, V>& map, const K& key)
 {
     if (!map.slotCount) return nullptr;
@@ -1186,7 +1186,7 @@ V* MapFind(const Map<K, V>& map, const K& key)
 }
 
 // the old slot array stays in the arena; all old ones together are smaller than the new one
-template <class K, class V>
+template <typename K, typename V>
 void MapReserve(Arena* arena, Map<K, V>& map, size_t wanted)
 {
     size_t slotCount = map.slotCount ? map.slotCount : 16;
@@ -1206,7 +1206,7 @@ void MapReserve(Arena* arena, Map<K, V>& map, size_t wanted)
 }
 
 // inserts, or overwrites the value of an existing key
-template <class K, class V>
+template <typename K, typename V>
 V* MapSet(Arena* arena, Map<K, V>& map, const K& key, const V& value)
 {
     if (V* found = MapFind(map, key)) { *found = value; return found; }
@@ -1224,7 +1224,7 @@ V* MapSet(Arena* arena, Map<K, V>& map, const K& key, const V& value)
     return &node->value;
 }
 
-template <class K, class V>
+template <typename K, typename V>
 bool MapRemove(Map<K, V>& map, const K& key)
 {
     if (!map.slotCount) return false;
@@ -1245,7 +1245,7 @@ bool MapRemove(Map<K, V>& map, const K& key)
 }
 
 // visits every entry, in no particular order; do not add or remove while visiting
-template <class K, class V, class F>
+template <typename K, typename V, typename F>
 void MapEach(const Map<K, V>& map, F visit)
 {
     for (size_t i = 0; i < map.slotCount; i++)

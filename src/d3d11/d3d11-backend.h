@@ -135,7 +135,7 @@ namespace nvrhi::d3d11
     }
 
     // The views of one texture or buffer. A list on the heap, because it dies with its resource
-    template <class TKey, class TView>
+    template <typename TKey, typename TView>
     struct ViewCache
     {
         struct Node

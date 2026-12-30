@@ -1955,7 +1955,7 @@ void Core::OS::QueryTheme(bool& light, uint32& accent)
 {
     CORE_PROFILE_FUNCTION();
 
-    typedef bool (WINAPI* ShouldAppsUseDarkModeFn)();
+    using ShouldAppsUseDarkModeFn = bool (WINAPI*)();
     static ShouldAppsUseDarkModeFn fn = (ShouldAppsUseDarkModeFn)GetProcAddress(LoadLibraryW(L"uxtheme.dll"), MAKEINTRESOURCEA(132));
     light = fn ? !fn() : true;
 

@@ -26,7 +26,7 @@
 
 namespace nvrhi
 {
-    typedef uint32 ObjectType;
+    using ObjectType = uint32;
 
     // ObjectTypes namespace contains identifiers for various object types. 
     // All constants have to be distinct. Implementations of NVRHI may extend the list.
@@ -110,7 +110,7 @@ namespace nvrhi
     template <typename T>
     struct RefCountPtr
     {
-        typedef T InterfaceType;
+        using InterfaceType = T;
 
         template <bool b, typename U = void>
         struct EnableIf
@@ -120,11 +120,11 @@ namespace nvrhi
         template <typename U>
         struct EnableIf<true, U>
         {
-            typedef U type;
+            using type = U;
         };
 
         InterfaceType *ptr_;
-        template<class U> friend struct RefCountPtr;
+        template<typename U> friend struct RefCountPtr;
 
         void InternalAddRef() const noexcept
         {
@@ -157,7 +157,7 @@ namespace nvrhi
         {
         }
 
-        template<class U>
+        template<typename U>
         RefCountPtr(U *other) noexcept : ptr_(other)
         {
             InternalAddRef();
@@ -169,7 +169,7 @@ namespace nvrhi
         }
 
         // copy ctor that allows to instanatiate class when U* is convertible to T*
-        template<class U>
+        template<typename U>
         RefCountPtr(const RefCountPtr<U> &other) noexcept :
             ptr_(other.ptr_)
         
@@ -186,7 +186,7 @@ namespace nvrhi
         }
 
         // Move ctor that allows instantiation of a class when U* is convertible to T*
-        template<class U>
+        template<typename U>
         RefCountPtr(RefCountPtr<U>&& other) noexcept :
             ptr_(other.ptr_)
         {
@@ -229,7 +229,7 @@ namespace nvrhi
             return *this;
         }
 
-        template<class U>
+        template<typename U>
         RefCountPtr& operator=(const RefCountPtr<U>& other) noexcept
         {
             RefCountPtr(other).Swap(*this);
@@ -242,7 +242,7 @@ namespace nvrhi
             return *this;
         }
 
-        template<class U>
+        template<typename U>
         RefCountPtr& operator=(RefCountPtr<U>&& other) noexcept
         {
             RefCountPtr(static_cast<RefCountPtr<U>&&>(other)).Swap(*this);

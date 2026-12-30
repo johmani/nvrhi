@@ -302,7 +302,7 @@ namespace nvrhi
 
     const HeapDesc& getDesc(Heap* heap);
 
-    typedef RefCountPtr<Heap> HeapHandle;
+    using HeapHandle = RefCountPtr<Heap>;
 
     struct MemoryRequirements
     {
@@ -369,8 +369,8 @@ namespace nvrhi
 
     NVRHI_ENUM_CLASS_FLAG_OPERATORS(ResourceStates)
 
-    typedef uint32 MipLevel;
-    typedef uint32 ArraySlice;
+    using MipLevel = uint32;
+    using ArraySlice = uint32;
 
     // Flags for resources that need to be shared with other graphics APIs or other GPU devices.
     enum class SharedResourceFlags : uint32
@@ -584,14 +584,14 @@ namespace nvrhi
     // TODO: on D3D12, the views might become invalid later if the view heap is grown/reallocated, we should do something about that.
     // 'overrideComponentMapping' is a packed mapping (see packComponentMapping) and applies to SRV object types only; 0 uses the texture's defaultComponentMapping.
     Object getNativeView(Texture* texture, ObjectType objectType, Format format = Format::UNKNOWN, TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension::Unknown, bool isReadOnlyDSV = false, uint16 overrideComponentMapping = c_ComponentMappingInherit);
-    typedef RefCountPtr<Texture> TextureHandle;
+    using TextureHandle = RefCountPtr<Texture>;
 
     struct StagingTexture;
     uint32 AddRef(StagingTexture* resource);
     uint32 Release(StagingTexture* resource);
 
     [[nodiscard]] const TextureDesc& getDesc(StagingTexture* stagingTexture);
-    typedef RefCountPtr<StagingTexture> StagingTextureHandle;
+    using StagingTextureHandle = RefCountPtr<StagingTexture>;
 
     struct TiledTextureCoordinate
     {
@@ -664,7 +664,7 @@ namespace nvrhi
 
     [[nodiscard]] const SamplerFeedbackTextureDesc& getDesc(SamplerFeedbackTexture* samplerFeedbackTexture);
     TextureHandle getPairedTexture(SamplerFeedbackTexture* samplerFeedbackTexture);
-    typedef RefCountPtr<SamplerFeedbackTexture> SamplerFeedbackTextureHandle;
+    using SamplerFeedbackTextureHandle = RefCountPtr<SamplerFeedbackTexture>;
 
     //////////////////////////////////////////////////////////////////////////
     // Input Layout
@@ -689,7 +689,7 @@ namespace nvrhi
     [[nodiscard]] uint32 getNumAttributes(InputLayout* inputLayout);
     [[nodiscard]] const VertexAttributeDesc* getAttributeDesc(InputLayout* inputLayout, uint32 index);
 
-    typedef RefCountPtr<InputLayout> InputLayoutHandle;
+    using InputLayoutHandle = RefCountPtr<InputLayout>;
 
     //////////////////////////////////////////////////////////////////////////
     // Buffer
@@ -764,7 +764,7 @@ namespace nvrhi
     [[nodiscard]] const BufferDesc& getDesc(Buffer* buffer);
     [[nodiscard]] GpuVirtualAddress getGpuVirtualAddress(Buffer* buffer);
 
-    typedef RefCountPtr<Buffer> BufferHandle;
+    using BufferHandle = RefCountPtr<Buffer>;
 
     //////////////////////////////////////////////////////////////////////////
     // Shader
@@ -880,7 +880,7 @@ namespace nvrhi
     [[nodiscard]] const ShaderDesc& getDesc(Shader* shader);
     void getBytecode(Shader* shader, const void** ppBytecode, size_t* pSize);
 
-    typedef RefCountPtr<Shader> ShaderHandle;
+    using ShaderHandle = RefCountPtr<Shader>;
 
     //////////////////////////////////////////////////////////////////////////
     // Shader Library
@@ -893,7 +893,7 @@ namespace nvrhi
     void getBytecode(ShaderLibrary* shaderLibrary, const void** ppBytecode, size_t* pSize);
     ShaderHandle getShader(ShaderLibrary* shaderLibrary, const char* entryName, ShaderType shaderType);
 
-    typedef RefCountPtr<ShaderLibrary> ShaderLibraryHandle;
+    using ShaderLibraryHandle = RefCountPtr<ShaderLibrary>;
 
     //////////////////////////////////////////////////////////////////////////
     // Blend State
@@ -1170,7 +1170,7 @@ namespace nvrhi
 
     [[nodiscard]] const SamplerDesc& getDesc(Sampler* sampler);
 
-    typedef RefCountPtr<Sampler> SamplerHandle;
+    using SamplerHandle = RefCountPtr<Sampler>;
     
     //////////////////////////////////////////////////////////////////////////
     // Framebuffer
@@ -1249,7 +1249,7 @@ namespace nvrhi
     [[nodiscard]] const FramebufferDesc& getDesc(Framebuffer* framebuffer);
     [[nodiscard]] const FramebufferInfoEx& getFramebufferInfo(Framebuffer* framebuffer);
 
-    typedef RefCountPtr<Framebuffer> FramebufferHandle;
+    using FramebufferHandle = RefCountPtr<Framebuffer>;
 
     namespace rt
     {
@@ -1312,7 +1312,7 @@ namespace nvrhi
         [[nodiscard]] bool isCompacted(OpacityMicromap* opacityMicromap);
         [[nodiscard]] uint64 getDeviceAddress(OpacityMicromap* opacityMicromap);
 
-        typedef RefCountPtr<OpacityMicromap> OpacityMicromapHandle;
+        using OpacityMicromapHandle = RefCountPtr<OpacityMicromap>;
 
         //////////////////////////////////////////////////////////////////////////
         // rt::AccelStruct
@@ -1320,7 +1320,7 @@ namespace nvrhi
 
         struct AccelStruct;
 
-        typedef float AffineTransform[12];
+        using AffineTransform = float[12];
 
         constexpr AffineTransform c_IdentityTransform = {
         //  +----+----+---------  rotation and scaling
@@ -1553,7 +1553,7 @@ namespace nvrhi
         [[nodiscard]] bool isCompacted(AccelStruct* accelStruct);
         [[nodiscard]] uint64 getDeviceAddress(AccelStruct* accelStruct);
 
-        typedef RefCountPtr<AccelStruct> AccelStructHandle;
+        using AccelStructHandle = RefCountPtr<AccelStruct>;
 
         //////////////////////////////////////////////////////////////////////////
         // Clusters
@@ -1868,7 +1868,7 @@ namespace nvrhi
     [[nodiscard]] const BindingLayoutDesc* getDesc(BindingLayout* bindingLayout);           // returns nullptr for bindless layouts
     [[nodiscard]] const BindlessLayoutDesc* getBindlessDesc(BindingLayout* bindingLayout);  // returns nullptr for regular layouts
 
-    typedef RefCountPtr<BindingLayout> BindingLayoutHandle;
+    using BindingLayoutHandle = RefCountPtr<BindingLayout>;
 
     //////////////////////////////////////////////////////////////////////////
     // Binding Sets
@@ -2202,19 +2202,19 @@ namespace nvrhi
     [[nodiscard]] const BindingSetDesc* getDesc(BindingSet* bindingSet);  // returns nullptr for descriptor tables
     [[nodiscard]] BindingLayout* getLayout(BindingSet* bindingSet);
 
-    typedef RefCountPtr<BindingSet> BindingSetHandle;
+    using BindingSetHandle = RefCountPtr<BindingSet>;
 
     // Descriptor tables are bare, without extra mappings, state, or liveness tracking.
     // Unlike binding sets, descriptor tables are mutable - moreover, modification is the only way to populate them.
     // They can be grown or shrunk, and they are not tied to any binding layout.
     // All tracking is off, so applications should use descriptor tables with great care.
     // A descriptor table is a kind of binding set, so both can be mixed in the binding arrays.
-    typedef BindingSet DescriptorTable;
+    using DescriptorTable = BindingSet;
 
     [[nodiscard]] uint32 getCapacity(DescriptorTable* descriptorTable);
     [[nodiscard]] uint32 getFirstDescriptorIndexInHeap(DescriptorTable* descriptorTable);
 
-    typedef RefCountPtr<DescriptorTable> DescriptorTableHandle;
+    using DescriptorTableHandle = RefCountPtr<DescriptorTable>;
 
     //////////////////////////////////////////////////////////////////////////
     // Draw State
@@ -2295,7 +2295,7 @@ namespace nvrhi
         bool operator !=(const VariableRateShadingState& b) const { return !(*this == b); }
     };
 
-    typedef StaticArray<BindingLayoutHandle, c_MaxBindingLayouts> BindingLayoutVector;
+    using BindingLayoutVector = StaticArray<BindingLayoutHandle, c_MaxBindingLayouts>;
     
     struct GraphicsPipelineDesc
     {
@@ -2322,7 +2322,7 @@ namespace nvrhi
     [[nodiscard]] const GraphicsPipelineDesc& getDesc(GraphicsPipeline* graphicsPipeline);
     [[nodiscard]] const FramebufferInfo& getFramebufferInfo(GraphicsPipeline* graphicsPipeline);
 
-    typedef RefCountPtr<GraphicsPipeline> GraphicsPipelineHandle;
+    using GraphicsPipelineHandle = RefCountPtr<GraphicsPipeline>;
 
     struct ComputePipelineDesc
     {
@@ -2337,7 +2337,7 @@ namespace nvrhi
 
     [[nodiscard]] const ComputePipelineDesc& getDesc(ComputePipeline* computePipeline);
 
-    typedef RefCountPtr<ComputePipeline> ComputePipelineHandle;
+    using ComputePipelineHandle = RefCountPtr<ComputePipeline>;
 
     struct MeshletPipelineDesc
     {
@@ -2359,7 +2359,7 @@ namespace nvrhi
     [[nodiscard]] const MeshletPipelineDesc& getDesc(MeshletPipeline* pipeline);
     [[nodiscard]] const FramebufferInfo& getFramebufferInfo(MeshletPipeline* pipeline);
 
-    typedef RefCountPtr<MeshletPipeline> MeshletPipelineHandle;
+    using MeshletPipelineHandle = RefCountPtr<MeshletPipeline>;
 
     //////////////////////////////////////////////////////////////////////////
     // Draw and Dispatch
@@ -2368,12 +2368,12 @@ namespace nvrhi
     struct EventQuery;
     uint32 AddRef(EventQuery* resource);
     uint32 Release(EventQuery* resource);
-    typedef RefCountPtr<EventQuery> EventQueryHandle;
+    using EventQueryHandle = RefCountPtr<EventQuery>;
 
     struct TimerQuery;
     uint32 AddRef(TimerQuery* resource);
     uint32 Release(TimerQuery* resource);
-    typedef RefCountPtr<TimerQuery> TimerQueryHandle;
+    using TimerQueryHandle = RefCountPtr<TimerQuery>;
 
     struct VertexBufferBinding
     {
@@ -2405,7 +2405,7 @@ namespace nvrhi
         bool operator !=(const IndexBufferBinding& b) const { return !(*this == b); }
     };
 
-    typedef StaticArray<BindingSet*, c_MaxBindingLayouts> BindingSetVector;
+    using BindingSetVector = StaticArray<BindingSet*, c_MaxBindingLayouts>;
 
     struct GraphicsState
     {
@@ -2559,7 +2559,7 @@ namespace nvrhi
         void clearHitShaders(ShaderTable* shaderTable);
         void clearCallableShaders(ShaderTable* shaderTable);
 
-        typedef RefCountPtr<ShaderTable> ShaderTableHandle;
+        using ShaderTableHandle = RefCountPtr<ShaderTable>;
 
         struct Pipeline;
         uint32 AddRef(Pipeline* resource);
@@ -2568,7 +2568,7 @@ namespace nvrhi
         [[nodiscard]] const rt::PipelineDesc& getDesc(Pipeline* pipeline);
         ShaderTableHandle createShaderTable(Pipeline* pipeline, ShaderTableDesc const& desc = ShaderTableDesc());
 
-        typedef RefCountPtr<Pipeline> PipelineHandle;
+        using PipelineHandle = RefCountPtr<Pipeline>;
 
         struct State
         {
@@ -2787,7 +2787,7 @@ namespace nvrhi
 
     // Implemented by the application. NVRHI calls it whenever it needs to signal something.
     // The application is free to ignore the messages, show message boxes, or terminate.
-    typedef void (*MessageFunction)(MessageSeverity severity, const char* messageText, void* userData);
+    using MessageFunction = void (*)(MessageSeverity severity, const char* messageText, void* userData);
 
     struct MessageCallback
     {
@@ -2848,7 +2848,7 @@ namespace nvrhi
     // This should be called frequently, e.g. once per frame, once per simulation step, etc.
     void runGarbageCollection(CommandListLifetimeTracker* tracker);
 
-    typedef RefCountPtr<CommandListLifetimeTracker> CommandListLifetimeTrackerHandle;
+    using CommandListLifetimeTrackerHandle = RefCountPtr<CommandListLifetimeTracker>;
 
     // Memory held by a command list's internal chunk pools, see CommandList::getInternalMemoryUsage.
     struct CommandListMemoryUsage
@@ -3347,7 +3347,7 @@ namespace nvrhi
     // - DX11: Always returns zeros.
     [[nodiscard]] CommandListMemoryUsage getInternalMemoryUsage(CommandList* commandList);
 
-    typedef RefCountPtr<CommandList> CommandListHandle;
+    using CommandListHandle = RefCountPtr<CommandList>;
 
     //////////////////////////////////////////////////////////////////////////
     // Device
@@ -3499,7 +3499,7 @@ namespace nvrhi
     // Number of resources that are still alive, for leak checks. Always 0 when NDEBUG is defined.
     uint32 getLiveResourceCount();
 
-    typedef RefCountPtr<Device> DeviceHandle;
+    using DeviceHandle = RefCountPtr<Device>;
 }
 
 #undef NVRHI_ENUM_CLASS_FLAG_OPERATORS
@@ -3508,7 +3508,7 @@ namespace nvrhi
 {
     using ::hashValue;
 
-    template <class T>
+    template <typename T>
     inline size_t hashValue(const RefCountPtr<T>& s)
     {
         return hashValue(s.Get());
