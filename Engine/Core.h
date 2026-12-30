@@ -730,11 +730,11 @@ namespace Core {
             uint32 loadOrder;
             bool shutDown = false;
             bool shuttingDown = false;
-            inline static uint32 currentLoadOrder = 0;
+            inline static uint32 s_CurrentLoadOrder = 0;
 
             ModuleData() = delete;
             ModuleData(StringView filePath)
-                : arena(ArenaAlloc({ .name = "module" })), name(PushString(arena, pathStem(filePath))), lib(filePath), loadOrder(currentLoadOrder++) {}
+                : arena(ArenaAlloc({ .name = "module" })), name(PushString(arena, pathStem(filePath))), lib(filePath), loadOrder(s_CurrentLoadOrder++) {}
             ModuleData(const ModuleData&) = delete;
             ModuleData& operator=(const ModuleData&) = delete;
             ~ModuleData() { ArenaRelease(arena); }
