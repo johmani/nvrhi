@@ -37,39 +37,39 @@ namespace nvrhi::d3d11
     {
         switch (value)
         {
-        case BlendFactor::Zero:
+        case BlendFactor_Zero:
             return D3D11_BLEND_ZERO;
-        case BlendFactor::One:
+        case BlendFactor_One:
             return D3D11_BLEND_ONE;
-        case BlendFactor::SrcColor:
+        case BlendFactor_SrcColor:
             return D3D11_BLEND_SRC_COLOR;
-        case BlendFactor::InvSrcColor:
+        case BlendFactor_InvSrcColor:
             return D3D11_BLEND_INV_SRC_COLOR;
-        case BlendFactor::SrcAlpha:
+        case BlendFactor_SrcAlpha:
             return D3D11_BLEND_SRC_ALPHA;
-        case BlendFactor::InvSrcAlpha:
+        case BlendFactor_InvSrcAlpha:
             return D3D11_BLEND_INV_SRC_ALPHA;
-        case BlendFactor::DstAlpha:
+        case BlendFactor_DstAlpha:
             return D3D11_BLEND_DEST_ALPHA;
-        case BlendFactor::InvDstAlpha:
+        case BlendFactor_InvDstAlpha:
             return D3D11_BLEND_INV_DEST_ALPHA;
-        case BlendFactor::DstColor:
+        case BlendFactor_DstColor:
             return D3D11_BLEND_DEST_COLOR;
-        case BlendFactor::InvDstColor:
+        case BlendFactor_InvDstColor:
             return D3D11_BLEND_INV_DEST_COLOR;
-        case BlendFactor::SrcAlphaSaturate:
+        case BlendFactor_SrcAlphaSaturate:
             return D3D11_BLEND_SRC_ALPHA_SAT;
-        case BlendFactor::ConstantColor:
+        case BlendFactor_ConstantColor:
             return D3D11_BLEND_BLEND_FACTOR;
-        case BlendFactor::InvConstantColor:
+        case BlendFactor_InvConstantColor:
             return D3D11_BLEND_INV_BLEND_FACTOR;
-        case BlendFactor::Src1Color:
+        case BlendFactor_Src1Color:
             return D3D11_BLEND_SRC1_COLOR;
-        case BlendFactor::InvSrc1Color:
+        case BlendFactor_InvSrc1Color:
             return D3D11_BLEND_INV_SRC1_COLOR;
-        case BlendFactor::Src1Alpha:
+        case BlendFactor_Src1Alpha:
             return D3D11_BLEND_SRC1_ALPHA;
-        case BlendFactor::InvSrc1Alpha:
+        case BlendFactor_InvSrc1Alpha:
             return D3D11_BLEND_INV_SRC1_ALPHA;
         default:
             utils::InvalidEnum();
@@ -81,15 +81,15 @@ namespace nvrhi::d3d11
     {
         switch (value)
         {
-        case BlendOp::Add:
+        case BlendOp_Add:
             return D3D11_BLEND_OP_ADD;
-        case BlendOp::Subtract:
+        case BlendOp_Subtract:
             return D3D11_BLEND_OP_SUBTRACT;
-        case BlendOp::ReverseSubtract:
+        case BlendOp_ReverseSubtract:
             return D3D11_BLEND_OP_REV_SUBTRACT;
-        case BlendOp::Min:
+        case BlendOp_Min:
             return D3D11_BLEND_OP_MIN;
-        case BlendOp::Max:
+        case BlendOp_Max:
             return D3D11_BLEND_OP_MAX;
         default:
             utils::InvalidEnum();
@@ -101,21 +101,21 @@ namespace nvrhi::d3d11
     {
         switch (value)
         {
-        case StencilOp::Keep:
+        case StencilOp_Keep:
             return D3D11_STENCIL_OP_KEEP;
-        case StencilOp::Zero:
+        case StencilOp_Zero:
             return D3D11_STENCIL_OP_ZERO;
-        case StencilOp::Replace:
+        case StencilOp_Replace:
             return D3D11_STENCIL_OP_REPLACE;
-        case StencilOp::IncrementAndClamp:
+        case StencilOp_IncrementAndClamp:
             return D3D11_STENCIL_OP_INCR_SAT;
-        case StencilOp::DecrementAndClamp:
+        case StencilOp_DecrementAndClamp:
             return D3D11_STENCIL_OP_DECR_SAT;
-        case StencilOp::Invert:
+        case StencilOp_Invert:
             return D3D11_STENCIL_OP_INVERT;
-        case StencilOp::IncrementAndWrap:
+        case StencilOp_IncrementAndWrap:
             return D3D11_STENCIL_OP_INCR;
-        case StencilOp::DecrementAndWrap:
+        case StencilOp_DecrementAndWrap:
             return D3D11_STENCIL_OP_DECR;
         default:
             utils::InvalidEnum();
@@ -127,21 +127,21 @@ namespace nvrhi::d3d11
     {
         switch (value)
         {
-        case ComparisonFunc::Never:
+        case ComparisonFunc_Never:
             return D3D11_COMPARISON_NEVER;
-        case ComparisonFunc::Less:
+        case ComparisonFunc_Less:
             return D3D11_COMPARISON_LESS;
-        case ComparisonFunc::Equal:
+        case ComparisonFunc_Equal:
             return D3D11_COMPARISON_EQUAL;
-        case ComparisonFunc::LessOrEqual:
+        case ComparisonFunc_LessOrEqual:
             return D3D11_COMPARISON_LESS_EQUAL;
-        case ComparisonFunc::Greater:
+        case ComparisonFunc_Greater:
             return D3D11_COMPARISON_GREATER;
-        case ComparisonFunc::NotEqual:
+        case ComparisonFunc_NotEqual:
             return D3D11_COMPARISON_NOT_EQUAL;
-        case ComparisonFunc::GreaterOrEqual:
+        case ComparisonFunc_GreaterOrEqual:
             return D3D11_COMPARISON_GREATER_EQUAL;
-        case ComparisonFunc::Always:
+        case ComparisonFunc_Always:
             return D3D11_COMPARISON_ALWAYS;
         default:
             utils::InvalidEnum();
@@ -154,24 +154,24 @@ namespace nvrhi::d3d11
         //setup the primitive type
         switch (pt)
         {
-        case PrimitiveType::PointList:
+        case PrimitiveType_PointList:
             return D3D_PRIMITIVE_TOPOLOGY_POINTLIST;
-		case PrimitiveType::LineList:
+		case PrimitiveType_LineList:
 			return D3D_PRIMITIVE_TOPOLOGY_LINELIST;
-		case PrimitiveType::LineStrip:
+		case PrimitiveType_LineStrip:
 			return D3D_PRIMITIVE_TOPOLOGY_LINESTRIP;
-        case PrimitiveType::TriangleList:
+        case PrimitiveType_TriangleList:
             return D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-        case PrimitiveType::TriangleStrip:
+        case PrimitiveType_TriangleStrip:
             return D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
-        case PrimitiveType::TriangleFan:
+        case PrimitiveType_TriangleFan:
             utils::NotSupported();
             return D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
-        case PrimitiveType::TriangleListWithAdjacency:
+        case PrimitiveType_TriangleListWithAdjacency:
             return D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST_ADJ;
-        case PrimitiveType::TriangleStripWithAdjacency:
+        case PrimitiveType_TriangleStripWithAdjacency:
             return D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP_ADJ;
-        case PrimitiveType::PatchList:
+        case PrimitiveType_PatchList:
             if (controlPoints == 0 || controlPoints > 32)
             {
                 utils::InvalidEnum();
@@ -188,15 +188,15 @@ namespace nvrhi::d3d11
     {
         switch (mode)
         {
-        case SamplerAddressMode::Clamp:
+        case SamplerAddressMode_Clamp:
             return D3D11_TEXTURE_ADDRESS_CLAMP;
-        case SamplerAddressMode::Wrap:
+        case SamplerAddressMode_Wrap:
             return D3D11_TEXTURE_ADDRESS_WRAP;
-        case SamplerAddressMode::Border:
+        case SamplerAddressMode_Border:
             return D3D11_TEXTURE_ADDRESS_BORDER;
-        case SamplerAddressMode::Mirror:
+        case SamplerAddressMode_Mirror:
             return D3D11_TEXTURE_ADDRESS_MIRROR;
-        case SamplerAddressMode::MirrorOnce:
+        case SamplerAddressMode_MirrorOnce:
             return D3D11_TEXTURE_ADDRESS_MIRROR_ONCE;
         default:
             utils::InvalidEnum();
@@ -208,13 +208,13 @@ namespace nvrhi::d3d11
     {
         switch (reductionType)
         {
-        case SamplerReductionType::Standard:
+        case SamplerReductionType_Standard:
             return D3D11_FILTER_REDUCTION_TYPE_STANDARD;
-        case SamplerReductionType::Comparison:
+        case SamplerReductionType_Comparison:
             return D3D11_FILTER_REDUCTION_TYPE_COMPARISON;
-        case SamplerReductionType::Minimum:
+        case SamplerReductionType_Minimum:
             return D3D11_FILTER_REDUCTION_TYPE_MINIMUM;
-        case SamplerReductionType::Maximum:
+        case SamplerReductionType_Maximum:
             return D3D11_FILTER_REDUCTION_TYPE_MAXIMUM;
         default:
             utils::InvalidEnum();

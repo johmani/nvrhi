@@ -95,7 +95,7 @@ namespace nvrhi
     {
         // Attach a RefCountPtr right away so that it's destroyed on an error exit
         // vertex bytecode, debugName and entryName follow the struct in the same heap block
-        const size_t bytecodeSize = d.shaderType == ShaderType::Vertex ? binarySize : 0;
+        const size_t bytecodeSize = d.shaderType == ShaderType_Vertex ? binarySize : 0;
         const size_t size = sizeof(Shader) + bytecodeSize + d.debugName.size + 1 + d.entryName.size + 1;
         void* memory = operator new(size);
         Shader* shader = new (PlacementTag{}, memory) Shader();
@@ -103,7 +103,7 @@ namespace nvrhi
 
         switch (d.shaderType)  // NOLINT(clang-diagnostic-switch-enum)
         {
-        case ShaderType::Vertex:
+        case ShaderType_Vertex:
         {
             // Save the bytecode for potential input layout creation later
             shader->bytecode = Slice<char>((char*)(shader + 1), binarySize);
@@ -139,7 +139,7 @@ namespace nvrhi
             }
         }
         break;
-        case ShaderType::Hull:
+        case ShaderType_Hull:
         {
             if (d.numCustomSemantics == 0)
             {
@@ -171,7 +171,7 @@ namespace nvrhi
             }
         }
         break;
-        case ShaderType::Domain:
+        case ShaderType_Domain:
         {
             if (d.numCustomSemantics == 0)
             {
@@ -203,7 +203,7 @@ namespace nvrhi
             }
         }
         break;
-        case ShaderType::Geometry:
+        case ShaderType_Geometry:
         {
             if (d.numCustomSemantics == 0 && uint32(d.fastGSFlags) == 0 && d.pCoordinateSwizzling == nullptr)
             {
@@ -241,7 +241,7 @@ namespace nvrhi
             }
         }
         break;
-        case ShaderType::Pixel:
+        case ShaderType_Pixel:
         {
             if (d.hlslExtensionsUAV >= 0)
             {
@@ -268,7 +268,7 @@ namespace nvrhi
 #endif
         }
         break;
-        case ShaderType::Compute:
+        case ShaderType_Compute:
         {
             if (d.hlslExtensionsUAV >= 0)
             {
@@ -322,7 +322,7 @@ namespace nvrhi
             return nullptr;
         }
 
-        if (vertexShader->desc.shaderType != ShaderType::Vertex)
+        if (vertexShader->desc.shaderType != ShaderType_Vertex)
         {
             device->m_Context.error("A non-vertex shader provided to createInputLayout");
             return nullptr;

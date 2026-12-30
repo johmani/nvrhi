@@ -30,9 +30,7 @@
     inline T operator | (T a, T b) { return T(uint32(a) | uint32(b)); } \
     inline T operator & (T a, T b) { return T(uint32(a) & uint32(b)); } /* NOLINT(bugprone-macro-parentheses) */ \
     inline T operator ~ (T a) { return T(~uint32(a)); } /* NOLINT(bugprone-macro-parentheses) */ \
-    inline bool operator !(T a) { return uint32(a) == 0; } \
-    inline bool operator==(T a, uint32 b) { return uint32(a) == b; } \
-    inline bool operator!=(T a, uint32 b) { return uint32(a) != b; }
+    inline bool operator !(T a) { return uint32(a) == 0; }
 
 #if defined(NVRHI_SHARED_LIBRARY_BUILD)
 #   if defined(_MSC_VER)
@@ -143,98 +141,98 @@ namespace nvrhi
         [[nodiscard]] int height() const { return maxY - minY; }
     };
 
-    enum class GraphicsAPI : uint8
+    enum GraphicsAPI : uint8
     {
-        D3D11,
-        D3D12,
-        VULKAN
+        GraphicsAPI_D3D11,
+        GraphicsAPI_D3D12,
+        GraphicsAPI_VULKAN
     };
 
-    enum class Format : uint8
+    enum Format : uint8
     {
-        UNKNOWN,
+        Format_UNKNOWN,
 
-        R8_UINT,
-        R8_SINT,
-        R8_UNORM,
-        R8_SNORM,
-        RG8_UINT,
-        RG8_SINT,
-        RG8_UNORM,
-        RG8_SNORM,
-        R16_UINT,
-        R16_SINT,
-        R16_UNORM,
-        R16_SNORM,
-        R16_FLOAT,
-        BGRA4_UNORM,
-        B5G6R5_UNORM,
-        B5G5R5A1_UNORM,
-        RGBA8_UINT,
-        RGBA8_SINT,
-        RGBA8_UNORM,
-        RGBA8_SNORM,
-        BGRA8_UNORM,
-        BGRX8_UNORM,
-        SRGBA8_UNORM,
-        SBGRA8_UNORM,
-        SBGRX8_UNORM,
-        R10G10B10A2_UNORM,
-        R11G11B10_FLOAT,
-        RG16_UINT,
-        RG16_SINT,
-        RG16_UNORM,
-        RG16_SNORM,
-        RG16_FLOAT,
-        R32_UINT,
-        R32_SINT,
-        R32_FLOAT,
-        RGBA16_UINT,
-        RGBA16_SINT,
-        RGBA16_FLOAT,
-        RGBA16_UNORM,
-        RGBA16_SNORM,
-        RG32_UINT,
-        RG32_SINT,
-        RG32_FLOAT,
-        RGB32_UINT,
-        RGB32_SINT,
-        RGB32_FLOAT,
-        RGBA32_UINT,
-        RGBA32_SINT,
-        RGBA32_FLOAT,
+        Format_R8_UINT,
+        Format_R8_SINT,
+        Format_R8_UNORM,
+        Format_R8_SNORM,
+        Format_RG8_UINT,
+        Format_RG8_SINT,
+        Format_RG8_UNORM,
+        Format_RG8_SNORM,
+        Format_R16_UINT,
+        Format_R16_SINT,
+        Format_R16_UNORM,
+        Format_R16_SNORM,
+        Format_R16_FLOAT,
+        Format_BGRA4_UNORM,
+        Format_B5G6R5_UNORM,
+        Format_B5G5R5A1_UNORM,
+        Format_RGBA8_UINT,
+        Format_RGBA8_SINT,
+        Format_RGBA8_UNORM,
+        Format_RGBA8_SNORM,
+        Format_BGRA8_UNORM,
+        Format_BGRX8_UNORM,
+        Format_SRGBA8_UNORM,
+        Format_SBGRA8_UNORM,
+        Format_SBGRX8_UNORM,
+        Format_R10G10B10A2_UNORM,
+        Format_R11G11B10_FLOAT,
+        Format_RG16_UINT,
+        Format_RG16_SINT,
+        Format_RG16_UNORM,
+        Format_RG16_SNORM,
+        Format_RG16_FLOAT,
+        Format_R32_UINT,
+        Format_R32_SINT,
+        Format_R32_FLOAT,
+        Format_RGBA16_UINT,
+        Format_RGBA16_SINT,
+        Format_RGBA16_FLOAT,
+        Format_RGBA16_UNORM,
+        Format_RGBA16_SNORM,
+        Format_RG32_UINT,
+        Format_RG32_SINT,
+        Format_RG32_FLOAT,
+        Format_RGB32_UINT,
+        Format_RGB32_SINT,
+        Format_RGB32_FLOAT,
+        Format_RGBA32_UINT,
+        Format_RGBA32_SINT,
+        Format_RGBA32_FLOAT,
         
-        D16,
-        D24S8,
-        X24G8_UINT,
-        D32,
-        D32S8,
-        X32G8_UINT,
+        Format_D16,
+        Format_D24S8,
+        Format_X24G8_UINT,
+        Format_D32,
+        Format_D32S8,
+        Format_X32G8_UINT,
 
-        BC1_UNORM,
-        BC1_UNORM_SRGB,
-        BC2_UNORM,
-        BC2_UNORM_SRGB,
-        BC3_UNORM,
-        BC3_UNORM_SRGB,
-        BC4_UNORM,
-        BC4_SNORM,
-        BC5_UNORM,
-        BC5_SNORM,
-        BC6H_UFLOAT,
-        BC6H_SFLOAT,
-        BC7_UNORM,
-        BC7_UNORM_SRGB,
+        Format_BC1_UNORM,
+        Format_BC1_UNORM_SRGB,
+        Format_BC2_UNORM,
+        Format_BC2_UNORM_SRGB,
+        Format_BC3_UNORM,
+        Format_BC3_UNORM_SRGB,
+        Format_BC4_UNORM,
+        Format_BC4_SNORM,
+        Format_BC5_UNORM,
+        Format_BC5_SNORM,
+        Format_BC6H_UFLOAT,
+        Format_BC6H_SFLOAT,
+        Format_BC7_UNORM,
+        Format_BC7_UNORM_SRGB,
 
-        COUNT,
+        Format_COUNT,
     };
     
-    enum class FormatKind : uint8
+    enum FormatKind : uint8
     {
-        Integer,
-        Normalized,
-        Float,
-        DepthStencil
+        FormatKind_Integer,
+        FormatKind_Normalized,
+        FormatKind_Float,
+        FormatKind_DepthStencil
     };
 
     struct FormatInfo
@@ -256,24 +254,24 @@ namespace nvrhi
 
     NVRHI_API const FormatInfo& getFormatInfo(Format format);
 
-    enum class FormatSupport : uint32
+    enum FormatSupport : uint32
     {
-        None            = 0,
+        FormatSupport_None            = 0,
 
-        Buffer          = 0x00000001,
-        IndexBuffer     = 0x00000002,
-        VertexBuffer    = 0x00000004,
+        FormatSupport_Buffer          = 0x00000001,
+        FormatSupport_IndexBuffer     = 0x00000002,
+        FormatSupport_VertexBuffer    = 0x00000004,
 
-        Texture         = 0x00000008,
-        DepthStencil    = 0x00000010,
-        RenderTarget    = 0x00000020,
-        Blendable       = 0x00000040,
+        FormatSupport_Texture         = 0x00000008,
+        FormatSupport_DepthStencil    = 0x00000010,
+        FormatSupport_RenderTarget    = 0x00000020,
+        FormatSupport_Blendable       = 0x00000040,
 
-        ShaderLoad      = 0x00000080,
-        ShaderSample    = 0x00000100,
-        ShaderUavLoad   = 0x00000200,
-        ShaderUavStore  = 0x00000400,
-        ShaderAtomic    = 0x00000800,
+        FormatSupport_ShaderLoad      = 0x00000080,
+        FormatSupport_ShaderSample    = 0x00000100,
+        FormatSupport_ShaderUavLoad   = 0x00000200,
+        FormatSupport_ShaderUavStore  = 0x00000400,
+        FormatSupport_ShaderAtomic    = 0x00000800,
     };
 
     NVRHI_ENUM_CLASS_FLAG_OPERATORS(FormatSupport)
@@ -282,11 +280,11 @@ namespace nvrhi
     // Heap
     //////////////////////////////////////////////////////////////////////////
 
-    enum class HeapType : uint8
+    enum HeapType : uint8
     {
-        DeviceLocal,
-        Upload,
-        Readback
+        HeapType_DeviceLocal,
+        HeapType_Upload,
+        HeapType_Readback
     };
 
     struct HeapDesc
@@ -314,57 +312,57 @@ namespace nvrhi
     // Texture
     //////////////////////////////////////////////////////////////////////////
 
-    enum class TextureDimension : uint8
+    enum TextureDimension : uint8
     {
-        Unknown,
-        Texture1D,
-        Texture1DArray,
-        Texture2D,
-        Texture2DArray,
-        TextureCube,
-        TextureCubeArray,
-        Texture2DMS,
-        Texture2DMSArray,
-        Texture3D
+        TextureDimension_Unknown,
+        TextureDimension_Texture1D,
+        TextureDimension_Texture1DArray,
+        TextureDimension_Texture2D,
+        TextureDimension_Texture2DArray,
+        TextureDimension_TextureCube,
+        TextureDimension_TextureCubeArray,
+        TextureDimension_Texture2DMS,
+        TextureDimension_Texture2DMSArray,
+        TextureDimension_Texture3D
     };
 
-    enum class CpuAccessMode : uint8
+    enum CpuAccessMode : uint8
     {
-        None,
-        Read,
-        Write
+        CpuAccessMode_None,
+        CpuAccessMode_Read,
+        CpuAccessMode_Write
     };
     
-    enum class ResourceStates : uint32
+    enum ResourceStates : uint32
     {
-        Unknown                     = 0,
-        Common                      = 0x00000001,
-        ConstantBuffer              = 0x00000002,
-        VertexBuffer                = 0x00000004,
-        IndexBuffer                 = 0x00000008,
-        IndirectArgument            = 0x00000010,
-        PixelShaderResource         = 0x00000020,
-        NonPixelShaderResource      = 0x00000040,
-        ShaderResource              = PixelShaderResource | NonPixelShaderResource,
-        UnorderedAccess             = 0x00000080,
-        RenderTarget                = 0x00000100,
-        DepthWrite                  = 0x00000200,
-        DepthRead                   = 0x00000400,
-        StreamOut                   = 0x00000800,
-        CopyDest                    = 0x00001000,
-        CopySource                  = 0x00002000,
-        ResolveDest                 = 0x00004000,
-        ResolveSource               = 0x00008000,
-        Present                     = 0x00010000,
-        AccelStructRead             = 0x00020000,
-        AccelStructWrite            = 0x00040000,
-        AccelStructBuildInput       = 0x00080000,
-        AccelStructBuildBlas        = 0x00100000,
-        ShadingRateSurface          = 0x00200000,
-        OpacityMicromapWrite        = 0x00400000,
-        OpacityMicromapBuildInput   = 0x00800000,
-        ConvertCoopVecMatrixInput   = 0x01000000,
-        ConvertCoopVecMatrixOutput  = 0x02000000,
+        ResourceStates_Unknown                     = 0,
+        ResourceStates_Common                      = 0x00000001,
+        ResourceStates_ConstantBuffer              = 0x00000002,
+        ResourceStates_VertexBuffer                = 0x00000004,
+        ResourceStates_IndexBuffer                 = 0x00000008,
+        ResourceStates_IndirectArgument            = 0x00000010,
+        ResourceStates_PixelShaderResource         = 0x00000020,
+        ResourceStates_NonPixelShaderResource      = 0x00000040,
+        ResourceStates_ShaderResource              = ResourceStates_PixelShaderResource | ResourceStates_NonPixelShaderResource,
+        ResourceStates_UnorderedAccess             = 0x00000080,
+        ResourceStates_RenderTarget                = 0x00000100,
+        ResourceStates_DepthWrite                  = 0x00000200,
+        ResourceStates_DepthRead                   = 0x00000400,
+        ResourceStates_StreamOut                   = 0x00000800,
+        ResourceStates_CopyDest                    = 0x00001000,
+        ResourceStates_CopySource                  = 0x00002000,
+        ResourceStates_ResolveDest                 = 0x00004000,
+        ResourceStates_ResolveSource               = 0x00008000,
+        ResourceStates_Present                     = 0x00010000,
+        ResourceStates_AccelStructRead             = 0x00020000,
+        ResourceStates_AccelStructWrite            = 0x00040000,
+        ResourceStates_AccelStructBuildInput       = 0x00080000,
+        ResourceStates_AccelStructBuildBlas        = 0x00100000,
+        ResourceStates_ShadingRateSurface          = 0x00200000,
+        ResourceStates_OpacityMicromapWrite        = 0x00400000,
+        ResourceStates_OpacityMicromapBuildInput   = 0x00800000,
+        ResourceStates_ConvertCoopVecMatrixInput   = 0x01000000,
+        ResourceStates_ConvertCoopVecMatrixOutput  = 0x02000000,
     };
 
     NVRHI_ENUM_CLASS_FLAG_OPERATORS(ResourceStates)
@@ -373,22 +371,22 @@ namespace nvrhi
     using ArraySlice = uint32;
 
     // Flags for resources that need to be shared with other graphics APIs or other GPU devices.
-    enum class SharedResourceFlags : uint32
+    enum SharedResourceFlags : uint32
     {
-        None                = 0,
+        SharedResourceFlags_None                = 0,
 
         // D3D11: adds D3D11_RESOURCE_MISC_SHARED
         // D3D12: adds D3D12_HEAP_FLAG_SHARED
         // Vulkan: adds vk::ExternalMemoryImageCreateInfo and vk::ExportMemoryAllocateInfo/vk::ExternalMemoryBufferCreateInfo
-        Shared              = 0x01,
+        SharedResourceFlags_Shared              = 0x01,
 
         // D3D11: adds (D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX | D3D11_RESOURCE_MISC_SHARED_NTHANDLE)
         // D3D12, Vulkan: ignored
-        Shared_NTHandle     = 0x02,
+        SharedResourceFlags_Shared_NTHandle     = 0x02,
 
         // D3D12: adds D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER and D3D12_HEAP_FLAG_SHARED_CROSS_ADAPTER
         // D3D11, Vulkan: ignored
-        Shared_CrossAdapter = 0x04,
+        SharedResourceFlags_Shared_CrossAdapter = 0x04,
     };
 
     NVRHI_ENUM_CLASS_FLAG_OPERATORS(SharedResourceFlags)
@@ -396,14 +394,14 @@ namespace nvrhi
     // Per-output-component source selector for an SRV, mirroring
     // D3D12_SHADER_COMPONENT_MAPPING / VkComponentSwizzle. For each shader-visible
     // component (r,g,b,a) it names which source channel it reads (or a constant).
-    enum class ComponentSwizzle : uint8
+    enum ComponentSwizzle : uint8
     {
-        R = 0,
-        G = 1,
-        B = 2,
-        A = 3,
-        Zero = 4,
-        One = 5,
+        ComponentSwizzle_R = 0,
+        ComponentSwizzle_G = 1,
+        ComponentSwizzle_B = 2,
+        ComponentSwizzle_A = 3,
+        ComponentSwizzle_Zero = 4,
+        ComponentSwizzle_One = 5,
     };
 
     // A 4-channel SRV component mapping. The default is identity (r<-R, g<-G, ...),
@@ -414,15 +412,15 @@ namespace nvrhi
     // non-identity mapping is unsupported there (the backend warns and ignores it).
     struct ComponentMapping
     {
-        ComponentSwizzle r = ComponentSwizzle::R;
-        ComponentSwizzle g = ComponentSwizzle::G;
-        ComponentSwizzle b = ComponentSwizzle::B;
-        ComponentSwizzle a = ComponentSwizzle::A;
+        ComponentSwizzle r = ComponentSwizzle_R;
+        ComponentSwizzle g = ComponentSwizzle_G;
+        ComponentSwizzle b = ComponentSwizzle_B;
+        ComponentSwizzle a = ComponentSwizzle_A;
 
         constexpr bool isIdentity() const
         {
-            return r == ComponentSwizzle::R && g == ComponentSwizzle::G
-                && b == ComponentSwizzle::B && a == ComponentSwizzle::A;
+            return r == ComponentSwizzle_R && g == ComponentSwizzle_G
+                && b == ComponentSwizzle_B && a == ComponentSwizzle_A;
         }
         constexpr bool operator==(const ComponentMapping& o) const
         {
@@ -476,8 +474,8 @@ namespace nvrhi
         uint32 mipLevels = 1;
         uint32 sampleCount = 1;
         uint32 sampleQuality = 0;
-        Format format = Format::UNKNOWN;
-        TextureDimension dimension = TextureDimension::Texture2D;
+        Format format = Format_UNKNOWN;
+        TextureDimension dimension = TextureDimension_Texture2D;
         StringView debugName;
 
         // Default SRV component mapping for views of this texture. Identity unless
@@ -492,7 +490,7 @@ namespace nvrhi
         bool isTypeless = false;
         bool isShadingRateSurface = false;
 
-        SharedResourceFlags sharedResourceFlags = SharedResourceFlags::None;
+        SharedResourceFlags sharedResourceFlags = SharedResourceFlags_None;
 
         // Indicates that the texture is created with no backing memory,
         // and memory is bound to the texture later using bindTextureMemory.
@@ -503,7 +501,7 @@ namespace nvrhi
         Color clearValue;
         bool useClearValue = false;
 
-        ResourceStates initialState = ResourceStates::Unknown;
+        ResourceStates initialState = ResourceStates_Unknown;
 
         // If keepInitialState is true, command lists that use the texture will automatically
         // begin tracking the texture from the initial state and transition it to the initial state 
@@ -583,7 +581,7 @@ namespace nvrhi
     // Similar to getNativeObject, returns a native view for a specified set of subresources. Returns nullptr if unavailable.
     // TODO: on D3D12, the views might become invalid later if the view heap is grown/reallocated, we should do something about that.
     // 'overrideComponentMapping' is a packed mapping (see packComponentMapping) and applies to SRV object types only; 0 uses the texture's defaultComponentMapping.
-    Object getNativeView(Texture* texture, ObjectType objectType, Format format = Format::UNKNOWN, TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension::Unknown, bool isReadOnlyDSV = false, uint16 overrideComponentMapping = c_ComponentMappingInherit);
+    Object getNativeView(Texture* texture, ObjectType objectType, Format format = Format_UNKNOWN, TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension_Unknown, bool isReadOnlyDSV = false, uint16 overrideComponentMapping = c_ComponentMappingInherit);
     using TextureHandle = RefCountPtr<Texture>;
 
     struct StagingTexture;
@@ -654,7 +652,7 @@ namespace nvrhi
         uint32 samplerFeedbackMipRegionX = 0;
         uint32 samplerFeedbackMipRegionY = 0;
         uint32 samplerFeedbackMipRegionZ = 0;
-        ResourceStates initialState = ResourceStates::Unknown;
+        ResourceStates initialState = ResourceStates_Unknown;
         bool keepInitialState = false;
     };
 
@@ -673,7 +671,7 @@ namespace nvrhi
     struct VertexAttributeDesc
     {
         StringView name;
-        Format format = Format::UNKNOWN;
+        Format format = Format_UNKNOWN;
         uint32 arraySize = 1;
         uint32 bufferIndex = 0;
         uint32 offset = 0;
@@ -701,7 +699,7 @@ namespace nvrhi
         uint32 structStride = 0; // if non-zero it's structured
         uint32 maxVersions = 0; // only valid and required to be nonzero for volatile buffers on Vulkan
         StringView debugName;
-        Format format = Format::UNKNOWN; // for typed buffer views
+        Format format = Format_UNKNOWN; // for typed buffer views
         bool canHaveUAVs = false;
         bool canHaveTypedViews = false;
         bool canHaveRawViews = false;
@@ -721,14 +719,14 @@ namespace nvrhi
         // On DX12, the buffer resource is created at the time of memory binding.
         bool isVirtual = false;
 
-        ResourceStates initialState = ResourceStates::Common;
+        ResourceStates initialState = ResourceStates_Common;
 
         // see TextureDesc::keepInitialState
         bool keepInitialState = false;
 
-        CpuAccessMode cpuAccess = CpuAccessMode::None;
+        CpuAccessMode cpuAccess = CpuAccessMode_None;
 
-        SharedResourceFlags sharedResourceFlags = SharedResourceFlags::None;
+        SharedResourceFlags sharedResourceFlags = SharedResourceFlags_None;
 
         // Sets both initialState and keepInitialState
         constexpr void enableAutomaticStateTracking(ResourceStates _initialState)
@@ -771,40 +769,40 @@ namespace nvrhi
     //////////////////////////////////////////////////////////////////////////
 
     // Shader type mask. The values match ones used in Vulkan.
-    enum class ShaderType : uint16
+    enum ShaderType : uint16
     {
-        None            = 0x0000,
+        ShaderType_None            = 0x0000,
 
-        Compute         = 0x0020,
+        ShaderType_Compute         = 0x0020,
 
-        Vertex          = 0x0001,
-        Hull            = 0x0002,
-        Domain          = 0x0004,
-        Geometry        = 0x0008,
-        Pixel           = 0x0010,
-        Amplification   = 0x0040,
-        Mesh            = 0x0080,
-        AllGraphics     = 0x00DF,
+        ShaderType_Vertex          = 0x0001,
+        ShaderType_Hull            = 0x0002,
+        ShaderType_Domain          = 0x0004,
+        ShaderType_Geometry        = 0x0008,
+        ShaderType_Pixel           = 0x0010,
+        ShaderType_Amplification   = 0x0040,
+        ShaderType_Mesh            = 0x0080,
+        ShaderType_AllGraphics     = 0x00DF,
 
-        RayGeneration   = 0x0100,
-        AnyHit          = 0x0200,
-        ClosestHit      = 0x0400,
-        Miss            = 0x0800,
-        Intersection    = 0x1000,
-        Callable        = 0x2000,
-        AllRayTracing   = 0x3F00,
+        ShaderType_RayGeneration   = 0x0100,
+        ShaderType_AnyHit          = 0x0200,
+        ShaderType_ClosestHit      = 0x0400,
+        ShaderType_Miss            = 0x0800,
+        ShaderType_Intersection    = 0x1000,
+        ShaderType_Callable        = 0x2000,
+        ShaderType_AllRayTracing   = 0x3F00,
 
-        All             = 0x3FFF,
+        ShaderType_All             = 0x3FFF,
     };
 
     NVRHI_ENUM_CLASS_FLAG_OPERATORS(ShaderType)
 
-    enum class FastGeometryShaderFlags : uint8
+    enum FastGeometryShaderFlags : uint8
     {
-        ForceFastGS                      = 0x01,
-        UseViewportMask                  = 0x02,
-        OffsetTargetIndexByViewportIndex = 0x04,
-        StrictApiOrder                   = 0x08
+        FastGeometryShaderFlags_ForceFastGS                      = 0x01,
+        FastGeometryShaderFlags_UseViewportMask                  = 0x02,
+        FastGeometryShaderFlags_OffsetTargetIndexByViewportIndex = 0x04,
+        FastGeometryShaderFlags_StrictApiOrder                   = 0x08
     };
 
     NVRHI_ENUM_CLASS_FLAG_OPERATORS(FastGeometryShaderFlags)
@@ -824,7 +822,7 @@ namespace nvrhi
 
     struct ShaderDesc
     {
-        ShaderType shaderType = ShaderType::None;
+        ShaderType shaderType = ShaderType_None;
         StringView debugName;
         StringView entryName = "main";
 
@@ -899,53 +897,53 @@ namespace nvrhi
     // Blend State
     //////////////////////////////////////////////////////////////////////////
 
-    enum class BlendFactor : uint8
+    enum BlendFactor : uint8
     {
-        Zero = 1,
-        One = 2,
-        SrcColor = 3,
-        InvSrcColor = 4,
-        SrcAlpha = 5,
-        InvSrcAlpha = 6,
-        DstAlpha  = 7,
-        InvDstAlpha = 8,
-        DstColor = 9,
-        InvDstColor = 10,
-        SrcAlphaSaturate = 11,
-        ConstantColor = 14,
-        InvConstantColor = 15,
-        Src1Color = 16,
-        InvSrc1Color = 17,
-        Src1Alpha = 18,
-        InvSrc1Alpha = 19,
+        BlendFactor_Zero = 1,
+        BlendFactor_One = 2,
+        BlendFactor_SrcColor = 3,
+        BlendFactor_InvSrcColor = 4,
+        BlendFactor_SrcAlpha = 5,
+        BlendFactor_InvSrcAlpha = 6,
+        BlendFactor_DstAlpha  = 7,
+        BlendFactor_InvDstAlpha = 8,
+        BlendFactor_DstColor = 9,
+        BlendFactor_InvDstColor = 10,
+        BlendFactor_SrcAlphaSaturate = 11,
+        BlendFactor_ConstantColor = 14,
+        BlendFactor_InvConstantColor = 15,
+        BlendFactor_Src1Color = 16,
+        BlendFactor_InvSrc1Color = 17,
+        BlendFactor_Src1Alpha = 18,
+        BlendFactor_InvSrc1Alpha = 19,
 
         // Vulkan names
-        OneMinusSrcColor = InvSrcColor,
-        OneMinusSrcAlpha = InvSrcAlpha,
-        OneMinusDstAlpha = InvDstAlpha,
-        OneMinusDstColor = InvDstColor,
-        OneMinusConstantColor = InvConstantColor,
-        OneMinusSrc1Color = InvSrc1Color,
-        OneMinusSrc1Alpha = InvSrc1Alpha,
+        BlendFactor_OneMinusSrcColor = BlendFactor_InvSrcColor,
+        BlendFactor_OneMinusSrcAlpha = BlendFactor_InvSrcAlpha,
+        BlendFactor_OneMinusDstAlpha = BlendFactor_InvDstAlpha,
+        BlendFactor_OneMinusDstColor = BlendFactor_InvDstColor,
+        BlendFactor_OneMinusConstantColor = BlendFactor_InvConstantColor,
+        BlendFactor_OneMinusSrc1Color = BlendFactor_InvSrc1Color,
+        BlendFactor_OneMinusSrc1Alpha = BlendFactor_InvSrc1Alpha,
     };
     
-    enum class BlendOp : uint8
+    enum BlendOp : uint8
     {
-        Add = 1,
-        Subtract = 2,
-        ReverseSubtract = 3,
-        Min = 4,
-        Max = 5
+        BlendOp_Add = 1,
+        BlendOp_Subtract = 2,
+        BlendOp_ReverseSubtract = 3,
+        BlendOp_Min = 4,
+        BlendOp_Max = 5
     };
 
-    enum class ColorMask : uint8
+    enum ColorMask : uint8
     {
         // These values are equal to their counterparts in DX11, DX12, and Vulkan.
-        Red = 1,
-        Green = 2,
-        Blue = 4,
-        Alpha = 8,
-        All = 0xF
+        ColorMask_Red = 1,
+        ColorMask_Green = 2,
+        ColorMask_Blue = 4,
+        ColorMask_Alpha = 8,
+        ColorMask_All = 0xF
     };
 
     NVRHI_ENUM_CLASS_FLAG_OPERATORS(ColorMask)
@@ -955,13 +953,13 @@ namespace nvrhi
         struct RenderTarget
         {
             bool        blendEnable = false;
-            BlendFactor srcBlend = BlendFactor::One;
-            BlendFactor destBlend = BlendFactor::Zero;
-            BlendOp     blendOp = BlendOp::Add;
-            BlendFactor srcBlendAlpha = BlendFactor::One;
-            BlendFactor destBlendAlpha = BlendFactor::Zero;
-            BlendOp     blendOpAlpha = BlendOp::Add;
-            ColorMask   colorWriteMask = ColorMask::All;
+            BlendFactor srcBlend = BlendFactor_One;
+            BlendFactor destBlend = BlendFactor_Zero;
+            BlendOp     blendOp = BlendOp_Add;
+            BlendFactor srcBlendAlpha = BlendFactor_One;
+            BlendFactor destBlendAlpha = BlendFactor_Zero;
+            BlendOp     blendOpAlpha = BlendOp_Add;
+            ColorMask   colorWriteMask = ColorMask_All;
 
             [[nodiscard]] NVRHI_API bool usesConstantColor() const;
 
@@ -1012,27 +1010,27 @@ namespace nvrhi
     // Raster State
     //////////////////////////////////////////////////////////////////////////
 
-    enum class RasterFillMode : uint8
+    enum RasterFillMode : uint8
     {
-        Solid,
-        Wireframe,
+        RasterFillMode_Solid,
+        RasterFillMode_Wireframe,
 
         // Vulkan names
-        Fill = Solid,
-        Line = Wireframe
+        RasterFillMode_Fill = RasterFillMode_Solid,
+        RasterFillMode_Line = RasterFillMode_Wireframe
     };
 
-    enum class RasterCullMode : uint8
+    enum RasterCullMode : uint8
     {
-        Back,
-        Front,
-        None
+        RasterCullMode_Back,
+        RasterCullMode_Front,
+        RasterCullMode_None
     };
 
     struct RasterState
     {
-        RasterFillMode fillMode = RasterFillMode::Solid;
-        RasterCullMode cullMode = RasterCullMode::Back;
+        RasterFillMode fillMode = RasterFillMode_Solid;
+        RasterCullMode cullMode = RasterCullMode_Back;
         bool frontCounterClockwise = false;
         bool depthClipEnable = false;
         bool scissorEnable = false;
@@ -1058,43 +1056,43 @@ namespace nvrhi
     // Depth Stencil State
     //////////////////////////////////////////////////////////////////////////
     
-    enum class StencilOp : uint8
+    enum StencilOp : uint8
     {
-        Keep = 1,
-        Zero = 2,
-        Replace = 3,
-        IncrementAndClamp = 4,
-        DecrementAndClamp = 5,
-        Invert = 6,
-        IncrementAndWrap = 7,
-        DecrementAndWrap = 8
+        StencilOp_Keep = 1,
+        StencilOp_Zero = 2,
+        StencilOp_Replace = 3,
+        StencilOp_IncrementAndClamp = 4,
+        StencilOp_DecrementAndClamp = 5,
+        StencilOp_Invert = 6,
+        StencilOp_IncrementAndWrap = 7,
+        StencilOp_DecrementAndWrap = 8
     };
 
-    enum class ComparisonFunc : uint8
+    enum ComparisonFunc : uint8
     {
-        Never = 1,
-        Less = 2,
-        Equal = 3,
-        LessOrEqual = 4,
-        Greater = 5,
-        NotEqual = 6,
-        GreaterOrEqual = 7,
-        Always = 8
+        ComparisonFunc_Never = 1,
+        ComparisonFunc_Less = 2,
+        ComparisonFunc_Equal = 3,
+        ComparisonFunc_LessOrEqual = 4,
+        ComparisonFunc_Greater = 5,
+        ComparisonFunc_NotEqual = 6,
+        ComparisonFunc_GreaterOrEqual = 7,
+        ComparisonFunc_Always = 8
     };
 
     struct DepthStencilState
     {
         struct StencilOpDesc
         {
-            StencilOp failOp = StencilOp::Keep;
-            StencilOp depthFailOp = StencilOp::Keep;
-            StencilOp passOp = StencilOp::Keep;
-            ComparisonFunc stencilFunc = ComparisonFunc::Always;
+            StencilOp failOp = StencilOp_Keep;
+            StencilOp depthFailOp = StencilOp_Keep;
+            StencilOp passOp = StencilOp_Keep;
+            ComparisonFunc stencilFunc = ComparisonFunc_Always;
         };
 
         bool            depthTestEnable = true;
         bool            depthWriteEnable = true;
-        ComparisonFunc  depthFunc = ComparisonFunc::Less;
+        ComparisonFunc  depthFunc = ComparisonFunc_Less;
         bool            stencilEnable = false;
         uint8         stencilReadMask = 0xff;
         uint8         stencilWriteMask = 0xff;
@@ -1124,29 +1122,29 @@ namespace nvrhi
     // Sampler
     //////////////////////////////////////////////////////////////////////////
 
-    enum class SamplerAddressMode : uint8
+    enum SamplerAddressMode : uint8
     {
         // D3D names
-        Clamp,
-        Wrap,
-        Border,
-        Mirror,
-        MirrorOnce,
+        SamplerAddressMode_Clamp,
+        SamplerAddressMode_Wrap,
+        SamplerAddressMode_Border,
+        SamplerAddressMode_Mirror,
+        SamplerAddressMode_MirrorOnce,
 
         // Vulkan names
-        ClampToEdge = Clamp,
-        Repeat = Wrap,
-        ClampToBorder = Border,
-        MirroredRepeat = Mirror,
-        MirrorClampToEdge = MirrorOnce
+        SamplerAddressMode_ClampToEdge = SamplerAddressMode_Clamp,
+        SamplerAddressMode_Repeat = SamplerAddressMode_Wrap,
+        SamplerAddressMode_ClampToBorder = SamplerAddressMode_Border,
+        SamplerAddressMode_MirroredRepeat = SamplerAddressMode_Mirror,
+        SamplerAddressMode_MirrorClampToEdge = SamplerAddressMode_MirrorOnce
     };
 
-    enum class SamplerReductionType : uint8
+    enum SamplerReductionType : uint8
     {
-        Standard,
-        Comparison,
-        Minimum,
-        Maximum
+        SamplerReductionType_Standard,
+        SamplerReductionType_Comparison,
+        SamplerReductionType_Minimum,
+        SamplerReductionType_Maximum
     };
 
     struct SamplerDesc
@@ -1158,10 +1156,10 @@ namespace nvrhi
         bool minFilter = true;
         bool magFilter = true;
         bool mipFilter = true;
-        SamplerAddressMode addressU = SamplerAddressMode::Clamp;
-        SamplerAddressMode addressV = SamplerAddressMode::Clamp;
-        SamplerAddressMode addressW = SamplerAddressMode::Clamp;
-        SamplerReductionType reductionType = SamplerReductionType::Standard;
+        SamplerAddressMode addressU = SamplerAddressMode_Clamp;
+        SamplerAddressMode addressV = SamplerAddressMode_Clamp;
+        SamplerAddressMode addressW = SamplerAddressMode_Clamp;
+        SamplerReductionType reductionType = SamplerReductionType_Standard;
     };
 
     struct Sampler;
@@ -1180,7 +1178,7 @@ namespace nvrhi
     {
         Texture* texture = nullptr;
         TextureSubresourceSet subresources = TextureSubresourceSet(0, 1, 0, 1);
-        Format format = Format::UNKNOWN;
+        Format format = Format_UNKNOWN;
         bool isReadOnly = false;
         
         constexpr void setArraySlice(ArraySlice index) { subresources.baseArraySlice = index; subresources.numArraySlices = 1; }
@@ -1202,7 +1200,7 @@ namespace nvrhi
     struct FramebufferInfo
     {
         StaticArray<Format, c_MaxRenderTargets> colorFormats;
-        Format depthFormat = Format::UNKNOWN;
+        Format depthFormat = Format_UNKNOWN;
         uint32 sampleCount = 1;
         uint32 sampleQuality = 0;
 
@@ -1257,18 +1255,18 @@ namespace nvrhi
         // rt::OpacityMicromap
         //////////////////////////////////////////////////////////////////////////
 
-        enum class OpacityMicromapFormat
+        enum OpacityMicromapFormat
         {
-            OC1_2_State = 1,
-            OC1_4_State = 2,
+            OpacityMicromapFormat_OC1_2_State = 1,
+            OpacityMicromapFormat_OC1_4_State = 2,
         };
 
-        enum class OpacityMicromapBuildFlags : uint8
+        enum OpacityMicromapBuildFlags : uint8
         {
-            None = 0,
-            FastTrace = 1,
-            FastBuild = 2,
-            AllowCompaction = 4
+            OpacityMicromapBuildFlags_None = 0,
+            OpacityMicromapBuildFlags_FastTrace = 1,
+            OpacityMicromapBuildFlags_FastBuild = 2,
+            OpacityMicromapBuildFlags_AllowCompaction = 4
         };
 
         NVRHI_ENUM_CLASS_FLAG_OPERATORS(OpacityMicromapBuildFlags)
@@ -1332,21 +1330,21 @@ namespace nvrhi
         //                 +----  translation
         };
 
-        enum class GeometryFlags : uint8
+        enum GeometryFlags : uint8
         {
-            None = 0,
-            Opaque = 1,
-            NoDuplicateAnyHitInvocation = 2
+            GeometryFlags_None = 0,
+            GeometryFlags_Opaque = 1,
+            GeometryFlags_NoDuplicateAnyHitInvocation = 2
         };
 
         NVRHI_ENUM_CLASS_FLAG_OPERATORS(GeometryFlags)
 
-        enum class GeometryType : uint8
+        enum GeometryType : uint8
         {
-            Triangles = 0,
-            AABBs = 1,
-            Spheres = 2,
-            Lss = 3
+            GeometryType_Triangles = 0,
+            GeometryType_AABBs = 1,
+            GeometryType_Spheres = 2,
+            GeometryType_Lss = 3
         };
 
         struct GeometryAABB
@@ -1363,8 +1361,8 @@ namespace nvrhi
         {
             Buffer* indexBuffer = nullptr;   // make sure the first 2 fields in all Geometry 
             Buffer* vertexBuffer = nullptr;  // structs are Buffer* for easier debugging
-            Format indexFormat = Format::UNKNOWN;
-            Format vertexFormat = Format::UNKNOWN; // See D3D12_RAYTRACING_GEOMETRY_TRIANGLES_DESC for accepted formats and how they are interpreted
+            Format indexFormat = Format_UNKNOWN;
+            Format vertexFormat = Format_UNKNOWN; // See D3D12_RAYTRACING_GEOMETRY_TRIANGLES_DESC for accepted formats and how they are interpreted
             uint64 indexOffset = 0;
             uint64 vertexOffset = 0;
             uint32 indexCount = 0;
@@ -1374,7 +1372,7 @@ namespace nvrhi
             OpacityMicromap* opacityMicromap = nullptr;
             Buffer* ommIndexBuffer = nullptr;
             uint64 ommIndexBufferOffset = 0;
-            Format ommIndexFormat = Format::UNKNOWN;
+            Format ommIndexFormat = Format_UNKNOWN;
             const OpacityMicromapUsageCount* pOmmUsageCounts = nullptr;
             uint32 numOmmUsageCounts = 0;
         };
@@ -1392,9 +1390,9 @@ namespace nvrhi
         {
             Buffer* indexBuffer = nullptr;
             Buffer* vertexBuffer = nullptr;
-            Format indexFormat = Format::UNKNOWN;
-            Format vertexPositionFormat = Format::UNKNOWN;
-            Format vertexRadiusFormat = Format::UNKNOWN;
+            Format indexFormat = Format_UNKNOWN;
+            Format vertexPositionFormat = Format_UNKNOWN;
+            Format vertexRadiusFormat = Format_UNKNOWN;
             uint64 indexOffset = 0;
             uint64 vertexPositionOffset = 0;
             uint64 vertexRadiusOffset = 0;
@@ -1405,25 +1403,25 @@ namespace nvrhi
             uint32 vertexRadiusStride = 0;
         };
 
-        enum class GeometryLssPrimitiveFormat : uint8
+        enum GeometryLssPrimitiveFormat : uint8
         {
-            List = 0,
-            SuccessiveImplicit = 1
+            GeometryLssPrimitiveFormat_List = 0,
+            GeometryLssPrimitiveFormat_SuccessiveImplicit = 1
         };
 
-        enum class GeometryLssEndcapMode : uint8
+        enum GeometryLssEndcapMode : uint8
         {
-            None = 0,
-            Chained = 1
+            GeometryLssEndcapMode_None = 0,
+            GeometryLssEndcapMode_Chained = 1
         };
 
         struct GeometryLss
         {
             Buffer* indexBuffer = nullptr;
             Buffer* vertexBuffer = nullptr;
-            Format indexFormat = Format::UNKNOWN;
-            Format vertexPositionFormat = Format::UNKNOWN;
-            Format vertexRadiusFormat = Format::UNKNOWN;
+            Format indexFormat = Format_UNKNOWN;
+            Format vertexPositionFormat = Format_UNKNOWN;
+            Format vertexRadiusFormat = Format_UNKNOWN;
             uint64 indexOffset = 0;
             uint64 vertexPositionOffset = 0;
             uint64 vertexRadiusOffset = 0;
@@ -1433,8 +1431,8 @@ namespace nvrhi
             uint32 indexStride = 0;
             uint32 vertexPositionStride = 0;
             uint32 vertexRadiusStride = 0;
-            GeometryLssPrimitiveFormat primitiveFormat = GeometryLssPrimitiveFormat::List;
-            GeometryLssEndcapMode endcapMode = GeometryLssEndcapMode::None;
+            GeometryLssPrimitiveFormat primitiveFormat = GeometryLssPrimitiveFormat_List;
+            GeometryLssEndcapMode endcapMode = GeometryLssEndcapMode_None;
         };
 
         struct GeometryDesc
@@ -1449,27 +1447,27 @@ namespace nvrhi
 
             bool useTransform = false;
             AffineTransform transform{};
-            GeometryFlags flags = GeometryFlags::None;
-            GeometryType geometryType = GeometryType::Triangles;
+            GeometryFlags flags = GeometryFlags_None;
+            GeometryType geometryType = GeometryType_Triangles;
 
             GeometryDesc() : geometryData{} { }
 
             void setTransform(const AffineTransform& value) { memcpy(&transform, &value, sizeof(AffineTransform)); useTransform = true; }
-            void setTriangles(const GeometryTriangles& value) { geometryData.triangles = value; geometryType = GeometryType::Triangles; }
-            void setAABBs(const GeometryAABBs& value) { geometryData.aabbs = value; geometryType = GeometryType::AABBs; }
-            void setSpheres(const GeometrySpheres& value) { geometryData.spheres = value; geometryType = GeometryType::Spheres; }
-            void setLss(const GeometryLss& value) { geometryData.lss = value; geometryType = GeometryType::Lss; }
+            void setTriangles(const GeometryTriangles& value) { geometryData.triangles = value; geometryType = GeometryType_Triangles; }
+            void setAABBs(const GeometryAABBs& value) { geometryData.aabbs = value; geometryType = GeometryType_AABBs; }
+            void setSpheres(const GeometrySpheres& value) { geometryData.spheres = value; geometryType = GeometryType_Spheres; }
+            void setLss(const GeometryLss& value) { geometryData.lss = value; geometryType = GeometryType_Lss; }
         };
         
-        enum class InstanceFlags : unsigned
+        enum InstanceFlags : unsigned
         {
-            None = 0,
-            TriangleCullDisable = 1,
-            TriangleFrontCounterclockwise = 2,
-            ForceOpaque = 4,
-            ForceNonOpaque = 8,
-            ForceOMM2State = 16,
-            DisableOMMs = 32,
+            InstanceFlags_None = 0,
+            InstanceFlags_TriangleCullDisable = 1,
+            InstanceFlags_TriangleFrontCounterclockwise = 2,
+            InstanceFlags_ForceOpaque = 4,
+            InstanceFlags_ForceNonOpaque = 8,
+            InstanceFlags_ForceOMM2State = 16,
+            InstanceFlags_DisableOMMs = 32,
         };
 
         NVRHI_ENUM_CLASS_FLAG_OPERATORS(InstanceFlags)
@@ -1491,7 +1489,7 @@ namespace nvrhi
                 : instanceID(0)
                 , instanceMask(0)
                 , instanceContributionToHitGroupIndex(0)
-                , flags(InstanceFlags::None)
+                , flags(InstanceFlags_None)
                 , bottomLevelAS(nullptr)
             {
                 setTransform(c_IdentityTransform);
@@ -1503,20 +1501,20 @@ namespace nvrhi
         static_assert(sizeof(InstanceDesc) == 64, "sizeof(InstanceDesc) is supposed to be 64 bytes");
         static_assert(sizeof(IndirectInstanceDesc) == sizeof(InstanceDesc));
 
-        enum class AccelStructBuildFlags : uint8
+        enum AccelStructBuildFlags : uint8
         {
-            None = 0,
-            AllowUpdate = 1,
-            AllowCompaction = 2,
-            PreferFastTrace = 4,
-            PreferFastBuild = 8,
-            MinimizeMemory = 0x10,
-            PerformUpdate = 0x20,
+            AccelStructBuildFlags_None = 0,
+            AccelStructBuildFlags_AllowUpdate = 1,
+            AccelStructBuildFlags_AllowCompaction = 2,
+            AccelStructBuildFlags_PreferFastTrace = 4,
+            AccelStructBuildFlags_PreferFastBuild = 8,
+            AccelStructBuildFlags_MinimizeMemory = 0x10,
+            AccelStructBuildFlags_PerformUpdate = 0x20,
 
             // Removes the errors or warnings that NVRHI validation layer issues when a TLAS
             // includes an instance that points at a NULL BLAS or has a zero instance mask.
             // Only affects the validation layer, doesn't translate to Vk/DX12 AS build flags.
-            AllowEmptyInstances = 0x80
+            AccelStructBuildFlags_AllowEmptyInstances = 0x80
         };
 
         NVRHI_ENUM_CLASS_FLAG_OPERATORS(AccelStructBuildFlags)
@@ -1532,7 +1530,7 @@ namespace nvrhi
         {
             size_t topLevelMaxInstances = 0; // only applies when isTopLevel = true
             Slice<GeometryDesc> bottomLevelGeometries; // only applies when isTopLevel = false
-            AccelStructBuildFlags buildFlags = AccelStructBuildFlags::None;
+            AccelStructBuildFlags buildFlags = AccelStructBuildFlags_None;
             StringView debugName;
             bool trackLiveness = true;
             bool isTopLevel = false;
@@ -1560,44 +1558,44 @@ namespace nvrhi
         //////////////////////////////////////////////////////////////////////////
         namespace cluster
         {
-            enum class OperationType : uint8
+            enum OperationType : uint8
             {
-                Move,                       // Moves CLAS, CLAS Templates, or Cluster BLAS
-                ClasBuild,                  // Builds CLAS from clusters of triangles
-                ClasBuildTemplates,         // Builds CLAS templates from triangles
-                ClasInstantiateTemplates,   // Instantiates CLAS templates
-                BlasBuild                   // Builds Cluster BLAS from CLAS
+                OperationType_Move,                      // Moves CLAS, CLAS Templates, or Cluster BLAS
+                OperationType_ClasBuild,                 // Builds CLAS from clusters of triangles
+                OperationType_ClasBuildTemplates,        // Builds CLAS templates from triangles
+                OperationType_ClasInstantiateTemplates,  // Instantiates CLAS templates
+                OperationType_BlasBuild                  // Builds Cluster BLAS from CLAS
             };
 
-            enum class OperationMoveType : uint8
+            enum OperationMoveType : uint8
             {
-                BottomLevel,                // Moved objects are Clustered BLAS
-                ClusterLevel,               // Moved objects are CLAS
-                Template                    // Moved objects are Cluster Templates
+                OperationMoveType_BottomLevel,   // Moved objects are Clustered BLAS
+                OperationMoveType_ClusterLevel,  // Moved objects are CLAS
+                OperationMoveType_Template       // Moved objects are Cluster Templates
             };
 
-            enum class OperationMode : uint8
+            enum OperationMode : uint8
             {
-                ImplicitDestinations,       // Provide total buffer space, driver places results within, returns VAs and actual sizes
-                ExplicitDestinations,       // Provide individual target VAs, driver places them there, returns actual sizes
-                GetSizes                    // Get minimum size per element
+                OperationMode_ImplicitDestinations,  // Provide total buffer space, driver places results within, returns VAs and actual sizes
+                OperationMode_ExplicitDestinations,  // Provide individual target VAs, driver places them there, returns actual sizes
+                OperationMode_GetSizes               // Get minimum size per element
             };
 
-            enum class OperationFlags : uint8
+            enum OperationFlags : uint8
             {
-                None = 0x0,
-                FastTrace = 0x1,
-                FastBuild = 0x2,
-                NoOverlap = 0x4,
-                AllowOMM = 0x8
+                OperationFlags_None = 0x0,
+                OperationFlags_FastTrace = 0x1,
+                OperationFlags_FastBuild = 0x2,
+                OperationFlags_NoOverlap = 0x4,
+                OperationFlags_AllowOMM = 0x8
             };
             NVRHI_ENUM_CLASS_FLAG_OPERATORS(OperationFlags);
 
-            enum class OperationIndexFormat : uint8
+            enum OperationIndexFormat : uint8
             {
-                IndexFormat8bit = 1,
-                IndexFormat16bit = 2,
-                IndexFormat32bit = 4
+                OperationIndexFormat_IndexFormat8bit = 1,
+                OperationIndexFormat_IndexFormat16bit = 2,
+                OperationIndexFormat_IndexFormat32bit = 4
             };
 
             struct OperationSizeInfo
@@ -1616,7 +1614,7 @@ namespace nvrhi
             {
                 // One of RG32_FLOAT, RGB32_FLOAT, RG16_FLOAT, RG16_UNORM, RG16_SNORM, RG8_UNORM, RG8_SNORM
                 // or R10G10B10A2_UNORM. Two-component formats take 0 for Z.
-                Format vertexFormat = Format::RGB32_FLOAT;
+                Format vertexFormat = Format_RGB32_FLOAT;
 
                 // Index of the last geometry in a single CLAS
                 uint32 maxGeometryIndex = 0;
@@ -1646,7 +1644,7 @@ namespace nvrhi
                 // Index format of every argument's index buffer. Only the DXR cluster API reads it: NVAPI and
                 // Vulkan take indexFormat from each argument, so a DXR cluster operation cannot mix
                 // index formats across arguments.
-                OperationIndexFormat indexFormat = OperationIndexFormat::IndexFormat32bit;
+                OperationIndexFormat indexFormat = OperationIndexFormat_IndexFormat32bit;
             };
 
             struct OperationBlasBuildParams
@@ -1703,25 +1701,25 @@ namespace nvrhi
     //////////////////////////////////////////////////////////////////////////
 
     // identifies the underlying resource type in a binding
-    enum class ResourceType : uint8
+    enum ResourceType : uint8
     {
-        None,
-        Texture_SRV,
-        Texture_UAV,
-        TypedBuffer_SRV,
-        TypedBuffer_UAV,
-        StructuredBuffer_SRV,
-        StructuredBuffer_UAV,
-        RawBuffer_SRV,
-        RawBuffer_UAV,
-        ConstantBuffer,
-        VolatileConstantBuffer,
-        Sampler,
-        RayTracingAccelStruct,
-        PushConstants,
-        SamplerFeedbackTexture_UAV,
+        ResourceType_None,
+        ResourceType_Texture_SRV,
+        ResourceType_Texture_UAV,
+        ResourceType_TypedBuffer_SRV,
+        ResourceType_TypedBuffer_UAV,
+        ResourceType_StructuredBuffer_SRV,
+        ResourceType_StructuredBuffer_UAV,
+        ResourceType_RawBuffer_SRV,
+        ResourceType_RawBuffer_UAV,
+        ResourceType_ConstantBuffer,
+        ResourceType_VolatileConstantBuffer,
+        ResourceType_Sampler,
+        ResourceType_RayTracingAccelStruct,
+        ResourceType_PushConstants,
+        ResourceType_SamplerFeedbackTexture_UAV,
 
-        Count
+        ResourceType_Count
     };
 
     struct BindingLayoutItem
@@ -1743,14 +1741,14 @@ namespace nvrhi
         }
         bool operator!=(const BindingLayoutItem& b) const { return !(*this == b); }
 
-        uint32 getArraySize() const { return (type == ResourceType::PushConstants) ? 1 : size; }
+        uint32 getArraySize() const { return (type == ResourceType_PushConstants) ? 1 : size; }
 
         // Helper functions for strongly typed initialization
 #define NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(TYPE) /* NOLINT(cppcoreguidelines-macro-usage) */ \
         static BindingLayoutItem TYPE(const uint32 slot) { \
             BindingLayoutItem result{}; \
             result.slot = slot; \
-            result.type = ResourceType::TYPE; \
+            result.type = ResourceType_##TYPE; \
             result.size = 1; \
             return result; }
 
@@ -1772,7 +1770,7 @@ namespace nvrhi
         {
             BindingLayoutItem result{};
             result.slot = slot;
-            result.type = ResourceType::PushConstants;
+            result.type = ResourceType_PushConstants;
             result.size = uint16(size);
             return result;
         }
@@ -1793,7 +1791,7 @@ namespace nvrhi
 
     struct BindingLayoutDesc
     {
-        ShaderType visibility = ShaderType::None;
+        ShaderType visibility = ShaderType_None;
 
         // On DX11, the registerSpace is ignored, and all bindings are placed in the same space.
         // On DX12, it controls the register space of the bindings.
@@ -1838,27 +1836,27 @@ namespace nvrhi
         // - The type corresponds to the SPIR-V bindings which map to ResourceDescriptorHeap and SamplerDescriptorHeap
         // - The shader needs to be compiled with the same descriptor set index as is passed into setState
         // https://github.com/microsoft/DirectXShaderCompiler/blob/main/docs/SPIR-V.rst#resourcedescriptorheaps-samplerdescriptorheaps
-        enum class LayoutType
+        enum LayoutType
         {
-            Immutable = 0,      // Must use registerSpaces to define a fixed descriptor type
+            LayoutType_Immutable = 0,     // Must use registerSpaces to define a fixed descriptor type
 
-            MutableSrvUavCbv,   // Corresponds to SPIR-V binding -fvk-bind-resource-heap (Counter resources ResourceDescriptorHeap)
-                                // Valid descriptor types: Texture_SRV, Texture_UAV, TypedBuffer_SRV, TypedBuffer_UAV,
-                                // StructuredBuffer_SRV, StructuredBuffer_UAV, RawBuffer_SRV, RawBuffer_UAV, ConstantBuffer
+            LayoutType_MutableSrvUavCbv,  // Corresponds to SPIR-V binding -fvk-bind-resource-heap (Counter resources ResourceDescriptorHeap)
+                                          // Valid descriptor types: Texture_SRV, Texture_UAV, TypedBuffer_SRV, TypedBuffer_UAV,
+                                          // StructuredBuffer_SRV, StructuredBuffer_UAV, RawBuffer_SRV, RawBuffer_UAV, ConstantBuffer
 
-            MutableCounters,    // Corresponds to SPIR-V binding -fvk-bind-counter-heap (Counter resources accessed via ResourceDescriptorHeap)
-                                // Valid descriptor types: StructuredBuffer_UAV
+            LayoutType_MutableCounters,   // Corresponds to SPIR-V binding -fvk-bind-counter-heap (Counter resources accessed via ResourceDescriptorHeap)
+                                          // Valid descriptor types: StructuredBuffer_UAV
 
-            MutableSampler,     // Corresponds to SPIR-V binding -fvk-bind-sampler-heap (SamplerDescriptorHeap)
-                                // Valid descriptor types: Sampler
+            LayoutType_MutableSampler,    // Corresponds to SPIR-V binding -fvk-bind-sampler-heap (SamplerDescriptorHeap)
+                                          // Valid descriptor types: Sampler
         };
 
-        ShaderType visibility = ShaderType::None;
+        ShaderType visibility = ShaderType_None;
         uint32 firstSlot = 0;
         uint32 maxCapacity = 0;
         StaticArray<BindingLayoutItem, c_MaxBindlessRegisterSpaces> registerSpaces;
 
-        LayoutType layoutType = LayoutType::Immutable;
+        LayoutType layoutType = LayoutType_Immutable;
     };
 
     struct BindingLayout;
@@ -1936,10 +1934,10 @@ namespace nvrhi
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::None;
+            result.type = ResourceType_None;
             result.resourceHandle = nullptr;
-            result.format = Format::UNKNOWN;
-            result.dimension = TextureDimension::Unknown;
+            result.format = Format_UNKNOWN;
+            result.dimension = TextureDimension_Unknown;
             result.rawData[0] = 0;
             result.rawData[1] = 0;
             result.unused = 0;
@@ -1948,14 +1946,14 @@ namespace nvrhi
             return result;
         }
 
-        static BindingSetItem Texture_SRV(uint32 slot, Texture* texture, Format format = Format::UNKNOWN,
-            TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension::Unknown,
+        static BindingSetItem Texture_SRV(uint32 slot, Texture* texture, Format format = Format_UNKNOWN,
+            TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension_Unknown,
             uint16 overrideComponentMapping = c_ComponentMappingInherit)
         {
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::Texture_SRV;
+            result.type = ResourceType_Texture_SRV;
             result.resourceHandle = texture;
             result.format = format;
             result.dimension = dimension;
@@ -1966,14 +1964,14 @@ namespace nvrhi
             return result;
         }
 
-        static BindingSetItem Texture_UAV(uint32 slot, Texture* texture, Format format = Format::UNKNOWN,
+        static BindingSetItem Texture_UAV(uint32 slot, Texture* texture, Format format = Format_UNKNOWN,
             TextureSubresourceSet subresources = TextureSubresourceSet(0, 1, 0, TextureSubresourceSet::AllArraySlices),
-            TextureDimension dimension = TextureDimension::Unknown)
+            TextureDimension dimension = TextureDimension_Unknown)
         {
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::Texture_UAV;
+            result.type = ResourceType_Texture_UAV;
             result.resourceHandle = texture;
             result.format = format;
             result.dimension = dimension;
@@ -1984,15 +1982,15 @@ namespace nvrhi
             return result;
         }
 
-        static BindingSetItem TypedBuffer_SRV(uint32 slot, Buffer* buffer, Format format = Format::UNKNOWN, BufferRange range = EntireBuffer)
+        static BindingSetItem TypedBuffer_SRV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
         {
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::TypedBuffer_SRV;
+            result.type = ResourceType_TypedBuffer_SRV;
             result.resourceHandle = buffer;
             result.format = format;
-            result.dimension = TextureDimension::Unknown;
+            result.dimension = TextureDimension_Unknown;
             result.range = range;
             result.unused = 0;
             result.overrideComponentMapping = 0;
@@ -2000,15 +1998,15 @@ namespace nvrhi
             return result;
         }
 
-        static BindingSetItem TypedBuffer_UAV(uint32 slot, Buffer* buffer, Format format = Format::UNKNOWN, BufferRange range = EntireBuffer)
+        static BindingSetItem TypedBuffer_UAV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
         {
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::TypedBuffer_UAV;
+            result.type = ResourceType_TypedBuffer_UAV;
             result.resourceHandle = buffer;
             result.format = format;
-            result.dimension = TextureDimension::Unknown;
+            result.dimension = TextureDimension_Unknown;
             result.range = range;
             result.unused = 0;
             result.overrideComponentMapping = 0;
@@ -2023,10 +2021,10 @@ namespace nvrhi
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = isVolatile ? ResourceType::VolatileConstantBuffer : ResourceType::ConstantBuffer;
+            result.type = isVolatile ? ResourceType_VolatileConstantBuffer : ResourceType_ConstantBuffer;
             result.resourceHandle = buffer;
-            result.format = Format::UNKNOWN;
-            result.dimension = TextureDimension::Unknown;
+            result.format = Format_UNKNOWN;
+            result.dimension = TextureDimension_Unknown;
             result.range = range;
             result.unused = 0;
             result.overrideComponentMapping = 0;
@@ -2039,10 +2037,10 @@ namespace nvrhi
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::Sampler;
+            result.type = ResourceType_Sampler;
             result.resourceHandle = sampler;
-            result.format = Format::UNKNOWN;
-            result.dimension = TextureDimension::Unknown;
+            result.format = Format_UNKNOWN;
+            result.dimension = TextureDimension_Unknown;
             result.rawData[0] = 0;
             result.rawData[1] = 0;
             result.unused = 0;
@@ -2056,10 +2054,10 @@ namespace nvrhi
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::RayTracingAccelStruct;
+            result.type = ResourceType_RayTracingAccelStruct;
             result.resourceHandle = as;
-            result.format = Format::UNKNOWN;
-            result.dimension = TextureDimension::Unknown;
+            result.format = Format_UNKNOWN;
+            result.dimension = TextureDimension_Unknown;
             result.rawData[0] = 0;
             result.rawData[1] = 0;
             result.unused = 0;
@@ -2068,15 +2066,15 @@ namespace nvrhi
             return result;
         }
 
-        static BindingSetItem StructuredBuffer_SRV(uint32 slot, Buffer* buffer, Format format = Format::UNKNOWN, BufferRange range = EntireBuffer)
+        static BindingSetItem StructuredBuffer_SRV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
         {
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::StructuredBuffer_SRV;
+            result.type = ResourceType_StructuredBuffer_SRV;
             result.resourceHandle = buffer;
             result.format = format;
-            result.dimension = TextureDimension::Unknown;
+            result.dimension = TextureDimension_Unknown;
             result.range = range;
             result.unused = 0;
             result.overrideComponentMapping = 0;
@@ -2084,15 +2082,15 @@ namespace nvrhi
             return result;
         }
 
-        static BindingSetItem StructuredBuffer_UAV(uint32 slot, Buffer* buffer, Format format = Format::UNKNOWN, BufferRange range = EntireBuffer)
+        static BindingSetItem StructuredBuffer_UAV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
         {
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::StructuredBuffer_UAV;
+            result.type = ResourceType_StructuredBuffer_UAV;
             result.resourceHandle = buffer;
             result.format = format;
-            result.dimension = TextureDimension::Unknown;
+            result.dimension = TextureDimension_Unknown;
             result.range = range;
             result.unused = 0;
             result.overrideComponentMapping = 0;
@@ -2105,10 +2103,10 @@ namespace nvrhi
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::RawBuffer_SRV;
+            result.type = ResourceType_RawBuffer_SRV;
             result.resourceHandle = buffer;
-            result.format = Format::UNKNOWN;
-            result.dimension = TextureDimension::Unknown;
+            result.format = Format_UNKNOWN;
+            result.dimension = TextureDimension_Unknown;
             result.range = range;
             result.unused = 0;
             result.overrideComponentMapping = 0;
@@ -2121,10 +2119,10 @@ namespace nvrhi
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::RawBuffer_UAV;
+            result.type = ResourceType_RawBuffer_UAV;
             result.resourceHandle = buffer;
-            result.format = Format::UNKNOWN;
-            result.dimension = TextureDimension::Unknown;
+            result.format = Format_UNKNOWN;
+            result.dimension = TextureDimension_Unknown;
             result.range = range;
             result.unused = 0;
             result.overrideComponentMapping = 0;
@@ -2137,10 +2135,10 @@ namespace nvrhi
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::PushConstants;
+            result.type = ResourceType_PushConstants;
             result.resourceHandle = nullptr;
-            result.format = Format::UNKNOWN;
-            result.dimension = TextureDimension::Unknown;
+            result.format = Format_UNKNOWN;
+            result.dimension = TextureDimension_Unknown;
             result.range.byteOffset = 0;
             result.range.byteSize = byteSize;
             result.unused = 0;
@@ -2154,10 +2152,10 @@ namespace nvrhi
             BindingSetItem result;
             result.slot = slot;
             result.arrayElement = 0;
-            result.type = ResourceType::SamplerFeedbackTexture_UAV;
+            result.type = ResourceType_SamplerFeedbackTexture_UAV;
             result.resourceHandle = texture;
-            result.format = Format::UNKNOWN;
-            result.dimension = TextureDimension::Unknown;
+            result.format = Format_UNKNOWN;
+            result.dimension = TextureDimension_Unknown;
             result.subresources = AllSubresources;
             result.unused = 0;
             result.overrideComponentMapping = 0;
@@ -2220,17 +2218,17 @@ namespace nvrhi
     // Draw State
     //////////////////////////////////////////////////////////////////////////
 
-    enum class PrimitiveType : uint8
+    enum PrimitiveType : uint8
     {
-        PointList,
-        LineList,
-        LineStrip,
-        TriangleList,
-        TriangleStrip,
-        TriangleFan,
-        TriangleListWithAdjacency,
-        TriangleStripWithAdjacency,
-        PatchList
+        PrimitiveType_PointList,
+        PrimitiveType_LineList,
+        PrimitiveType_LineStrip,
+        PrimitiveType_TriangleList,
+        PrimitiveType_TriangleStrip,
+        PrimitiveType_TriangleFan,
+        PrimitiveType_TriangleListWithAdjacency,
+        PrimitiveType_TriangleStripWithAdjacency,
+        PrimitiveType_PatchList
     };
 
     struct SinglePassStereoState
@@ -2257,32 +2255,32 @@ namespace nvrhi
         SinglePassStereoState singlePassStereo;
     };
 
-    enum class VariableShadingRate : uint8
+    enum VariableShadingRate : uint8
     {
-        e1x1,
-        e1x2,
-        e2x1,
-        e2x2,
-        e2x4,
-        e4x2,
-        e4x4
+        VariableShadingRate_e1x1,
+        VariableShadingRate_e1x2,
+        VariableShadingRate_e2x1,
+        VariableShadingRate_e2x2,
+        VariableShadingRate_e2x4,
+        VariableShadingRate_e4x2,
+        VariableShadingRate_e4x4
     };
 
-    enum class ShadingRateCombiner : uint8
+    enum ShadingRateCombiner : uint8
     {
-        Passthrough,
-        Override,
-        Min,
-        Max,
-        ApplyRelative
+        ShadingRateCombiner_Passthrough,
+        ShadingRateCombiner_Override,
+        ShadingRateCombiner_Min,
+        ShadingRateCombiner_Max,
+        ShadingRateCombiner_ApplyRelative
     };
 
     struct VariableRateShadingState
     {
         bool enabled = false;
-        VariableShadingRate shadingRate = VariableShadingRate::e1x1;
-        ShadingRateCombiner pipelinePrimitiveCombiner = ShadingRateCombiner::Passthrough;
-        ShadingRateCombiner imageCombiner = ShadingRateCombiner::Passthrough;
+        VariableShadingRate shadingRate = VariableShadingRate_e1x1;
+        ShadingRateCombiner pipelinePrimitiveCombiner = ShadingRateCombiner_Passthrough;
+        ShadingRateCombiner imageCombiner = ShadingRateCombiner_Passthrough;
 
         bool operator==(const VariableRateShadingState& b) const
         {
@@ -2299,7 +2297,7 @@ namespace nvrhi
     
     struct GraphicsPipelineDesc
     {
-        PrimitiveType primType = PrimitiveType::TriangleList;
+        PrimitiveType primType = PrimitiveType_TriangleList;
         uint32 patchControlPoints = 0;
         InputLayoutHandle inputLayout;
 
@@ -2341,7 +2339,7 @@ namespace nvrhi
 
     struct MeshletPipelineDesc
     {
-        PrimitiveType primType = PrimitiveType::TriangleList;
+        PrimitiveType primType = PrimitiveType_TriangleList;
         
         ShaderHandle AS;
         ShaderHandle MS;
@@ -2591,32 +2589,32 @@ namespace nvrhi
 
     namespace coopvec
     {
-        enum class DataType
+        enum DataType
         {
-            UInt8,
-            SInt8,
-            UInt8Packed,
-            SInt8Packed,
-            UInt16,
-            SInt16,
-            UInt32,
-            SInt32,
-            UInt64,
-            SInt64,
-            FloatE4M3,
-            FloatE5M2,
-            Float16,
-            BFloat16,
-            Float32,
-            Float64
+            DataType_UInt8,
+            DataType_SInt8,
+            DataType_UInt8Packed,
+            DataType_SInt8Packed,
+            DataType_UInt16,
+            DataType_SInt16,
+            DataType_UInt32,
+            DataType_SInt32,
+            DataType_UInt64,
+            DataType_SInt64,
+            DataType_FloatE4M3,
+            DataType_FloatE5M2,
+            DataType_Float16,
+            DataType_BFloat16,
+            DataType_Float32,
+            DataType_Float64
         };
 
-        enum class MatrixLayout
+        enum MatrixLayout
         {
-            RowMajor,
-            ColumnMajor,
-            InferencingOptimal,
-            TrainingOptimal
+            MatrixLayout_RowMajor,
+            MatrixLayout_ColumnMajor,
+            MatrixLayout_InferencingOptimal,
+            MatrixLayout_TrainingOptimal
         };
 
         // Describes a combination of input and output data types for CoopVec matrix multiplication.
@@ -2674,10 +2672,10 @@ namespace nvrhi
             uint64 offset = 0;
 
             // Data type of the matrix elements.
-            DataType type = DataType::UInt8;
+            DataType type = DataType_UInt8;
 
             // Layout of the matrix in memory.
-            MatrixLayout layout = MatrixLayout::RowMajor;
+            MatrixLayout layout = MatrixLayout_RowMajor;
 
             // Size in bytes of the matrix.
             size_t size = 0;
@@ -2711,52 +2709,52 @@ namespace nvrhi
     // Misc
     //////////////////////////////////////////////////////////////////////////
 
-    enum class Feature : uint8
+    enum Feature : uint8
     {
-        ComputeQueue,
-        ConservativeRasterization,
-        ConstantBufferRanges,
-        CopyQueue,
-        DeferredCommandLists,
-        FastGeometryShader,
-        HeapDirectlyIndexed,
-        HlslExtensionUAV,
-        LinearSweptSpheres,
-        Meshlets,
-        RayQuery,
-        RayTracingAccelStruct,
-        RayTracingClusters,
-        RayTracingOpacityMicromap,
-        RayTracingPipeline,
-        RayTracingPositionFetch,
-        SamplerFeedback,
-        ShaderExecutionReordering,
-        ShaderSpecializations,
-        SinglePassStereo,
-        Spheres,
-        VariableRateShading,
-        VirtualResources,
-        WaveLaneCountMinMax,
-        CooperativeVectorInferencing,
-        CooperativeVectorTraining,
-        EnhancedBarriers, // DX12 only feature
+        Feature_ComputeQueue,
+        Feature_ConservativeRasterization,
+        Feature_ConstantBufferRanges,
+        Feature_CopyQueue,
+        Feature_DeferredCommandLists,
+        Feature_FastGeometryShader,
+        Feature_HeapDirectlyIndexed,
+        Feature_HlslExtensionUAV,
+        Feature_LinearSweptSpheres,
+        Feature_Meshlets,
+        Feature_RayQuery,
+        Feature_RayTracingAccelStruct,
+        Feature_RayTracingClusters,
+        Feature_RayTracingOpacityMicromap,
+        Feature_RayTracingPipeline,
+        Feature_RayTracingPositionFetch,
+        Feature_SamplerFeedback,
+        Feature_ShaderExecutionReordering,
+        Feature_ShaderSpecializations,
+        Feature_SinglePassStereo,
+        Feature_Spheres,
+        Feature_VariableRateShading,
+        Feature_VirtualResources,
+        Feature_WaveLaneCountMinMax,
+        Feature_CooperativeVectorInferencing,
+        Feature_CooperativeVectorTraining,
+        Feature_EnhancedBarriers, // DX12 only feature
     };
 
-    enum class MessageSeverity : uint8
+    enum MessageSeverity : uint8
     {
-        Info,
-        Warning,
-        Error,
-        Fatal
+        MessageSeverity_Info,
+        MessageSeverity_Warning,
+        MessageSeverity_Error,
+        MessageSeverity_Fatal
     };
 
-    enum class CommandQueue : uint8
+    enum CommandQueue : uint8
     {
-        Graphics = 0,
-        Compute,
-        Copy,
+        CommandQueue_Graphics = 0,
+        CommandQueue_Compute,
+        CommandQueue_Copy,
 
-        Count
+        CommandQueue_Count
     };
 
     struct VariableRateShadingFeatureInfo
@@ -2773,11 +2771,11 @@ namespace nvrhi
     // The API that runs a device's cluster operations, named after the argument layouts it
     // reads: Nv for NVAPI and VK_NV_cluster_acceleration_structure (rt::cluster::nv), Dxr
     // for DXR clusters (rt::cluster::dxr).
-    enum class ClusterApi : uint8
+    enum ClusterApi : uint8
     {
-        None,
-        Nv,
-        Dxr
+        ClusterApi_None,
+        ClusterApi_Nv,
+        ClusterApi_Dxr
     };
 
     struct RayTracingClustersFeatureInfo
@@ -2821,7 +2819,7 @@ namespace nvrhi
 
         // Type of the queue that this command list is to be executed on.
         // COPY and COMPUTE queues have limited subsets of methods available.
-        CommandQueue queueType = CommandQueue::Graphics;
+        CommandQueue queueType = CommandQueue_Graphics;
 
         // Optional external lifetime tracker to use for this command list.
         // If left nullptr, lifetime will be tracked by the device.
@@ -3164,7 +3162,7 @@ namespace nvrhi
     // - Vulkan: Maps to vkCmdBuildAccelerationStructuresKHR.
     // If NVRHI is built with RTXMU enabled, all BLAS builds, updates and compactions are handled by RTXMU.
     // Note that RTXMU currently doesn't support OMM or LSS.
-    void buildBottomLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::GeometryDesc* pGeometries, size_t numGeometries, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags::None);
+    void buildBottomLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::GeometryDesc* pGeometries, size_t numGeometries, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags_None);
 
     // Compacts all bottom-level ray tracing acceleration structures (BLASes) that are currently available
     // for compaction. This process is handled by the RTXMU library. If NVRHI is built without RTXMU,
@@ -3191,7 +3189,7 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to BuildRaytracingAccelerationStructure.
     // - Vulkan: Maps to vkCmdBuildAccelerationStructuresKHR.
-    void buildTopLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::InstanceDesc* pInstances, size_t numInstances, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags::None);
+    void buildTopLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::InstanceDesc* pInstances, size_t numInstances, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags_None);
 
     // Performs one of the supported operations on clustered ray tracing acceleration structures (CLAS).
     // See the comments to rt::cluster::OperationDesc for more information.
@@ -3208,7 +3206,7 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to BuildRaytracingAccelerationStructure.
     // - Vulkan: Maps to vkCmdBuildAccelerationStructuresKHR.
-    void buildTopLevelAccelStructFromBuffer(CommandList* commandList, rt::AccelStruct* as, nvrhi::Buffer* instanceBuffer, uint64 instanceBufferOffset, size_t numInstances, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags::None);
+    void buildTopLevelAccelStructFromBuffer(CommandList* commandList, rt::AccelStruct* as, nvrhi::Buffer* instanceBuffer, uint64 instanceBufferOffset, size_t numInstances, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags_None);
 
     // Converts one or several CoopVec compatible matrices between layouts in GPU memory.
     // Source and destination buffers must be different.
@@ -3374,7 +3372,7 @@ namespace nvrhi
     void unmapStagingTexture(Device* device, StagingTexture* tex);
 
     void getTextureTiling(Device* device, Texture* texture, uint32* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32* subresourceTilingsNum, SubresourceTiling* subresourceTilings);
-    void updateTextureTileMappings(Device* device, Texture* texture, const TextureTilesMapping* tileMappings, uint32 numTileMappings, CommandQueue executionQueue = CommandQueue::Graphics);
+    void updateTextureTileMappings(Device* device, Texture* texture, const TextureTilesMapping* tileMappings, uint32 numTileMappings, CommandQueue executionQueue = CommandQueue_Graphics);
 
     SamplerFeedbackTextureHandle createSamplerFeedbackTexture(Device* device, Texture* pairedTexture, const SamplerFeedbackTextureDesc& desc);
     SamplerFeedbackTextureHandle createSamplerFeedbackForNativeTexture(Device* device, ObjectType objectType, Object texture, Texture* pairedTexture);
@@ -3445,7 +3443,7 @@ namespace nvrhi
     bool bindAccelStructMemory(Device* device, rt::AccelStruct* as, Heap* heap, uint64 offset);
 
     CommandListHandle createCommandList(Device* device, const CommandListParameters& params = CommandListParameters());
-    uint64 executeCommandLists(Device* device, CommandList* const* pCommandLists, size_t numCommandLists, CommandQueue executionQueue = CommandQueue::Graphics);
+    uint64 executeCommandLists(Device* device, CommandList* const* pCommandLists, size_t numCommandLists, CommandQueue executionQueue = CommandQueue_Graphics);
     void queueWaitForCommandList(Device* device, CommandQueue waitQueue, CommandQueue executionQueue, uint64 instance);
     // returns true if the wait completes successfully, false if detecting a problem (e.g. device removal)
     bool waitForIdle(Device* device);
@@ -3483,7 +3481,7 @@ namespace nvrhi
     MessageCallback getMessageCallback(Device* device);
 
     // Front-end for executeCommandLists(..., 1) for compatibility and convenience
-    inline uint64 executeCommandList(Device* device, CommandList* commandList, CommandQueue executionQueue = CommandQueue::Graphics)
+    inline uint64 executeCommandList(Device* device, CommandList* commandList, CommandQueue executionQueue = CommandQueue_Graphics)
     { return executeCommandLists(device, &commandList, 1, executionQueue); }
 
     // Returns a native object or interface, for example ID3D11Device*, or nullptr if unavailable. Does *not* AddRef it.

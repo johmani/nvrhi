@@ -329,6 +329,59 @@ def cmd_getter_to_field(parsed, opts):
     return 0
 
 
+def cmd_unscope_enum(parsed, opts):
+    edits = {}
+    seen_locs = set()
+
+    for _, tu in parsed:
+        for c in iter_repo_cursors(tu.cursor):
+            if c.kind == ci.CursorKind.ENUM_DECL and c.spelling == opts.name and c.is_scoped_enum():
+                abs_path = os.path.abspath(c.location.file.name)
+                key = (abs_path, "decl", c.extent.start.offset)
+                if key not in seen_locs:
+                    seen_locs.add(key)
+                    tokens = list(c.get_tokens())
+                    # Replace: `enum`, `class`, `<Name>` -> `enum <Name>`
+                    for i in range(len(tokens) - 2):
+                        if tokens[i].spelling == "enum" and tokens[i + 1].spelling == "class" and tokens[i + 2].spelling == opts.name:
+                            edits.setdefault(abs_path, set()).add(
+                                (tokens[i].extent.start.offset, tokens[i + 2].extent.end.offset, f"enum {opts.name}")
+                            )
+                            break
+                    for ch in c.get_children():
+                        if ch.kind == ci.CursorKind.ENUM_CONSTANT_DECL:
+                            val = ch.spelling
+                            toks = list(ch.get_tokens())
+                            for tok in toks:
+                                if tok.spelling == val:
+                                    edits.setdefault(abs_path, set()).add(
+                                        (tok.extent.start.offset, tok.extent.end.offset, f"{opts.name}_{val}")
+                                    )
+                                    break
+            elif c.kind == ci.CursorKind.DECL_REF_EXPR and c.referenced and c.referenced.kind == ci.CursorKind.ENUM_CONSTANT_DECL:
+                parent = c.referenced.semantic_parent
+                if not parent or parent.spelling != opts.name or not parent.is_scoped_enum():
+                    continue
+                val = c.referenced.spelling
+                abs_path = os.path.abspath(c.location.file.name)
+                key = (abs_path, "ref", c.extent.start.offset, c.extent.end.offset)
+                if key in seen_locs:
+                    continue
+                seen_locs.add(key)
+                tokens = list(c.get_tokens())
+                if len(tokens) >= 3 and tokens[-3].spelling == opts.name and tokens[-2].spelling == "::" and tokens[-1].spelling == val:
+                    start = tokens[-3].extent.start.offset
+                    end = tokens[-1].extent.end.offset
+                    edits.setdefault(abs_path, set()).add((start, end, f"{opts.name}_{val}"))
+                elif len(tokens) >= 1 and tokens[-1].spelling == val:
+                    start = tokens[-1].extent.start.offset
+                    end = tokens[-1].extent.end.offset
+                    edits.setdefault(abs_path, set()).add((start, end, f"{opts.name}_{val}"))
+
+    apply_edits(edits, dry_run=not opts.apply)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="libclang AST inspection & refactoring helper for NVRHI.")
     parser.add_argument("--tu", action="append", help="Extra translation unit (relative to repo root).")
@@ -352,6 +405,10 @@ def main():
     p_g2f.add_argument("field")
     p_g2f.add_argument("--apply", action="store_true")
 
+    p_ue = sub.add_parser("unscope-enum", help="Convert enum class Name { Val } to enum Name { Name_Val }.")
+    p_ue.add_argument("name")
+    p_ue.add_argument("--apply", action="store_true")
+
     opts = parser.parse_args()
     tu_paths = list(ACTIVE_NVRHI_TUS)
     if opts.tu:
@@ -368,6 +425,8 @@ def main():
         return cmd_rename_member(parsed, opts)
     if opts.command == "getter-to-field":
         return cmd_getter_to_field(parsed, opts)
+    if opts.command == "unscope-enum":
+        return cmd_unscope_enum(parsed, opts)
     return 1
 
 

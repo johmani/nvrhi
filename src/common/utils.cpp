@@ -30,11 +30,11 @@ namespace nvrhi::utils
     {
         BlendState::RenderTarget target;
         target.blendEnable = true;
-        target.blendOp = BlendOp::Add;
+        target.blendOp = BlendOp_Add;
         target.srcBlend = srcBlend;
         target.destBlend = dstBlend;
-        target.srcBlendAlpha = BlendFactor::Zero;
-        target.destBlendAlpha = BlendFactor::One;
+        target.srcBlendAlpha = BlendFactor_Zero;
+        target.destBlendAlpha = BlendFactor_One;
         return target;
     }
 
@@ -90,7 +90,7 @@ namespace nvrhi::utils
                 layoutItem.slot = item.slot;
                 layoutItem.type = item.type;
                 layoutItem.size = 1;
-                if (item.type == ResourceType::PushConstants)
+                if (item.type == ResourceType_PushConstants)
                     layoutItem.size = uint32(item.range.byteSize);
             }
             
@@ -142,12 +142,12 @@ namespace nvrhi::utils
 
     void TextureUavBarrier(CommandList* commandList, Texture* texture)
     {
-        setTextureState(commandList, texture, AllSubresources, ResourceStates::UnorderedAccess);
+        setTextureState(commandList, texture, AllSubresources, ResourceStates_UnorderedAccess);
     }
 
     void BufferUavBarrier(CommandList* commandList, Buffer* buffer)
     {
-        setBufferState(commandList, buffer, ResourceStates::UnorderedAccess);
+        setBufferState(commandList, buffer, ResourceStates_UnorderedAccess);
     }
 
     Format ChooseFormat(Device* device, nvrhi::FormatSupport requiredFeatures, const nvrhi::Format* requestedFormats, size_t requestedFormatCount)
@@ -161,16 +161,16 @@ namespace nvrhi::utils
                 return requestedFormats[i];
         }
 
-        return Format::UNKNOWN;
+        return Format_UNKNOWN;
     }
 
     const char* GraphicsAPIToString(GraphicsAPI api)
     {
         switch (api)
         {
-        case GraphicsAPI::D3D11:  return "D3D11";
-        case GraphicsAPI::D3D12:  return "D3D12";
-        case GraphicsAPI::VULKAN: return "Vulkan";
+        case GraphicsAPI_D3D11:  return "D3D11";
+        case GraphicsAPI_D3D12:  return "D3D12";
+        case GraphicsAPI_VULKAN: return "Vulkan";
         default:                         return "<UNKNOWN>";
         }
     }
@@ -179,16 +179,16 @@ namespace nvrhi::utils
     {
         switch (dimension)
         {
-        case TextureDimension::Texture1D:           return "Texture1D";
-        case TextureDimension::Texture1DArray:      return "Texture1DArray";
-        case TextureDimension::Texture2D:           return "Texture2D";
-        case TextureDimension::Texture2DArray:      return "Texture2DArray";
-        case TextureDimension::TextureCube:         return "TextureCube";
-        case TextureDimension::TextureCubeArray:    return "TextureCubeArray";
-        case TextureDimension::Texture2DMS:         return "Texture2DMS";
-        case TextureDimension::Texture2DMSArray:    return "Texture2DMSArray";
-        case TextureDimension::Texture3D:           return "Texture3D";
-        case TextureDimension::Unknown:             return "Unknown";
+        case TextureDimension_Texture1D:           return "Texture1D";
+        case TextureDimension_Texture1DArray:      return "Texture1DArray";
+        case TextureDimension_Texture2D:           return "Texture2D";
+        case TextureDimension_Texture2DArray:      return "Texture2DArray";
+        case TextureDimension_TextureCube:         return "TextureCube";
+        case TextureDimension_TextureCubeArray:    return "TextureCubeArray";
+        case TextureDimension_Texture2DMS:         return "Texture2DMS";
+        case TextureDimension_Texture2DMSArray:    return "Texture2DMSArray";
+        case TextureDimension_Texture3D:           return "Texture3D";
+        case TextureDimension_Unknown:             return "Unknown";
         default:                                    return "<INVALID>";
         }
     }
@@ -203,24 +203,24 @@ namespace nvrhi::utils
     {
         switch (stage)
         {
-        case ShaderType::None:          return "None";
-        case ShaderType::Compute:       return "Compute";
-        case ShaderType::Vertex:        return "Vertex";
-        case ShaderType::Hull:          return "Hull";
-        case ShaderType::Domain:        return "Domain";
-        case ShaderType::Geometry:      return "Geometry";
-        case ShaderType::Pixel:         return "Pixel";
-        case ShaderType::Amplification: return "Amplification";
-        case ShaderType::Mesh:          return "Mesh";
-        case ShaderType::AllGraphics:   return "AllGraphics";
-        case ShaderType::RayGeneration: return "RayGeneration";
-        case ShaderType::AnyHit:        return "AnyHit";
-        case ShaderType::ClosestHit:    return "ClosestHit";
-        case ShaderType::Miss:          return "Miss";
-        case ShaderType::Intersection:  return "Intersection";
-        case ShaderType::Callable:      return "Callable";
-        case ShaderType::AllRayTracing: return "AllRayTracing";
-        case ShaderType::All:           return "All";
+        case ShaderType_None:          return "None";
+        case ShaderType_Compute:       return "Compute";
+        case ShaderType_Vertex:        return "Vertex";
+        case ShaderType_Hull:          return "Hull";
+        case ShaderType_Domain:        return "Domain";
+        case ShaderType_Geometry:      return "Geometry";
+        case ShaderType_Pixel:         return "Pixel";
+        case ShaderType_Amplification: return "Amplification";
+        case ShaderType_Mesh:          return "Mesh";
+        case ShaderType_AllGraphics:   return "AllGraphics";
+        case ShaderType_RayGeneration: return "RayGeneration";
+        case ShaderType_AnyHit:        return "AnyHit";
+        case ShaderType_ClosestHit:    return "ClosestHit";
+        case ShaderType_Miss:          return "Miss";
+        case ShaderType_Intersection:  return "Intersection";
+        case ShaderType_Callable:      return "Callable";
+        case ShaderType_AllRayTracing: return "AllRayTracing";
+        case ShaderType_All:           return "All";
         default:                        return "<INVALID>";
         }
     }
@@ -229,21 +229,21 @@ namespace nvrhi::utils
     {
         switch (type)
         {
-        case ResourceType::None:                    return "None";
-        case ResourceType::Texture_SRV:             return "Texture_SRV";
-        case ResourceType::Texture_UAV:             return "Texture_UAV";
-        case ResourceType::TypedBuffer_SRV:         return "Buffer_SRV";
-        case ResourceType::TypedBuffer_UAV:         return "Buffer_UAV";
-        case ResourceType::StructuredBuffer_SRV:    return "StructuredBuffer_SRV";
-        case ResourceType::StructuredBuffer_UAV:    return "StructuredBuffer_UAV";
-        case ResourceType::RawBuffer_SRV:           return "RawBuffer_SRV";
-        case ResourceType::RawBuffer_UAV:           return "RawBuffer_UAV";
-        case ResourceType::ConstantBuffer:          return "ConstantBuffer";
-        case ResourceType::VolatileConstantBuffer:  return "VolatileConstantBuffer";
-        case ResourceType::Sampler:                 return "Sampler";
-        case ResourceType::RayTracingAccelStruct:   return "RayTracingAccelStruct";
-        case ResourceType::PushConstants:           return "PushConstants";
-        case ResourceType::Count:
+        case ResourceType_None:                    return "None";
+        case ResourceType_Texture_SRV:             return "Texture_SRV";
+        case ResourceType_Texture_UAV:             return "Texture_UAV";
+        case ResourceType_TypedBuffer_SRV:         return "Buffer_SRV";
+        case ResourceType_TypedBuffer_UAV:         return "Buffer_UAV";
+        case ResourceType_StructuredBuffer_SRV:    return "StructuredBuffer_SRV";
+        case ResourceType_StructuredBuffer_UAV:    return "StructuredBuffer_UAV";
+        case ResourceType_RawBuffer_SRV:           return "RawBuffer_SRV";
+        case ResourceType_RawBuffer_UAV:           return "RawBuffer_UAV";
+        case ResourceType_ConstantBuffer:          return "ConstantBuffer";
+        case ResourceType_VolatileConstantBuffer:  return "VolatileConstantBuffer";
+        case ResourceType_Sampler:                 return "Sampler";
+        case ResourceType_RayTracingAccelStruct:   return "RayTracingAccelStruct";
+        case ResourceType_PushConstants:           return "PushConstants";
+        case ResourceType_Count:
         default:                                    return "<INVALID>";
         }
     }
@@ -257,10 +257,10 @@ namespace nvrhi::utils
     {
         switch(queue)
         {
-        case CommandQueue::Graphics: return "Graphics";
-        case CommandQueue::Compute:  return "Compute";
-        case CommandQueue::Copy:     return "Copy";
-        case CommandQueue::Count:
+        case CommandQueue_Graphics: return "Graphics";
+        case CommandQueue_Compute:  return "Compute";
+        case CommandQueue_Copy:     return "Copy";
+        case CommandQueue_Count:
         default:
             return "<INVALID>";
         }
@@ -271,9 +271,9 @@ namespace nvrhi::utils
         const char* typeName;
         switch(desc.type)
         {
-        case HeapType::DeviceLocal: typeName = "DeviceLocal"; break;
-        case HeapType::Upload:      typeName = "Upload"; break;
-        case HeapType::Readback:    typeName = "Readback"; break;
+        case HeapType_DeviceLocal: typeName = "DeviceLocal"; break;
+        case HeapType_Upload:      typeName = "Upload"; break;
+        case HeapType_Readback:    typeName = "Readback"; break;
         default:                    typeName = "Invalid-Type"; break;
         }
 
@@ -286,28 +286,28 @@ namespace nvrhi::utils
         StringView name = PushFormat(scratch, "Unnamed %s (%s, Width = %u",
             TextureDimensionToString(desc.dimension), getFormatInfo(desc.format).name, desc.width);
 
-        if (desc.dimension >= TextureDimension::Texture2D)
+        if (desc.dimension >= TextureDimension_Texture2D)
             name = PushFormat(scratch, "%s, Height = %u", name.data, desc.height);
 
-        if (desc.dimension == TextureDimension::Texture3D)
+        if (desc.dimension == TextureDimension_Texture3D)
             name = PushFormat(scratch, "%s, Depth = %u", name.data, desc.depth);
 
-        if (desc.dimension == TextureDimension::Texture1DArray ||
-            desc.dimension == TextureDimension::Texture2DArray ||
-            desc.dimension == TextureDimension::TextureCubeArray ||
-            desc.dimension == TextureDimension::Texture2DMSArray)
+        if (desc.dimension == TextureDimension_Texture1DArray ||
+            desc.dimension == TextureDimension_Texture2DArray ||
+            desc.dimension == TextureDimension_TextureCubeArray ||
+            desc.dimension == TextureDimension_Texture2DMSArray)
             name = PushFormat(scratch, "%s, ArraySize = %u", name.data, desc.arraySize);
 
-        if (desc.dimension == TextureDimension::Texture1D ||
-            desc.dimension == TextureDimension::Texture1DArray ||
-            desc.dimension == TextureDimension::Texture2D ||
-            desc.dimension == TextureDimension::Texture2DArray ||
-            desc.dimension == TextureDimension::TextureCube ||
-            desc.dimension == TextureDimension::TextureCubeArray)
+        if (desc.dimension == TextureDimension_Texture1D ||
+            desc.dimension == TextureDimension_Texture1DArray ||
+            desc.dimension == TextureDimension_Texture2D ||
+            desc.dimension == TextureDimension_Texture2DArray ||
+            desc.dimension == TextureDimension_TextureCube ||
+            desc.dimension == TextureDimension_TextureCubeArray)
             name = PushFormat(scratch, "%s, MipLevels = %u", name.data, desc.mipLevels);
 
-        if (desc.dimension == TextureDimension::Texture2DMS ||
-            desc.dimension == TextureDimension::Texture2DMSArray)
+        if (desc.dimension == TextureDimension_Texture2DMS ||
+            desc.dimension == TextureDimension_Texture2DMSArray)
             name = PushFormat(scratch, "%s, SampleCount = %u, SampleQuality = %u", name.data, desc.sampleCount, desc.sampleQuality);
 
         const char* isRenderTarget = desc.isRenderTarget ? ", IsRenderTarget" : "";
@@ -322,7 +322,7 @@ namespace nvrhi::utils
         ArenaScope scratch(ScratchBegin(arena));
         StringView name = PushFormat(scratch, "Unnamed Buffer (ByteSize = %llu", (unsigned long long)desc.byteSize);
 
-        if (desc.format != Format::UNKNOWN)
+        if (desc.format != Format_UNKNOWN)
             name = PushFormat(scratch, "%s, Format = %s", name.data, getFormatInfo(desc.format).name);
 
         if (desc.structStride > 0)

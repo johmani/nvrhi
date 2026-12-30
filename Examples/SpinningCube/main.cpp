@@ -187,7 +187,7 @@ struct CubeLayer : Core::Layer
         nvrhi::BufferDesc vbd;
         vbd.byteSize = sizeof(vertices);
         vbd.isVertexBuffer = true;
-        vbd.initialState = nvrhi::ResourceStates::VertexBuffer;
+        vbd.initialState = nvrhi::ResourceStates_VertexBuffer;
         vbd.keepInitialState = true;
         vbd.debugName = "cube vertices";
         vb = nvrhi::createBuffer(device, vbd);
@@ -195,7 +195,7 @@ struct CubeLayer : Core::Layer
         nvrhi::BufferDesc ibd;
         ibd.byteSize = sizeof(indices);
         ibd.isIndexBuffer = true;
-        ibd.initialState = nvrhi::ResourceStates::IndexBuffer;
+        ibd.initialState = nvrhi::ResourceStates_IndexBuffer;
         ibd.keepInitialState = true;
         ibd.debugName = "cube indices";
         ib = nvrhi::createBuffer(device, ibd);
@@ -217,15 +217,15 @@ struct CubeLayer : Core::Layer
         nvrhi::TextureDesc ctd;
         ctd.width = texSize;
         ctd.height = texSize;
-        ctd.format = nvrhi::Format::RGBA8_UNORM;
-        ctd.initialState = nvrhi::ResourceStates::ShaderResource;
+        ctd.format = nvrhi::Format_RGBA8_UNORM;
+        ctd.initialState = nvrhi::ResourceStates_ShaderResource;
         ctd.keepInitialState = true;
         ctd.debugName = "checker";
         checker = nvrhi::createTexture(device, ctd);
 
         nvrhi::SamplerDesc smd;
         smd.minFilter = smd.magFilter = smd.mipFilter = true;
-        smd.addressU = smd.addressV = smd.addressW = nvrhi::SamplerAddressMode::Wrap;
+        smd.addressU = smd.addressV = smd.addressW = nvrhi::SamplerAddressMode_Wrap;
         sampler = nvrhi::createSampler(device, smd);
 
         // ---- upload everything once ----
@@ -240,19 +240,19 @@ struct CubeLayer : Core::Layer
         // ---- shaders ----
         {
             nvrhi::ShaderDesc vsd;
-            vsd.shaderType = nvrhi::ShaderType::Vertex;
+            vsd.shaderType = nvrhi::ShaderType_Vertex;
             vsd.debugName = "vs";
             shaders[0] = nvrhi::createShader(device, vsd, g_spinning_cube_vs_dxbc, sizeof(g_spinning_cube_vs_dxbc));
 
             nvrhi::ShaderDesc psd;
-            psd.shaderType = nvrhi::ShaderType::Pixel;
+            psd.shaderType = nvrhi::ShaderType_Pixel;
             psd.debugName = "ps";
             shaders[1] = nvrhi::createShader(device, psd, g_spinning_cube_ps_dxbc, sizeof(g_spinning_cube_ps_dxbc));
         }
 
         // ---- input layout: position, normal, uv ----
         const char* semantics[3] = { "POSITION", "NORMAL", "TEXCOORD" };
-        const nvrhi::Format formats[3] = { nvrhi::Format::RGB32_FLOAT, nvrhi::Format::RGB32_FLOAT, nvrhi::Format::RG32_FLOAT };
+        const nvrhi::Format formats[3] = { nvrhi::Format_RGB32_FLOAT, nvrhi::Format_RGB32_FLOAT, nvrhi::Format_RG32_FLOAT };
         const uint32 offsets[3] = { 0, 12, 24 };
         nvrhi::VertexAttributeDesc attribs[3];
         for (int i = 0; i < 3; i++)
@@ -271,7 +271,7 @@ struct CubeLayer : Core::Layer
             nvrhi::BindingLayoutItem::Sampler(0),
         };
         nvrhi::BindingLayoutDesc bld = {
-            .visibility = nvrhi::ShaderType::All,
+            .visibility = nvrhi::ShaderType_All,
             .bindings = bldItems
         };
         bindingLayout = nvrhi::createBindingLayout(device, bld);
@@ -296,14 +296,14 @@ struct CubeLayer : Core::Layer
         td.height = height;
         td.format = format;
         td.isRenderTarget = true;
-        td.initialState = nvrhi::ResourceStates::RenderTarget;
+        td.initialState = nvrhi::ResourceStates_RenderTarget;
         td.keepInitialState = true;
         td.debugName = "color";
         color = nvrhi::createTexture(device, td);
 
-        td.format = nvrhi::Format::D24S8;
+        td.format = nvrhi::Format_D24S8;
         td.isShaderResource = false;
-        td.initialState = nvrhi::ResourceStates::DepthWrite;
+        td.initialState = nvrhi::ResourceStates_DepthWrite;
         td.debugName = "depth";
         depth = nvrhi::createTexture(device, td);
 
@@ -363,10 +363,10 @@ struct CubeLayer : Core::Layer
             pd.VS = shaders[0];
             pd.PS = shaders[1];
             pd.bindingLayouts = { bindingLayout };
-            pd.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
+            pd.renderState.rasterState.cullMode = nvrhi::RasterCullMode_None;
             pd.renderState.depthStencilState.depthTestEnable = true;
             pd.renderState.depthStencilState.depthWriteEnable = true;
-            pd.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Less;
+            pd.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc_Less;
             const nvrhi::FramebufferInfoEx fbInfo = nvrhi::getFramebufferInfo(fb);
             pso = nvrhi::createGraphicsPipeline(device, pd, fbInfo);
         }
@@ -376,7 +376,7 @@ struct CubeLayer : Core::Layer
             .framebuffer = fb.Get(),
             .bindings = { bindingSet.Get() },
             .vertexBuffers = { { .buffer = vb.Get(), .slot = 0, .offset = 0 } },
-            .indexBuffer = { .buffer = ib.Get(), .format = nvrhi::Format::R32_UINT, .offset = 0 }
+            .indexBuffer = { .buffer = ib.Get(), .format = nvrhi::Format_R32_UINT, .offset = 0 }
         };
         gs.viewport.addViewportAndScissorRect(nvrhi::Viewport((float)width, (float)height));
 

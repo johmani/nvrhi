@@ -55,17 +55,17 @@ namespace nvrhi
         // These don't map exactly, but it should be generally correct
         switch(d.cpuAccess)
         {
-            case CpuAccessMode::None:
+            case CpuAccessMode_None:
                 desc11.Usage = D3D11_USAGE_DEFAULT;
                 desc11.CPUAccessFlags = 0;
                 break;
 
-            case CpuAccessMode::Read:
+            case CpuAccessMode_Read:
                 desc11.Usage = D3D11_USAGE_STAGING;
                 desc11.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
                 break;
 
-            case CpuAccessMode::Write:
+            case CpuAccessMode_Write:
                 desc11.Usage = D3D11_USAGE_DYNAMIC;
                 desc11.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
                 break;
@@ -106,11 +106,11 @@ namespace nvrhi
         desc11.StructureByteStride = (UINT)d.structStride;
 
         bool isShared = false;
-        if ((d.sharedResourceFlags & SharedResourceFlags::Shared_NTHandle) != 0) {
+        if ((d.sharedResourceFlags & SharedResourceFlags_Shared_NTHandle) != 0) {
             desc11.MiscFlags |= D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX | D3D11_RESOURCE_MISC_SHARED_NTHANDLE;
             isShared = true;
         }
-        else if ((d.sharedResourceFlags & SharedResourceFlags::Shared) != 0) {
+        else if ((d.sharedResourceFlags & SharedResourceFlags_Shared) != 0) {
             desc11.MiscFlags |= D3D11_RESOURCE_MISC_SHARED;
             isShared = true;
         }
@@ -145,7 +145,7 @@ namespace nvrhi
     {
         ASSERT(destOffsetBytes + dataSize <= c_MaxUint32);
 
-        if (buffer->desc.cpuAccess == CpuAccessMode::Write)
+        if (buffer->desc.cpuAccess == CpuAccessMode_Write)
         {
             // we can map if it it's D3D11_USAGE_DYNAMIC, but not UpdateSubresource
             D3D11_MAPPED_SUBRESOURCE mappedData;
@@ -177,11 +177,11 @@ namespace nvrhi
     {
         const BufferDesc& bufferDesc = getDesc(buffer);
         ResourceType viewType = bufferDesc.structStride != 0
-            ? ResourceType::StructuredBuffer_UAV
-            : (bufferDesc.canHaveRawViews && bufferDesc.format == Format::UNKNOWN)
-                ? ResourceType::RawBuffer_UAV
-                : ResourceType::TypedBuffer_UAV;
-        ID3D11UnorderedAccessView* uav = buffer->getUAV(Format::UNKNOWN, EntireBuffer, viewType);
+            ? ResourceType_StructuredBuffer_UAV
+            : (bufferDesc.canHaveRawViews && bufferDesc.format == Format_UNKNOWN)
+                ? ResourceType_RawBuffer_UAV
+                : ResourceType_TypedBuffer_UAV;
+        ID3D11UnorderedAccessView* uav = buffer->getUAV(Format_UNKNOWN, EntireBuffer, viewType);
 
         UINT clearValues[4] = { clearValue, clearValue, clearValue, clearValue };
         commandList->m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
@@ -208,13 +208,13 @@ namespace nvrhi
         D3D11_MAP mapType;
         switch(flags)  // NOLINT(clang-diagnostic-switch-enum)
         {
-            case CpuAccessMode::Read:
-                ASSERT(buffer->desc.cpuAccess == CpuAccessMode::Read);
+            case CpuAccessMode_Read:
+                ASSERT(buffer->desc.cpuAccess == CpuAccessMode_Read);
                 mapType = D3D11_MAP_READ;
                 break;
 
-            case CpuAccessMode::Write:
-                ASSERT(buffer->desc.cpuAccess == CpuAccessMode::Write);
+            case CpuAccessMode_Write:
+                ASSERT(buffer->desc.cpuAccess == CpuAccessMode_Write);
                 mapType = D3D11_MAP_WRITE_DISCARD;
                 break;
 
@@ -266,7 +266,7 @@ namespace nvrhi
 
     ID3D11ShaderResourceView* Buffer::getSRV(Format format, BufferRange range, ResourceType type)
     {
-        if (format == Format::UNKNOWN)
+        if (format == Format_UNKNOWN)
         {
             format = desc.format;
         }
@@ -284,23 +284,23 @@ namespace nvrhi
 
         switch (type)  // NOLINT(clang-diagnostic-switch-enum)
         {
-        case ResourceType::StructuredBuffer_SRV:
+        case ResourceType_StructuredBuffer_SRV:
             ASSERT(desc.structStride != 0);
             desc11.Format = DXGI_FORMAT_UNKNOWN;
             desc11.BufferEx.FirstElement = (UINT)(range.byteOffset / desc.structStride);
             desc11.BufferEx.NumElements = (UINT)(range.byteSize / desc.structStride);
             break;
 
-        case ResourceType::RawBuffer_SRV:
+        case ResourceType_RawBuffer_SRV:
             desc11.Format = DXGI_FORMAT_R32_TYPELESS;
             desc11.BufferEx.FirstElement = (UINT)(range.byteOffset / 4);
             desc11.BufferEx.NumElements = (UINT)(range.byteSize / 4);
             desc11.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
             break;
 
-        case ResourceType::TypedBuffer_SRV:
+        case ResourceType_TypedBuffer_SRV:
         {
-            ASSERT(format != Format::UNKNOWN);
+            ASSERT(format != Format_UNKNOWN);
             const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
             const FormatInfo& formatInfo = getFormatInfo(format);
 
@@ -327,7 +327,7 @@ namespace nvrhi
 
     ID3D11UnorderedAccessView* Buffer::getUAV(Format format, BufferRange range, ResourceType type)
     {
-        if (format == Format::UNKNOWN)
+        if (format == Format_UNKNOWN)
         {
             format = desc.format;
         }
@@ -344,23 +344,23 @@ namespace nvrhi
 
         switch (type)  // NOLINT(clang-diagnostic-switch-enum)
         {
-        case ResourceType::StructuredBuffer_UAV:
+        case ResourceType_StructuredBuffer_UAV:
             ASSERT(desc.structStride != 0);
             desc11.Format = DXGI_FORMAT_UNKNOWN;
             desc11.Buffer.FirstElement = (UINT)(range.byteOffset / desc.structStride);
             desc11.Buffer.NumElements = (UINT)(range.byteSize / desc.structStride);
             break;
 
-        case ResourceType::RawBuffer_UAV:
+        case ResourceType_RawBuffer_UAV:
             desc11.Format = DXGI_FORMAT_R32_TYPELESS;
             desc11.Buffer.FirstElement = (UINT)(range.byteOffset / 4);
             desc11.Buffer.NumElements = (UINT)(range.byteSize / 4);
             desc11.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
             break;
 
-        case ResourceType::TypedBuffer_UAV:
+        case ResourceType_TypedBuffer_UAV:
         {
-            ASSERT(format != Format::UNKNOWN);
+            ASSERT(format != Format_UNKNOWN);
             const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
             const FormatInfo& formatInfo = getFormatInfo(format);
 

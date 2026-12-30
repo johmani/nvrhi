@@ -242,8 +242,8 @@ namespace nvrhi
     void setPermanentTextureState(CommandList*, Texture*, ResourceStates) { }
     void setPermanentBufferState(CommandList*, Buffer*, ResourceStates) { }
     void commitBarriers(CommandList*) { }
-    ResourceStates getTextureSubresourceState(CommandList*, Texture*, ArraySlice, MipLevel) { return ResourceStates::Common; }
-    ResourceStates getBufferState(CommandList*, Buffer*) { return ResourceStates::Common; }
+    ResourceStates getTextureSubresourceState(CommandList*, Texture*, ArraySlice, MipLevel) { return ResourceStates_Common; }
+    ResourceStates getBufferState(CommandList*, Buffer*) { return ResourceStates_Common; }
     Device* getDevice(CommandList* commandList) { return commandList->m_Device; }
     const CommandListParameters& getDesc(CommandList* commandList) { return commandList->m_Desc; }
     CommandListMemoryUsage getInternalMemoryUsage(CommandList*) { return CommandListMemoryUsage(); }

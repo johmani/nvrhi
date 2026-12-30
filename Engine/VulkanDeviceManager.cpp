@@ -555,10 +555,10 @@ bool VKDeviceManager::CreateDevice()
         auto desc = Core::Application::GetApplicationDesc().windowDesc.swapChainDesc;
 
         // Need to adjust the swap chain format before creating the device because it affects physical device selection
-        if (desc.swapChainFormat == nvrhi::Format::SRGBA8_UNORM)
-            desc.swapChainFormat = nvrhi::Format::SBGRA8_UNORM;
-        else if (desc.swapChainFormat == nvrhi::Format::RGBA8_UNORM)
-            desc.swapChainFormat = nvrhi::Format::BGRA8_UNORM;
+        if (desc.swapChainFormat == nvrhi::Format_SRGBA8_UNORM)
+            desc.swapChainFormat = nvrhi::Format_SBGRA8_UNORM;
+        else if (desc.swapChainFormat == nvrhi::Format_RGBA8_UNORM)
+            desc.swapChainFormat = nvrhi::Format_BGRA8_UNORM;
 
         if (!((VKSwapChain*)tempWindow->swapChain)->CreateWindowSurface())
             return false;
@@ -1230,17 +1230,17 @@ bool VKSwapChain::CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, uint
     std::vector<vk::Format> imageFormats = { swapChainFormat.format };
     switch (swapChainFormat.format)
     {
-    case vk::Format::eR8G8B8A8Unorm:
-        imageFormats.push_back(vk::Format::eR8G8B8A8Srgb);
+    case vk::Format_eR8G8B8A8Unorm:
+        imageFormats.push_back(vk::Format_eR8G8B8A8Srgb);
         break;
-    case vk::Format::eR8G8B8A8Srgb:
-        imageFormats.push_back(vk::Format::eR8G8B8A8Unorm);
+    case vk::Format_eR8G8B8A8Srgb:
+        imageFormats.push_back(vk::Format_eR8G8B8A8Unorm);
         break;
-    case vk::Format::eB8G8R8A8Unorm:
-        imageFormats.push_back(vk::Format::eB8G8R8A8Srgb);
+    case vk::Format_eB8G8R8A8Unorm:
+        imageFormats.push_back(vk::Format_eB8G8R8A8Srgb);
         break;
-    case vk::Format::eB8G8R8A8Srgb:
-        imageFormats.push_back(vk::Format::eB8G8R8A8Unorm);
+    case vk::Format_eB8G8R8A8Srgb:
+        imageFormats.push_back(vk::Format_eB8G8R8A8Unorm);
         break;
     default:
         break;
@@ -1278,7 +1278,7 @@ bool VKSwapChain::CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, uint
             textureDesc.height = height;
             textureDesc.format = swapChainDesc.swapChainFormat;
             textureDesc.debugName = "Swap Chain Image";
-            textureDesc.initialState = nvrhi::ResourceStates::Present;
+            textureDesc.initialState = nvrhi::ResourceStates_Present;
             textureDesc.keepInitialState = true;
             textureDesc.isRenderTarget = true;
 
@@ -1358,7 +1358,7 @@ bool VKSwapChain::BeginFrame()
     {
         // Schedule the wait. The actual wait operation will be submitted when the app executes any command list.
 
-        vkDeviceManager->nvrhiDevice->queueWaitForSemaphore(nvrhi::CommandQueue::Graphics, semaphore, 0);
+        vkDeviceManager->nvrhiDevice->queueWaitForSemaphore(nvrhi::CommandQueue_Graphics, semaphore, 0);
         return true;
     }
 
@@ -1371,7 +1371,7 @@ bool VKSwapChain::Present()
 
     const auto& semaphore = presentSemaphores[swapChainIndex];
 
-    vkDeviceManager->nvrhiDevice->queueSignalSemaphore(nvrhi::CommandQueue::Graphics, semaphore, 0);
+    vkDeviceManager->nvrhiDevice->queueSignalSemaphore(nvrhi::CommandQueue_Graphics, semaphore, 0);
 
     // NVRHI buffers the semaphores and signals them when something is submitted to a queue.
     // Call 'executeCommandLists' with no command lists to actually signal the semaphore.
@@ -1420,7 +1420,7 @@ bool VKSwapChain::Present()
     }
 
     nvrhiDevice->resetEventQuery(query);
-    nvrhiDevice->setEventQuery(query, nvrhi::CommandQueue::Graphics);
+    nvrhiDevice->setEventQuery(query, nvrhi::CommandQueue_Graphics);
     framesInFlight.push(query);
 
     nvrhiDevice->runGarbageCollection();

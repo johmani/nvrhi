@@ -349,7 +349,7 @@ namespace Core {
 
     struct SwapChainDesc
     {
-        nvrhi::Format swapChainFormat = nvrhi::Format::RGBA8_UNORM;
+        nvrhi::Format swapChainFormat = nvrhi::Format_RGBA8_UNORM;
         uint32 refreshRate = 0;
         uint32 swapChainBufferCount = 3;
         uint32 swapChainSampleCount = 1;
@@ -539,11 +539,11 @@ namespace Core {
         struct DeviceDesc : public DeviceInstanceDesc
         {
 #if NVRHI_HAS_D3D11
-            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI::D3D11;
+            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI_D3D11;
 #elif NVRHI_HAS_D3D12
-            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI::D3D12;
+            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI_D3D12;
 #else
-            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI::VULKAN;
+            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI_VULKAN;
 #endif
 
             bool enableNvrhiValidationLayer = false;

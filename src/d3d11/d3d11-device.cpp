@@ -33,7 +33,7 @@ namespace nvrhi::d3d11
         // the callback needs a terminator, which a view may not have
         ArenaScope scratch(ScratchBegin());
         const StringView text = PushString(scratch, message);
-        sendMessage(messageCallback, MessageSeverity::Error, text.data);
+        sendMessage(messageCallback, MessageSeverity_Error, text.data);
     }
 
     void Context::errorf(const char* fmt, ...) const
@@ -43,7 +43,7 @@ namespace nvrhi::d3d11
         va_start(args, fmt);
         const StringView text = PushFormatV(scratch, fmt, args);
         va_end(args);
-        sendMessage(messageCallback, MessageSeverity::Error, text.data);
+        sendMessage(messageCallback, MessageSeverity_Error, text.data);
     }
 
     void SetDebugName(ID3D11DeviceChild* pObject, StringView name)
@@ -131,7 +131,7 @@ namespace nvrhi
 
     GraphicsAPI getGraphicsAPI(Device* device)
     {
-        return GraphicsAPI::D3D11;
+        return GraphicsAPI_D3D11;
     }
 
     Object getNativeObject(Device* object, ObjectType objectType)
@@ -163,7 +163,7 @@ namespace nvrhi
             return nullptr;
         }
 
-        if (params.queueType != CommandQueue::Graphics)
+        if (params.queueType != CommandQueue_Graphics)
         {
             device->m_Context.error("Non-graphics queues are not supported by the D3D11 backend.");
             return nullptr;
@@ -222,21 +222,21 @@ namespace nvrhi
 
         switch (feature)  // NOLINT(clang-diagnostic-switch-enum)
         {
-        case Feature::DeferredCommandLists:
+        case Feature_DeferredCommandLists:
             return false;
-        case Feature::SinglePassStereo:
+        case Feature_SinglePassStereo:
             return device->m_SinglePassStereoSupported;
-        case Feature::FastGeometryShader:
+        case Feature_FastGeometryShader:
             return device->m_FastGeometryShaderSupported;
-        case Feature::ConservativeRasterization:
+        case Feature_ConservativeRasterization:
 #if NVRHI_D3D11_WITH_NVAPI
             return true;
 #else
             return false;
 #endif
-        case Feature::ConstantBufferRanges:
+        case Feature_ConstantBufferRanges:
             return device->m_Context.immediateContext1 != nullptr;
-        case Feature::HlslExtensionUAV:
+        case Feature_HlslExtensionUAV:
             return device->m_HlslExtensionsSupported;
         default:
             return false;
@@ -247,21 +247,21 @@ namespace nvrhi
     {
         const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
 
-        FormatSupport result = FormatSupport::None;
+        FormatSupport result = FormatSupport_None;
 
         UINT flags = 0;
         device->m_Context.device->CheckFormatSupport(formatMapping.rtvFormat, &flags);
 
         if (flags & D3D11_FORMAT_SUPPORT_BUFFER)
-            result = result | FormatSupport::Buffer;
+            result = result | FormatSupport_Buffer;
         if (flags & (D3D11_FORMAT_SUPPORT_TEXTURE1D | D3D11_FORMAT_SUPPORT_TEXTURE2D | D3D11_FORMAT_SUPPORT_TEXTURE3D | D3D11_FORMAT_SUPPORT_TEXTURECUBE))
-            result = result | FormatSupport::Texture;
+            result = result | FormatSupport_Texture;
         if (flags & D3D11_FORMAT_SUPPORT_DEPTH_STENCIL)
-            result = result | FormatSupport::DepthStencil;
+            result = result | FormatSupport_DepthStencil;
         if (flags & D3D11_FORMAT_SUPPORT_RENDER_TARGET)
-            result = result | FormatSupport::RenderTarget;
+            result = result | FormatSupport_RenderTarget;
         if (flags & D3D11_FORMAT_SUPPORT_BLENDABLE)
-            result = result | FormatSupport::Blendable;
+            result = result | FormatSupport_Blendable;
 
         if (formatMapping.srvFormat != formatMapping.rtvFormat)
         {
@@ -270,13 +270,13 @@ namespace nvrhi
         }
 
         if (flags & D3D11_FORMAT_SUPPORT_IA_INDEX_BUFFER)
-            result = result | FormatSupport::IndexBuffer;
+            result = result | FormatSupport_IndexBuffer;
         if (flags & D3D11_FORMAT_SUPPORT_IA_VERTEX_BUFFER)
-            result = result | FormatSupport::VertexBuffer;
+            result = result | FormatSupport_VertexBuffer;
         if (flags & D3D11_FORMAT_SUPPORT_SHADER_LOAD)
-            result = result | FormatSupport::ShaderLoad;
+            result = result | FormatSupport_ShaderLoad;
         if (flags & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE)
-            result = result | FormatSupport::ShaderSample;
+            result = result | FormatSupport_ShaderSample;
 
         D3D11_FEATURE_DATA_FORMAT_SUPPORT2 featureData = {};
         featureData.InFormat = formatMapping.srvFormat;
@@ -284,11 +284,11 @@ namespace nvrhi
         device->m_Context.device->CheckFeatureSupport(D3D11_FEATURE_FORMAT_SUPPORT2, &featureData, sizeof(featureData));
 
         if (featureData.OutFormatSupport2 & D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_ADD)
-            result = result | FormatSupport::ShaderAtomic;
+            result = result | FormatSupport_ShaderAtomic;
         if (featureData.OutFormatSupport2 & D3D11_FORMAT_SUPPORT2_UAV_TYPED_LOAD)
-            result = result | FormatSupport::ShaderUavLoad;
+            result = result | FormatSupport_ShaderUavLoad;
         if (featureData.OutFormatSupport2 & D3D11_FORMAT_SUPPORT2_UAV_TYPED_STORE)
-            result = result | FormatSupport::ShaderUavStore;
+            result = result | FormatSupport_ShaderUavStore;
 
         return result;
     }
@@ -356,7 +356,7 @@ namespace nvrhi
         if (!device->m_WaitForIdleQuery)
             return false;
 
-        setEventQuery(device, device->m_WaitForIdleQuery, CommandQueue::Graphics);
+        setEventQuery(device, device->m_WaitForIdleQuery, CommandQueue_Graphics);
         waitEventQuery(device, device->m_WaitForIdleQuery);
         resetEventQuery(device, device->m_WaitForIdleQuery);
         return true;

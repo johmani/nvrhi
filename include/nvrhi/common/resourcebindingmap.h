@@ -30,7 +30,7 @@ namespace nvrhi {
 // describes a texture binding --- used to manage SRV / VkImageView per texture
 struct TextureBindingKey : public TextureSubresourceSet
 {
-    Format format = Format::UNKNOWN;
+    Format format = Format_UNKNOWN;
     bool isReadOnlyDSV = false;
     // Packed ComponentMapping; always 0 for view types that carry no mapping.
     uint16 componentMapping = 0;

@@ -219,7 +219,7 @@ DX11DeviceManager::~DX11DeviceManager()
 
             ArenaScope scratch(ScratchBegin());
             StringView message = PushFormat(scratch, "D3D11 device leaked, %u references left", (uint32)references);
-            nvrhi::sendMessage(callback, nvrhi::MessageSeverity::Error, message.data);
+            nvrhi::sendMessage(callback, nvrhi::MessageSeverity_Error, message.data);
         }
     }
     instanceCreated = false;
@@ -267,10 +267,10 @@ Core::SwapChain* DX11DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
     // So we need to use a non-sRGB format here, but store the true sRGB format for later framebuffer creation.
     switch (swapChainDesc.swapChainFormat)  // NOLINT(clang-diagnostic-switch-enum)
     {
-    case nvrhi::Format::SRGBA8_UNORM:
+    case nvrhi::Format_SRGBA8_UNORM:
         dx11SwapChain->swapChainDesc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         break;
-    case nvrhi::Format::SBGRA8_UNORM:
+    case nvrhi::Format_SBGRA8_UNORM:
         dx11SwapChain->swapChainDesc.BufferDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
         break;
     default:
@@ -666,10 +666,10 @@ Core::SwapChain* DX12DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
     // So we need to use a non-sRGB format here, but store the true sRGB format for later framebuffer creation.
     switch (swapChainDesc.swapChainFormat)  // NOLINT(clang-diagnostic-switch-enum)
     {
-    case nvrhi::Format::SRGBA8_UNORM:
+    case nvrhi::Format_SRGBA8_UNORM:
         dx12SwapChain->swapChainDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         break;
-    case nvrhi::Format::SBGRA8_UNORM:
+    case nvrhi::Format_SBGRA8_UNORM:
         dx12SwapChain->swapChainDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
         break;
     default:
@@ -1080,7 +1080,7 @@ bool DX12SwapChain::CreateRenderTargets(uint32 width, uint32 height)
         textureDesc.debugName = "SwapChainBuffer";
         textureDesc.isRenderTarget = true;
         textureDesc.isUAV = false;
-        textureDesc.initialState = nvrhi::ResourceStates::Present;
+        textureDesc.initialState = nvrhi::ResourceStates_Present;
         textureDesc.keepInitialState = true;
 
         rhiSwapChainBuffers[n] = nvrhiDevice->createHandleForNativeTexture(nvrhi::ObjectTypes::D3D12_Resource, nvrhi::Object(swapChainBuffers[n]), textureDesc);

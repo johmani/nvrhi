@@ -72,23 +72,23 @@ namespace nvrhi
         pso->pDepthStencilState = device->getDepthStencilState(renderState.depthStencilState);
         pso->requiresBlendFactor = renderState.blendState.usesConstantColor(uint32(pso->framebufferInfo.colorFormats.size));
         
-        pso->shaderMask = ShaderType::None;
+        pso->shaderMask = ShaderType_None;
 
-        if (desc.VS) { pso->pVS = desc.VS->VS; pso->shaderMask = pso->shaderMask | ShaderType::Vertex; }
-        if (desc.HS) { pso->pHS = desc.HS->HS; pso->shaderMask = pso->shaderMask | ShaderType::Hull; }
-        if (desc.DS) { pso->pDS = desc.DS->DS; pso->shaderMask = pso->shaderMask | ShaderType::Domain; }
-        if (desc.GS) { pso->pGS = desc.GS->GS; pso->shaderMask = pso->shaderMask | ShaderType::Geometry; }
-        if (desc.PS) { pso->pPS = desc.PS->PS; pso->shaderMask = pso->shaderMask | ShaderType::Pixel; }
+        if (desc.VS) { pso->pVS = desc.VS->VS; pso->shaderMask = pso->shaderMask | ShaderType_Vertex; }
+        if (desc.HS) { pso->pHS = desc.HS->HS; pso->shaderMask = pso->shaderMask | ShaderType_Hull; }
+        if (desc.DS) { pso->pDS = desc.DS->DS; pso->shaderMask = pso->shaderMask | ShaderType_Domain; }
+        if (desc.GS) { pso->pGS = desc.GS->GS; pso->shaderMask = pso->shaderMask | ShaderType_Geometry; }
+        if (desc.PS) { pso->pPS = desc.PS->PS; pso->shaderMask = pso->shaderMask | ShaderType_Pixel; }
 
         // Set a flag if the PS has any UAV bindings in the layout
         for (auto& layout : desc.bindingLayouts)
         {
-            if ((layout->desc.visibility & ShaderType::Pixel) == 0)
+            if ((layout->desc.visibility & ShaderType_Pixel) == 0)
                 continue;
 
             for (const auto& item : layout->desc.bindings)
             {
-                if (item.type == ResourceType::TypedBuffer_UAV || item.type == ResourceType::Texture_UAV || item.type == ResourceType::StructuredBuffer_UAV)
+                if (item.type == ResourceType_TypedBuffer_UAV || item.type == ResourceType_Texture_UAV || item.type == ResourceType_StructuredBuffer_UAV)
                 {
                     pso->pixelShaderHasUAVs = true;
                     break;
@@ -242,7 +242,7 @@ namespace nvrhi
                 uint32 maxUAVSlot = 0;
                 for (auto bindingSet : state.bindings)
                 {
-                    if ((bindingSet->visibility & ShaderType::Pixel) == 0)
+                    if ((bindingSet->visibility & ShaderType_Pixel) == 0)
                         continue;
 
                     for (uint32 slot = bindingSet->minUAVSlot; slot <= bindingSet->maxUAVSlot; slot++)
@@ -560,10 +560,10 @@ namespace nvrhi
         D3D11_RASTERIZER_DESC desc11New;
         switch (rasterState.fillMode)
         {
-        case RasterFillMode::Solid:
+        case RasterFillMode_Solid:
             desc11New.FillMode = D3D11_FILL_SOLID;
             break;
-        case RasterFillMode::Wireframe:
+        case RasterFillMode_Wireframe:
             desc11New.FillMode = D3D11_FILL_WIREFRAME;
             break;
         default:
@@ -572,13 +572,13 @@ namespace nvrhi
 
         switch (rasterState.cullMode)
         {
-        case RasterCullMode::Back:
+        case RasterCullMode_Back:
             desc11New.CullMode = D3D11_CULL_BACK;
             break;
-        case RasterCullMode::Front:
+        case RasterCullMode_Front:
             desc11New.CullMode = D3D11_CULL_FRONT;
             break;
-        case RasterCullMode::None:
+        case RasterCullMode_None:
             desc11New.CullMode = D3D11_CULL_NONE;
             break;
         default:

@@ -85,7 +85,7 @@ namespace nvrhi::utils
 
     // Selects a format from the supplied list that supports all the required features on the given device.
     // The formats are tested in the same order they're provided, and the first matching one is returned.
-    // If no formats are matching, Format::UNKNOWN is returned.
+    // If no formats are matching, Format_UNKNOWN is returned.
     NVRHI_API Format ChooseFormat(
         Device* device,
         nvrhi::FormatSupport requiredFeatures,

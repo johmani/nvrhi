@@ -73,12 +73,12 @@ struct TriangleLayer : Core::Layer
         Core::Jops::SubmitToMainThread(RunJob, (void*)(size_t)1);
 
         nvrhi::ShaderDesc vertexDesc;
-        vertexDesc.shaderType = nvrhi::ShaderType::Vertex;
+        vertexDesc.shaderType = nvrhi::ShaderType_Vertex;
         vertexDesc.debugName = "vs";
         vertexShader = nvrhi::createShader(device, vertexDesc, g_triangle_vs_dxbc, sizeof(g_triangle_vs_dxbc));
 
         nvrhi::ShaderDesc pixelDesc;
-        pixelDesc.shaderType = nvrhi::ShaderType::Pixel;
+        pixelDesc.shaderType = nvrhi::ShaderType_Pixel;
         pixelDesc.debugName = "ps";
         pixelShader = nvrhi::createShader(device, pixelDesc, g_triangle_ps_dxbc, sizeof(g_triangle_ps_dxbc));
     }
@@ -218,7 +218,7 @@ struct TriangleLayer : Core::Layer
                         .depthWriteEnable = false
                     },
                     .rasterState = {
-                        .cullMode = nvrhi::RasterCullMode::None
+                        .cullMode = nvrhi::RasterCullMode_None
                     },
                 }
             };

@@ -726,7 +726,7 @@ namespace Core {
         if (width == 0 || height == 0)
             return;
 
-        if (int(desc.backBufferWidth) != width || int(desc.backBufferHeight) != height || (desc.vsync != isVSync && nvrhi::getGraphicsAPI(nvrhiDevice) == nvrhi::GraphicsAPI::VULKAN))
+        if (int(desc.backBufferWidth) != width || int(desc.backBufferHeight) != height || (desc.vsync != isVSync && nvrhi::getGraphicsAPI(nvrhiDevice) == nvrhi::GraphicsAPI_VULKAN))
         {
             isVSync = desc.vsync;
 
@@ -774,13 +774,13 @@ namespace Core {
             switch (desc.api)
             {
 #if NVRHI_HAS_D3D11
-            case nvrhi::GraphicsAPI::D3D11:  dm = CreateD3D11(); break;
+            case nvrhi::GraphicsAPI_D3D11:  dm = CreateD3D11(); break;
 #endif
 #if NVRHI_HAS_D3D12
-            case nvrhi::GraphicsAPI::D3D12:  dm = CreateD3D12(); break;
+            case nvrhi::GraphicsAPI_D3D12:  dm = CreateD3D12(); break;
 #endif
 #if NVRHI_HAS_VULKAN
-            case nvrhi::GraphicsAPI::VULKAN: dm = CreateVULKAN(); break;
+            case nvrhi::GraphicsAPI_VULKAN: dm = CreateVULKAN(); break;
 #endif
             }
 
@@ -838,9 +838,9 @@ namespace Core {
             Buffer buffer;
             switch (nvrhi::getGraphicsAPI(device))
             {
-            case nvrhi::GraphicsAPI::D3D11:  buffer = staticShader.dxbc;  break;
-            case nvrhi::GraphicsAPI::D3D12:  buffer = staticShader.dxil;  break;
-            case nvrhi::GraphicsAPI::VULKAN: buffer = staticShader.spirv; break;
+            case nvrhi::GraphicsAPI_D3D11:  buffer = staticShader.dxbc;  break;
+            case nvrhi::GraphicsAPI_D3D12:  buffer = staticShader.dxil;  break;
+            case nvrhi::GraphicsAPI_VULKAN: buffer = staticShader.spirv; break;
             }
 
             const void* permutationBytecode = buffer.data;
@@ -872,9 +872,9 @@ namespace Core {
             Buffer buffer;
             switch (nvrhi::getGraphicsAPI(device))
             {
-            case nvrhi::GraphicsAPI::D3D11:  buffer = staticShader.dxbc;  break;
-            case nvrhi::GraphicsAPI::D3D12:  buffer = staticShader.dxil;  break;
-            case nvrhi::GraphicsAPI::VULKAN: buffer = staticShader.spirv; break;
+            case nvrhi::GraphicsAPI_D3D11:  buffer = staticShader.dxbc;  break;
+            case nvrhi::GraphicsAPI_D3D12:  buffer = staticShader.dxil;  break;
+            case nvrhi::GraphicsAPI_VULKAN: buffer = staticShader.spirv; break;
             }
 
             const void* permutationBytecode = buffer.data;
@@ -933,10 +933,10 @@ namespace Core {
         {
             switch (severity)
             {
-            case nvrhi::MessageSeverity::Info:    LOG_INFO("[DeviceManager] : %s", messageText); break;
-            case nvrhi::MessageSeverity::Warning: LOG_WARN("[DeviceManager] : %s", messageText); break;
-            case nvrhi::MessageSeverity::Error:   LOG_ERROR("[DeviceManager] : %s", messageText); break;
-            case nvrhi::MessageSeverity::Fatal:   LOG_CRITICAL("[DeviceManager] : %s", messageText); break;
+            case nvrhi::MessageSeverity_Info:    LOG_INFO("[DeviceManager] : %s", messageText); break;
+            case nvrhi::MessageSeverity_Warning: LOG_WARN("[DeviceManager] : %s", messageText); break;
+            case nvrhi::MessageSeverity_Error:   LOG_ERROR("[DeviceManager] : %s", messageText); break;
+            case nvrhi::MessageSeverity_Fatal:   LOG_CRITICAL("[DeviceManager] : %s", messageText); break;
             }
         }
     }

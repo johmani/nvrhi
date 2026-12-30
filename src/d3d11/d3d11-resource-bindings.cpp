@@ -35,21 +35,21 @@ static void addRefResource(const BindingSetItem& item)
 {
     switch (item.type)
     {
-    case ResourceType::Texture_SRV:
-    case ResourceType::Texture_UAV:
+    case ResourceType_Texture_SRV:
+    case ResourceType_Texture_UAV:
         AddRef(static_cast<Texture*>(item.resourceHandle));
         break;
-    case ResourceType::TypedBuffer_SRV:
-    case ResourceType::TypedBuffer_UAV:
-    case ResourceType::StructuredBuffer_SRV:
-    case ResourceType::StructuredBuffer_UAV:
-    case ResourceType::RawBuffer_SRV:
-    case ResourceType::RawBuffer_UAV:
-    case ResourceType::ConstantBuffer:
-    case ResourceType::VolatileConstantBuffer:
+    case ResourceType_TypedBuffer_SRV:
+    case ResourceType_TypedBuffer_UAV:
+    case ResourceType_StructuredBuffer_SRV:
+    case ResourceType_StructuredBuffer_UAV:
+    case ResourceType_RawBuffer_SRV:
+    case ResourceType_RawBuffer_UAV:
+    case ResourceType_ConstantBuffer:
+    case ResourceType_VolatileConstantBuffer:
         AddRef(static_cast<Buffer*>(item.resourceHandle));
         break;
-    case ResourceType::Sampler:
+    case ResourceType_Sampler:
         AddRef(static_cast<Sampler*>(item.resourceHandle));
         break;
     default:
@@ -62,21 +62,21 @@ static void releaseResource(const BindingSetItem& item)
 {
     switch (item.type)
     {
-    case ResourceType::Texture_SRV:
-    case ResourceType::Texture_UAV:
+    case ResourceType_Texture_SRV:
+    case ResourceType_Texture_UAV:
         Release(static_cast<Texture*>(item.resourceHandle));
         break;
-    case ResourceType::TypedBuffer_SRV:
-    case ResourceType::TypedBuffer_UAV:
-    case ResourceType::StructuredBuffer_SRV:
-    case ResourceType::StructuredBuffer_UAV:
-    case ResourceType::RawBuffer_SRV:
-    case ResourceType::RawBuffer_UAV:
-    case ResourceType::ConstantBuffer:
-    case ResourceType::VolatileConstantBuffer:
+    case ResourceType_TypedBuffer_SRV:
+    case ResourceType_TypedBuffer_UAV:
+    case ResourceType_StructuredBuffer_SRV:
+    case ResourceType_StructuredBuffer_UAV:
+    case ResourceType_RawBuffer_SRV:
+    case ResourceType_RawBuffer_UAV:
+    case ResourceType_ConstantBuffer:
+    case ResourceType_VolatileConstantBuffer:
         Release(static_cast<Buffer*>(item.resourceHandle));
         break;
-    case ResourceType::Sampler:
+    case ResourceType_Sampler:
         Release(static_cast<Sampler*>(item.resourceHandle));
         break;
     default:
@@ -137,7 +137,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         switch (binding.type)  // NOLINT(clang-diagnostic-switch-enum)
         {
-        case ResourceType::Texture_SRV:
+        case ResourceType_Texture_SRV:
         {
             const auto texture = static_cast<Texture*>(binding.resourceHandle);
 
@@ -154,7 +154,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         break;
 
-        case ResourceType::Texture_UAV:
+        case ResourceType_Texture_UAV:
         {
             const auto texture = static_cast<Texture*>(binding.resourceHandle);
 
@@ -166,9 +166,9 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         break;
 
-        case ResourceType::TypedBuffer_SRV:
-        case ResourceType::StructuredBuffer_SRV:
-        case ResourceType::RawBuffer_SRV:
+        case ResourceType_TypedBuffer_SRV:
+        case ResourceType_StructuredBuffer_SRV:
+        case ResourceType_RawBuffer_SRV:
         {
             const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
 
@@ -181,9 +181,9 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         break;
 
-        case ResourceType::TypedBuffer_UAV:
-        case ResourceType::StructuredBuffer_UAV:
-        case ResourceType::RawBuffer_UAV:
+        case ResourceType_TypedBuffer_UAV:
+        case ResourceType_StructuredBuffer_UAV:
+        case ResourceType_RawBuffer_UAV:
         {
             const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
             ret->UAVs[slot] = buffer->getUAV(binding.format, binding.range, binding.type);
@@ -195,8 +195,8 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
         break;
 
         // DX11 makes no distinction between regular and volatile CBs
-        case ResourceType::ConstantBuffer:
-        case ResourceType::VolatileConstantBuffer:
+        case ResourceType_ConstantBuffer:
+        case ResourceType_VolatileConstantBuffer:
         {
             ASSERT(ret->constantBuffers[slot] == nullptr);
 
@@ -215,7 +215,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         break;
 
-        case ResourceType::Sampler:
+        case ResourceType_Sampler:
         {
             ASSERT(ret->samplers[slot] == nullptr);
 
@@ -228,7 +228,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         break;
 
-        case ResourceType::PushConstants:
+        case ResourceType_PushConstants:
         {
             ret->constantBuffers[slot] = device->m_Context.pushConstantBuffer;
             // Set the offset and size of the CB range, in 16-byte constants, same as for constant buffers.
@@ -355,35 +355,35 @@ void CommandList::prepareToBindGraphicsResourceSets(
 
             ShaderType stagesToUnbind = set->visibility & currentPipeline->shaderMask;
 
-            if ((stagesToUnbind & ShaderType::Vertex) != 0)
+            if ((stagesToUnbind & ShaderType_Vertex) != 0)
             {
                 D3D11_SET_ARRAY(VSSetConstantBuffers, set->minConstantBufferSlot, set->maxConstantBufferSlot, NullCBs);
                 D3D11_SET_ARRAY(VSSetShaderResources, set->minSRVSlot, set->maxSRVSlot, NullSRVs);
                 D3D11_SET_ARRAY(VSSetSamplers, set->minSamplerSlot, set->maxSamplerSlot, NullSamplers);
             }
 
-            if ((stagesToUnbind & ShaderType::Hull) != 0)
+            if ((stagesToUnbind & ShaderType_Hull) != 0)
             {
                 D3D11_SET_ARRAY(HSSetConstantBuffers, set->minConstantBufferSlot, set->maxConstantBufferSlot, NullCBs);
                 D3D11_SET_ARRAY(HSSetShaderResources, set->minSRVSlot, set->maxSRVSlot, NullSRVs);
                 D3D11_SET_ARRAY(HSSetSamplers, set->minSamplerSlot, set->maxSamplerSlot, NullSamplers);
             }
 
-            if ((stagesToUnbind & ShaderType::Domain) != 0)
+            if ((stagesToUnbind & ShaderType_Domain) != 0)
             {
                 D3D11_SET_ARRAY(DSSetConstantBuffers, set->minConstantBufferSlot, set->maxConstantBufferSlot, NullCBs);
                 D3D11_SET_ARRAY(DSSetShaderResources, set->minSRVSlot, set->maxSRVSlot, NullSRVs);
                 D3D11_SET_ARRAY(DSSetSamplers, set->minSamplerSlot, set->maxSamplerSlot, NullSamplers);
             }
 
-            if ((stagesToUnbind & ShaderType::Geometry) != 0)
+            if ((stagesToUnbind & ShaderType_Geometry) != 0)
             {
                 D3D11_SET_ARRAY(GSSetConstantBuffers, set->minConstantBufferSlot, set->maxConstantBufferSlot, NullCBs);
                 D3D11_SET_ARRAY(GSSetShaderResources, set->minSRVSlot, set->maxSRVSlot, NullSRVs);
                 D3D11_SET_ARRAY(GSSetSamplers, set->minSamplerSlot, set->maxSamplerSlot, NullSamplers);
             }
 
-            if ((stagesToUnbind & ShaderType::Pixel) != 0)
+            if ((stagesToUnbind & ShaderType_Pixel) != 0)
             {
                 D3D11_SET_ARRAY(PSSetConstantBuffers, set->minConstantBufferSlot, set->maxConstantBufferSlot, NullCBs);
                 D3D11_SET_ARRAY(PSSetShaderResources, set->minSRVSlot, set->maxSRVSlot, NullSRVs);
@@ -405,7 +405,7 @@ void CommandList::bindGraphicsResourceSets(
 
         ShaderType stagesToBind = set->visibility & pipeline->shaderMask;
 
-        if ((stagesToBind & ShaderType::Vertex) != 0)
+        if ((stagesToBind & ShaderType_Vertex) != 0)
         {
             if (m_Context.immediateContext1)
             {
@@ -419,7 +419,7 @@ void CommandList::bindGraphicsResourceSets(
             D3D11_SET_ARRAY(VSSetSamplers, set->minSamplerSlot, set->maxSamplerSlot, set->samplers);
         }
 
-        if ((stagesToBind & ShaderType::Hull) != 0)
+        if ((stagesToBind & ShaderType_Hull) != 0)
         {
             if (m_Context.immediateContext1)
             {
@@ -433,7 +433,7 @@ void CommandList::bindGraphicsResourceSets(
             D3D11_SET_ARRAY(HSSetSamplers, set->minSamplerSlot, set->maxSamplerSlot, set->samplers);
         }
 
-        if ((stagesToBind & ShaderType::Domain) != 0)
+        if ((stagesToBind & ShaderType_Domain) != 0)
         {
             if (m_Context.immediateContext1)
             {
@@ -447,7 +447,7 @@ void CommandList::bindGraphicsResourceSets(
             D3D11_SET_ARRAY(DSSetSamplers, set->minSamplerSlot, set->maxSamplerSlot, set->samplers);
         }
 
-        if ((stagesToBind & ShaderType::Geometry) != 0)
+        if ((stagesToBind & ShaderType_Geometry) != 0)
         {
             if (m_Context.immediateContext1)
             {
@@ -461,7 +461,7 @@ void CommandList::bindGraphicsResourceSets(
             D3D11_SET_ARRAY(GSSetSamplers, set->minSamplerSlot, set->maxSamplerSlot, set->samplers);
         }
 
-        if ((stagesToBind & ShaderType::Pixel) != 0)
+        if ((stagesToBind & ShaderType_Pixel) != 0)
         {
             if (m_Context.immediateContext1)
             {
@@ -526,7 +526,7 @@ void CommandList::bindComputeResourceSets(
             if (!set)
                 continue;
 
-            if ((set->visibility & ShaderType::Compute) == 0)
+            if ((set->visibility & ShaderType_Compute) == 0)
                 continue;
 
             D3D11_SET_ARRAY(CSSetConstantBuffers, set->minConstantBufferSlot, set->maxConstantBufferSlot, NullCBs);
@@ -545,7 +545,7 @@ void CommandList::bindComputeResourceSets(
 
     for (BindingSet* set : resourceSets)
     {
-        if ((set->visibility & ShaderType::Compute) == 0)
+        if ((set->visibility & ShaderType_Compute) == 0)
             continue;
 
         if (m_Context.immediateContext1)

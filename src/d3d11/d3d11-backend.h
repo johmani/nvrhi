@@ -245,7 +245,7 @@ namespace nvrhi
         NVRHI_D3D11_LIVE_RESOURCE
 
         RefCountPtr<Texture> texture;
-        CpuAccessMode cpuAccess = CpuAccessMode::None;
+        CpuAccessMode cpuAccess = CpuAccessMode_None;
         UINT mappedSubresource = UINT(-1);
     };
 
@@ -342,7 +342,7 @@ namespace nvrhi
         NVRHI_D3D11_LIVE_RESOURCE
 
         GraphicsPipelineDesc desc;
-        ShaderType shaderMask = ShaderType::None;
+        ShaderType shaderMask = ShaderType_None;
         FramebufferInfo framebufferInfo;
 
         D3D11_PRIMITIVE_TOPOLOGY primitiveTopology = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
@@ -387,7 +387,7 @@ namespace nvrhi
 
         BindingSetDesc desc;
         BindingLayoutHandle layout;
-        ShaderType visibility = ShaderType::None;
+        ShaderType visibility = ShaderType_None;
 
         ID3D11ShaderResourceView* SRVs[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT] = {};
         uint32 minSRVSlot = D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT;

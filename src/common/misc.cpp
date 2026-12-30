@@ -44,7 +44,7 @@ namespace nvrhi
 
         if (depth == uint32(-1))
         {
-            if (desc.dimension == TextureDimension::Texture3D)
+            if (desc.dimension == TextureDimension_Texture3D)
                 ret.depth = max(desc.depth >> mipLevel, 1u);
             else
                 ret.depth = 1;
@@ -70,11 +70,11 @@ namespace nvrhi
 
         switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
         {
-        case TextureDimension::Texture1DArray:
-        case TextureDimension::Texture2DArray:
-        case TextureDimension::TextureCube:
-        case TextureDimension::TextureCubeArray:
-        case TextureDimension::Texture2DMSArray: {
+        case TextureDimension_Texture1DArray:
+        case TextureDimension_Texture2DArray:
+        case TextureDimension_TextureCube:
+        case TextureDimension_TextureCubeArray:
+        case TextureDimension_Texture2DMSArray: {
             ret.baseArraySlice = baseArraySlice;
             int lastArraySlicePlusOne = min(baseArraySlice + numArraySlices, desc.arraySize);
             ret.numArraySlices = ArraySlice(max(0u, lastArraySlicePlusOne - baseArraySlice));
@@ -96,11 +96,11 @@ namespace nvrhi
 
         switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
         {
-        case TextureDimension::Texture1DArray:
-        case TextureDimension::Texture2DArray:
-        case TextureDimension::TextureCube:
-        case TextureDimension::TextureCubeArray:
-        case TextureDimension::Texture2DMSArray: 
+        case TextureDimension_Texture1DArray:
+        case TextureDimension_Texture2DArray:
+        case TextureDimension_TextureCube:
+        case TextureDimension_TextureCubeArray:
+        case TextureDimension_Texture2DMSArray: 
             if (baseArraySlice > 0u || baseArraySlice + numArraySlices < desc.arraySize)
                 return false;
         default:
@@ -121,10 +121,10 @@ namespace nvrhi
     
     bool BlendState::RenderTarget::usesConstantColor() const
     {
-        return srcBlend == BlendFactor::ConstantColor || srcBlend == BlendFactor::OneMinusConstantColor ||
-            destBlend == BlendFactor::ConstantColor || destBlend == BlendFactor::OneMinusConstantColor ||
-            srcBlendAlpha == BlendFactor::ConstantColor || srcBlendAlpha == BlendFactor::OneMinusConstantColor ||
-            destBlendAlpha == BlendFactor::ConstantColor || destBlendAlpha == BlendFactor::OneMinusConstantColor;
+        return srcBlend == BlendFactor_ConstantColor || srcBlend == BlendFactor_OneMinusConstantColor ||
+            destBlend == BlendFactor_ConstantColor || destBlend == BlendFactor_OneMinusConstantColor ||
+            srcBlendAlpha == BlendFactor_ConstantColor || srcBlendAlpha == BlendFactor_OneMinusConstantColor ||
+            destBlendAlpha == BlendFactor_ConstantColor || destBlendAlpha == BlendFactor_OneMinusConstantColor;
     }
 
     bool BlendState::usesConstantColor(uint32 numTargets) const
@@ -143,7 +143,7 @@ namespace nvrhi
         for (size_t i = 0; i < desc.colorAttachments.size; i++)
         {
             const FramebufferAttachment& attachment = desc.colorAttachments[i];
-            colorFormats.push_back(attachment.format == Format::UNKNOWN && attachment.texture ? getDesc(attachment.texture).format : attachment.format);
+            colorFormats.push_back(attachment.format == Format_UNKNOWN && attachment.texture ? getDesc(attachment.texture).format : attachment.format);
         }
 
         if (desc.depthAttachment.valid())
@@ -189,19 +189,19 @@ namespace nvrhi
         for (const auto& attachment : desc.colorAttachments)
         {
             setTextureState(commandList, attachment.texture, attachment.subresources,
-                ResourceStates::RenderTarget);
+                ResourceStates_RenderTarget);
         }
 
         if (desc.depthAttachment.valid())
         {
             setTextureState(commandList, desc.depthAttachment.texture, desc.depthAttachment.subresources,
-                desc.depthAttachment.isReadOnly ? ResourceStates::DepthRead : ResourceStates::DepthWrite);
+                desc.depthAttachment.isReadOnly ? ResourceStates_DepthRead : ResourceStates_DepthWrite);
         }
         
         if (desc.shadingRateAttachment.valid())
         {
             setTextureState(commandList, desc.shadingRateAttachment.texture, desc.shadingRateAttachment.subresources,
-                nvrhi::ResourceStates::ShadingRateSurface);
+                nvrhi::ResourceStates_ShadingRateSurface);
         }
     }
     
@@ -209,32 +209,32 @@ namespace nvrhi
     {
         switch (type)
         {
-        case coopvec::DataType::UInt8:
-        case coopvec::DataType::SInt8:
+        case coopvec::DataType_UInt8:
+        case coopvec::DataType_SInt8:
             return 1;
-        case coopvec::DataType::UInt8Packed:
-        case coopvec::DataType::SInt8Packed:
+        case coopvec::DataType_UInt8Packed:
+        case coopvec::DataType_SInt8Packed:
             // Not sure if this is correct or even relevant because packed types
             // cannot be used in matrices accessible from the host side.
             return 1;
-        case coopvec::DataType::UInt16:
-        case coopvec::DataType::SInt16:
+        case coopvec::DataType_UInt16:
+        case coopvec::DataType_SInt16:
             return 2;
-        case coopvec::DataType::UInt32:
-        case coopvec::DataType::SInt32:
+        case coopvec::DataType_UInt32:
+        case coopvec::DataType_SInt32:
             return 4;
-        case coopvec::DataType::UInt64:
-        case coopvec::DataType::SInt64:
+        case coopvec::DataType_UInt64:
+        case coopvec::DataType_SInt64:
             return 8;
-        case coopvec::DataType::FloatE4M3:
-        case coopvec::DataType::FloatE5M2:
+        case coopvec::DataType_FloatE4M3:
+        case coopvec::DataType_FloatE5M2:
             return 1;
-        case coopvec::DataType::Float16:
-        case coopvec::DataType::BFloat16:
+        case coopvec::DataType_Float16:
+        case coopvec::DataType_BFloat16:
             return 2;
-        case coopvec::DataType::Float32:
+        case coopvec::DataType_Float32:
             return 4;
-        case coopvec::DataType::Float64:
+        case coopvec::DataType_Float64:
             return 8;
         default:
             utils::InvalidEnum();
@@ -248,10 +248,10 @@ namespace nvrhi
         
         switch (layout)
         {
-        case coopvec::MatrixLayout::RowMajor:
+        case coopvec::MatrixLayout_RowMajor:
             return dataTypeSize * columns;
             break;
-        case coopvec::MatrixLayout::ColumnMajor:
+        case coopvec::MatrixLayout_ColumnMajor:
             return dataTypeSize * rows;
             break;
         default:

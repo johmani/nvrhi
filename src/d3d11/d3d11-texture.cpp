@@ -72,7 +72,7 @@ namespace nvrhi
             return nullptr;
         }
 
-        D3D11_USAGE usage = (cpuAccess == CpuAccessMode::None ? D3D11_USAGE_DEFAULT : D3D11_USAGE_STAGING);
+        D3D11_USAGE usage = (cpuAccess == CpuAccessMode_None ? D3D11_USAGE_DEFAULT : D3D11_USAGE_STAGING);
 
         const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(d.format);
         const FormatInfo& formatInfo = getFormatInfo(d.format);
@@ -80,7 +80,7 @@ namespace nvrhi
         // convert flags
         UINT bindFlags;
         bindFlags = 0;
-        if (cpuAccess == CpuAccessMode::None)
+        if (cpuAccess == CpuAccessMode_None)
         {
             if (d.isShaderResource)
                 bindFlags |= D3D11_BIND_SHADER_RESOURCE;
@@ -91,18 +91,18 @@ namespace nvrhi
         }
 
         UINT cpuAccessFlags = 0;
-        if (cpuAccess == CpuAccessMode::Read)
+        if (cpuAccess == CpuAccessMode_Read)
             cpuAccessFlags = D3D11_CPU_ACCESS_READ;
-        if (cpuAccess == CpuAccessMode::Write)
+        if (cpuAccess == CpuAccessMode_Write)
             cpuAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
         UINT miscFlags = 0;
         bool isShared = false;
-        if ((d.sharedResourceFlags & SharedResourceFlags::Shared_NTHandle) != 0) {
+        if ((d.sharedResourceFlags & SharedResourceFlags_Shared_NTHandle) != 0) {
             miscFlags |= D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX | D3D11_RESOURCE_MISC_SHARED_NTHANDLE;
             isShared = true;
         }
-        else if ((d.sharedResourceFlags & SharedResourceFlags::Shared) != 0) {
+        else if ((d.sharedResourceFlags & SharedResourceFlags_Shared) != 0) {
             miscFlags |= D3D11_RESOURCE_MISC_SHARED;
             isShared = true;
         }
@@ -111,8 +111,8 @@ namespace nvrhi
 
         switch (d.dimension)
         {
-        case TextureDimension::Texture1D:
-        case TextureDimension::Texture1DArray: {
+        case TextureDimension_Texture1D:
+        case TextureDimension_Texture1DArray: {
 
             D3D11_TEXTURE1D_DESC desc11;
             desc11.Width = d.width;
@@ -136,12 +136,12 @@ namespace nvrhi
             pResource = newTexture;
             break;
         }
-        case TextureDimension::Texture2D:
-        case TextureDimension::Texture2DArray:
-        case TextureDimension::TextureCube:
-        case TextureDimension::TextureCubeArray:
-        case TextureDimension::Texture2DMS:
-        case TextureDimension::Texture2DMSArray: {
+        case TextureDimension_Texture2D:
+        case TextureDimension_Texture2DArray:
+        case TextureDimension_TextureCube:
+        case TextureDimension_TextureCubeArray:
+        case TextureDimension_Texture2DMS:
+        case TextureDimension_Texture2DMSArray: {
 
             D3D11_TEXTURE2D_DESC desc11;
             desc11.Width = d.width;
@@ -155,7 +155,7 @@ namespace nvrhi
             desc11.BindFlags = bindFlags;
             desc11.CPUAccessFlags = cpuAccessFlags;
 
-            if (d.dimension == TextureDimension::TextureCube || d.dimension == TextureDimension::TextureCubeArray)
+            if (d.dimension == TextureDimension_TextureCube || d.dimension == TextureDimension_TextureCubeArray)
                 desc11.MiscFlags = miscFlags | D3D11_RESOURCE_MISC_TEXTURECUBE;
             else
                 desc11.MiscFlags = miscFlags;
@@ -173,7 +173,7 @@ namespace nvrhi
             break;
         }
 
-        case TextureDimension::Texture3D: {
+        case TextureDimension_Texture3D: {
 
             D3D11_TEXTURE3D_DESC desc11;
             desc11.Width = d.width;
@@ -199,7 +199,7 @@ namespace nvrhi
             break;
         }
 
-        case TextureDimension::Unknown:
+        case TextureDimension_Unknown:
         default:
             utils::InvalidEnum();
             return nullptr;
@@ -224,7 +224,7 @@ namespace nvrhi
 
     TextureHandle createTexture(Device* device, const TextureDesc& d)
     {
-        return device->createStagingBackingTexture(d, CpuAccessMode::None);
+        return device->createStagingBackingTexture(d, CpuAccessMode_None);
     }
 
     MemoryRequirements getTextureMemoryRequirements(Device* device, Texture*)
@@ -255,7 +255,7 @@ namespace nvrhi
     
     StagingTextureHandle createStagingTexture(Device* device, const TextureDesc& d, CpuAccessMode cpuAccess)
     {
-        ASSERT(cpuAccess != CpuAccessMode::None);
+        ASSERT(cpuAccess != CpuAccessMode_None);
         StagingTexture *ret = new StagingTexture();
         ret->texture = device->createStagingBackingTexture(d, cpuAccess);
         ret->cpuAccess = cpuAccess;
@@ -279,13 +279,13 @@ namespace nvrhi
             
             if (texture->desc.isUAV)
             {
-                ID3D11UnorderedAccessView* uav = texture->getUAV(Format::UNKNOWN, currentMipSlice, TextureDimension::Unknown);
+                ID3D11UnorderedAccessView* uav = texture->getUAV(Format_UNKNOWN, currentMipSlice, TextureDimension_Unknown);
 
                 commandList->m_Context.immediateContext->ClearUnorderedAccessViewFloat(uav, &clearColor.r);
             }
             else if (texture->desc.isRenderTarget)
             {
-                ID3D11RenderTargetView* rtv = texture->getRTV(Format::UNKNOWN, currentMipSlice);
+                ID3D11RenderTargetView* rtv = texture->getRTV(Format_UNKNOWN, currentMipSlice);
 
                 commandList->m_Context.immediateContext->ClearRenderTargetView(rtv, &clearColor.r);
             }
@@ -344,22 +344,22 @@ namespace nvrhi
                 switch (formatInfo.bytesPerBlock)
                 {
                     case 1:
-                        interpretFormat = Format::R8_UINT;
+                        interpretFormat = Format_R8_UINT;
                         break;
                     case 2:
-                        interpretFormat = Format::R16_UINT;
+                        interpretFormat = Format_R16_UINT;
                         break;
                     case 4:
-                        interpretFormat = Format::R32_UINT;
+                        interpretFormat = Format_R32_UINT;
                         break;
                     case 8:
-                        interpretFormat = Format::RG32_UINT;
+                        interpretFormat = Format_RG32_UINT;
                         break;
                     case 12:
-                        interpretFormat = Format::RGB32_UINT;
+                        interpretFormat = Format_RGB32_UINT;
                         break;
                     case 16:
-                        interpretFormat = Format::RGBA32_UINT;
+                        interpretFormat = Format_RGBA32_UINT;
                         break;
                 }
             }
@@ -373,14 +373,14 @@ namespace nvrhi
 
             if (texture->desc.isUAV)
             {
-                ID3D11UnorderedAccessView* uav = texture->getUAV(interpretFormat, currentMipSlice, TextureDimension::Unknown);
+                ID3D11UnorderedAccessView* uav = texture->getUAV(interpretFormat, currentMipSlice, TextureDimension_Unknown);
 
                 uint32 clearValues[4] = { clearColor, clearColor, clearColor, clearColor };
                 commandList->m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
             }
             else if (texture->desc.isRenderTarget)
             {
-                ID3D11RenderTargetView* rtv = texture->getRTV(Format::UNKNOWN, currentMipSlice);
+                ID3D11RenderTargetView* rtv = texture->getRTV(Format_UNKNOWN, currentMipSlice);
 
                 float clearValues[4] = { float(clearColor), float(clearColor), float(clearColor), float(clearColor) };
                 commandList->m_Context.immediateContext->ClearRenderTargetView(rtv, clearValues);
@@ -495,7 +495,7 @@ namespace nvrhi
     {
         ASSERT(slice.x == 0);
         ASSERT(slice.y == 0);
-        ASSERT(cpuAccess != CpuAccessMode::None);
+        ASSERT(cpuAccess != CpuAccessMode_None);
 
         Texture *t = stagingTexture->texture;
         auto resolvedSlice = slice.resolve(t->desc);
@@ -503,13 +503,13 @@ namespace nvrhi
         D3D11_MAP mapType;
         switch(cpuAccess)  // NOLINT(clang-diagnostic-switch-enum)
         {
-            case CpuAccessMode::Read:
-                ASSERT(stagingTexture->cpuAccess == CpuAccessMode::Read);
+            case CpuAccessMode_Read:
+                ASSERT(stagingTexture->cpuAccess == CpuAccessMode_Read);
                 mapType = D3D11_MAP_READ;
                 break;
 
-            case CpuAccessMode::Write:
-                ASSERT(stagingTexture->cpuAccess == CpuAccessMode::Write);
+            case CpuAccessMode_Write:
+                ASSERT(stagingTexture->cpuAccess == CpuAccessMode_Write);
                 mapType = D3D11_MAP_WRITE;
                 break;
 
@@ -540,12 +540,12 @@ namespace nvrhi
     
     ID3D11ShaderResourceView* Texture::getSRV(Format format, TextureSubresourceSet subresources, TextureDimension dimension)
     {
-        if (format == Format::UNKNOWN)
+        if (format == Format_UNKNOWN)
         {
             format = desc.format;
         }
 
-        if (dimension == TextureDimension::Unknown)
+        if (dimension == TextureDimension_Unknown)
         {
             dimension = desc.dimension;
         }
@@ -561,51 +561,51 @@ namespace nvrhi
 
             switch (dimension)  // NOLINT(clang-diagnostic-switch-enum)
             {
-            case TextureDimension::Texture1D:
+            case TextureDimension_Texture1D:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE1D;
                 viewDesc.Texture1D.MostDetailedMip = subresources.baseMipLevel;
                 viewDesc.Texture1D.MipLevels = subresources.numMipLevels;
                 break;
-            case TextureDimension::Texture1DArray:
+            case TextureDimension_Texture1DArray:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE1DARRAY;
                 viewDesc.Texture1DArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture1DArray.ArraySize = subresources.numArraySlices;
                 viewDesc.Texture1DArray.MostDetailedMip = subresources.baseMipLevel;
                 viewDesc.Texture1DArray.MipLevels = subresources.numMipLevels;
                 break;
-            case TextureDimension::Texture2D:
+            case TextureDimension_Texture2D:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
                 viewDesc.Texture2D.MostDetailedMip = subresources.baseMipLevel;
                 viewDesc.Texture2D.MipLevels = subresources.numMipLevels;
                 break;
-            case TextureDimension::Texture2DArray:
+            case TextureDimension_Texture2DArray:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
                 viewDesc.Texture2DArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture2DArray.ArraySize = subresources.numArraySlices;
                 viewDesc.Texture2DArray.MostDetailedMip = subresources.baseMipLevel;
                 viewDesc.Texture2DArray.MipLevels = subresources.numMipLevels;
                 break;
-            case TextureDimension::TextureCube:
+            case TextureDimension_TextureCube:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURECUBE;
                 viewDesc.TextureCube.MostDetailedMip = subresources.baseMipLevel;
                 viewDesc.TextureCube.MipLevels = subresources.numMipLevels;
                 break;
-            case TextureDimension::TextureCubeArray:
+            case TextureDimension_TextureCubeArray:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURECUBEARRAY;
                 viewDesc.TextureCubeArray.First2DArrayFace = subresources.baseArraySlice;
                 viewDesc.TextureCubeArray.NumCubes = subresources.numArraySlices / 6;
                 viewDesc.TextureCubeArray.MostDetailedMip = subresources.baseMipLevel;
                 viewDesc.TextureCubeArray.MipLevels = subresources.numMipLevels;
                 break;
-            case TextureDimension::Texture2DMS:
+            case TextureDimension_Texture2DMS:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMS;
                 break;
-            case TextureDimension::Texture2DMSArray:
+            case TextureDimension_Texture2DMSArray:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY;
                 viewDesc.Texture2DMSArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture2DMSArray.ArraySize = subresources.numArraySlices;
                 break;
-            case TextureDimension::Texture3D:
+            case TextureDimension_Texture3D:
                 viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE3D;
                 viewDesc.Texture3D.MostDetailedMip = subresources.baseMipLevel;
                 viewDesc.Texture3D.MipLevels = subresources.numMipLevels;
@@ -640,7 +640,7 @@ namespace nvrhi
 
     ID3D11RenderTargetView* Texture::getRTV(Format format, TextureSubresourceSet subresources)
     {
-        if (format == Format::UNKNOWN)
+        if (format == Format_UNKNOWN)
         {
             format = desc.format;
         }
@@ -656,37 +656,37 @@ namespace nvrhi
 
             switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
             {
-            case TextureDimension::Texture1D:
+            case TextureDimension_Texture1D:
                 viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE1D;
                 viewDesc.Texture1D.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture1DArray:
+            case TextureDimension_Texture1DArray:
                 viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE1DARRAY;
                 viewDesc.Texture1DArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture1DArray.ArraySize = subresources.numArraySlices;
                 viewDesc.Texture1DArray.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture2D:
+            case TextureDimension_Texture2D:
                 viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
                 viewDesc.Texture2D.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture2DArray:
-            case TextureDimension::TextureCube:
-            case TextureDimension::TextureCubeArray:
+            case TextureDimension_Texture2DArray:
+            case TextureDimension_TextureCube:
+            case TextureDimension_TextureCubeArray:
                 viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
                 viewDesc.Texture2DArray.ArraySize = subresources.numArraySlices;
                 viewDesc.Texture2DArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture2DArray.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture2DMS:
+            case TextureDimension_Texture2DMS:
                 viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMS;
                 break;
-            case TextureDimension::Texture2DMSArray:
+            case TextureDimension_Texture2DMSArray:
                 viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY;
                 viewDesc.Texture2DMSArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture2DMSArray.ArraySize = subresources.numArraySlices;
                 break;
-            case TextureDimension::Texture3D:
+            case TextureDimension_Texture3D:
                 viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE3D;
                 viewDesc.Texture3D.FirstWSlice = subresources.baseArraySlice;
                 viewDesc.Texture3D.WSize = subresources.numArraySlices;
@@ -742,32 +742,32 @@ namespace nvrhi
 
             switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
             {
-            case TextureDimension::Texture1D:
+            case TextureDimension_Texture1D:
                 viewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE1D;
                 viewDesc.Texture1D.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture1DArray:
+            case TextureDimension_Texture1DArray:
                 viewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE1DARRAY;
                 viewDesc.Texture1DArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture1DArray.ArraySize = subresources.numArraySlices;
                 viewDesc.Texture1DArray.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture2D:
+            case TextureDimension_Texture2D:
                 viewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
                 viewDesc.Texture2D.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture2DArray:
-            case TextureDimension::TextureCube:
-            case TextureDimension::TextureCubeArray:
+            case TextureDimension_Texture2DArray:
+            case TextureDimension_TextureCube:
+            case TextureDimension_TextureCubeArray:
                 viewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DARRAY;
                 viewDesc.Texture2DArray.ArraySize = subresources.numArraySlices;
                 viewDesc.Texture2DArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture2DArray.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture2DMS:
+            case TextureDimension_Texture2DMS:
                 viewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DMS;
                 break;
-            case TextureDimension::Texture2DMSArray:
+            case TextureDimension_Texture2DMSArray:
                 viewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY;
                 viewDesc.Texture2DMSArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture2DMSArray.ArraySize = subresources.numArraySlices;
@@ -792,12 +792,12 @@ namespace nvrhi
 
     ID3D11UnorderedAccessView* Texture::getUAV(Format format, TextureSubresourceSet subresources, TextureDimension dimension)
     {
-        if (format == Format::UNKNOWN)
+        if (format == Format_UNKNOWN)
         {
             format = desc.format;
         }
 
-        if (dimension == TextureDimension::Unknown)
+        if (dimension == TextureDimension_Unknown)
         {
             dimension = desc.dimension;
         }
@@ -812,29 +812,29 @@ namespace nvrhi
 
             switch (dimension)  // NOLINT(clang-diagnostic-switch-enum)
             {
-            case TextureDimension::Texture1D:
+            case TextureDimension_Texture1D:
                 viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE1D;
                 viewDesc.Texture1D.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture1DArray:
+            case TextureDimension_Texture1DArray:
                 viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE1DARRAY;
                 viewDesc.Texture1DArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture1DArray.ArraySize = subresources.numArraySlices;
                 viewDesc.Texture1DArray.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture2D:
+            case TextureDimension_Texture2D:
                 viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
                 viewDesc.Texture2D.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture2DArray:
-            case TextureDimension::TextureCube:
-            case TextureDimension::TextureCubeArray:
+            case TextureDimension_Texture2DArray:
+            case TextureDimension_TextureCube:
+            case TextureDimension_TextureCubeArray:
                 viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
                 viewDesc.Texture2DArray.FirstArraySlice = subresources.baseArraySlice;
                 viewDesc.Texture2DArray.ArraySize = subresources.numArraySlices;
                 viewDesc.Texture2DArray.MipSlice = subresources.baseMipLevel;
                 break;
-            case TextureDimension::Texture3D:
+            case TextureDimension_Texture3D:
                 viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE3D;
                 viewDesc.Texture3D.FirstWSlice = 0;
                 viewDesc.Texture3D.WSize = desc.depth;
