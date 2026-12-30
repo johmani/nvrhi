@@ -533,7 +533,7 @@ namespace Core {
         
         ArenaArrayInit(cpuProfilerRecords, "cpuProfiler");
 #ifdef ENABLE_GPU_PROFILER
-        gpuProfilerRecords.resize(100);
+        ArenaArrayInit(gpuProfilerRecords, "gpuProfiler");
 #endif // ENABLE_GPU_PROFILER
 
         auto commandLineArgs = applicationDesc.commandLineArgs;
@@ -573,7 +573,13 @@ namespace Core {
 
 #ifdef ENABLE_GPU_PROFILER
         // GPU queries must be released while their device is alive
-        gpuProfilerRecords.clear();
+        for (Profiler::GPURecord& record : gpuProfilerRecords)
+        {
+            for (nvrhi::TimerQuery* query : record.tq)
+                if (query)
+                    nvrhi::Release(query);
+        }
+        ArenaArrayRelease(gpuProfilerRecords);
 #endif // ENABLE_GPU_PROFILER
 
         // queued and running jobs may execute code from a module, running jobs can still queue more
@@ -589,16 +595,19 @@ namespace Core {
         dropJobs();
 
         // modules shut down last loaded first
-        Array<Pair<uint32, Modules::ModuleHandle>> unloadOrder;
-        unloadOrder.reserve(modules.count);
+        ArenaScope scratch(ScratchBegin());
+        Slice<Pair<uint32, Modules::ModuleHandle>> unloadOrder = PushSlice<Pair<uint32, Modules::ModuleHandle>>(scratch, modules.count);
+        unloadOrder.count = 0;
         MapEach(modules, [&unloadOrder](Modules::ModuleHandle handle, Modules::ModuleData* moduleData)
         {
-            size_t index = 0;
-            while (index < unloadOrder.size() && unloadOrder[index].first > moduleData->loadOrder)
-                index++;
+            size_t index = unloadOrder.count++;
+            while (index > 0 && unloadOrder.data[index - 1].first <= moduleData->loadOrder)
+            {
+                unloadOrder.data[index] = unloadOrder.data[index - 1];
+                index--;
+            }
 
-            Pair<uint32, Modules::ModuleHandle> entry(moduleData->loadOrder, handle);
-            unloadOrder.insert(index, entry);
+            unloadOrder.data[index] = Pair<uint32, Modules::ModuleHandle>(moduleData->loadOrder, handle);
         });
 
         // shut down every module, so each one can pop and delete its own layers
@@ -845,8 +854,8 @@ namespace Core {
             const uint32 constantCount = uint32(defines.count);
             if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants, constantCount, &permutationBytecode, &permutationSize))
             {
-                const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants, constantCount);
-                LOG_ERROR("CreateStaticShader : %s", message.c_str());
+                const StringView message = ShaderMake::FormatShaderNotFoundMessage(scratch, buffer.data, buffer.size, constants, constantCount);
+                LOG_ERROR("CreateStaticShader : %s", message.data());
             }
 
             shader = nvrhi::createShader(device, desc, permutationBytecode, permutationSize);
@@ -879,8 +888,8 @@ namespace Core {
             const uint32 constantCount = uint32(defines.count);
             if (!ShaderMake::FindPermutationInBlob(buffer.data, buffer.size, constants, constantCount, &permutationBytecode, &permutationSize))
             {
-                const String message = ShaderMake::FormatShaderNotFoundMessage(buffer.data, buffer.size, constants, constantCount);
-                LOG_ERROR("CreateStaticShader : %s", message.c_str());
+                const StringView message = ShaderMake::FormatShaderNotFoundMessage(scratch, buffer.data, buffer.size, constants, constantCount);
+                LOG_ERROR("CreateStaticShader : %s", message.data());
             }
 
             shader = nvrhi::createShaderLibrary(device, permutationBytecode, permutationSize);
@@ -1264,7 +1273,8 @@ namespace Core {
 
     Image::Image(StringView filename, int desiredChannels, bool flipVertically)
     {
-        const String file(filename);
+        ArenaScope scratch(ScratchBegin());
+        const StringView file = PushString(scratch, filename);
         const bool isHDR = filename.ends_with(".hdr");
 
         stbi_set_flip_vertically_on_load(flipVertically);
@@ -1273,15 +1283,15 @@ namespace Core {
         {
             if (width != height * 2)
             {
-                LOG_ERROR("%s is not an equirectangular image!", file.c_str());
+                LOG_ERROR("%s is not an equirectangular image!", file.data());
                 return;
             }
 
-            data = (uint8*)stbi_loadf(file.c_str(), &width, &height, &channels, 0);
+            data = (uint8*)stbi_loadf(file.data(), &width, &height, &channels, 0);
         }
         else
         {
-            data = stbi_load(file.c_str(), &width, &height, &channels, desiredChannels);
+            data = stbi_load(file.data(), &width, &height, &channels, desiredChannels);
         }
 
         if (!data)
@@ -1345,25 +1355,29 @@ namespace Core {
 
     bool Image::GetImageInfo(StringView filePath, int& outWidth, int& outHeight, int& outChannels)
     {
-        return stbi_info(String(filePath).c_str(), &outWidth, &outHeight, &outChannels);
+        ArenaScope scratch(ScratchBegin());
+        return stbi_info(PushString(scratch, filePath).data(), &outWidth, &outHeight, &outChannels);
     }
 
     bool Image::SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes)
     {
         if (!data) return false;
-        return stbi_write_png(String(filePath).c_str(), width, height, channels, data, strideInBytes);
+        ArenaScope scratch(ScratchBegin());
+        return stbi_write_png(PushString(scratch, filePath).data(), width, height, channels, data, strideInBytes);
     }
 
     bool Image::SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality)
     {
         if (!data) return false;
-        return stbi_write_jpg(String(filePath).c_str(), width, height, channels, data, quality);
+        ArenaScope scratch(ScratchBegin());
+        return stbi_write_jpg(PushString(scratch, filePath).data(), width, height, channels, data, quality);
     }
 
     bool Image::SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data)
     {
         if (!data) return false;
-        return stbi_write_bmp(String(filePath).c_str(), width, height, channels, data);
+        ArenaScope scratch(ScratchBegin());
+        return stbi_write_bmp(PushString(scratch, filePath).data(), width, height, channels, data);
     }
 
     void Image::SetData(uint8* pData)
@@ -1425,8 +1439,8 @@ namespace Core {
 
             const int index = (int)ctx.gpuProfilerIndex;
 
-            if (index >= (int)ctx.gpuProfilerRecords.size())
-                ctx.gpuProfilerRecords.resize(ctx.gpuProfilerRecords.size() * 2);
+            if (index == (int)ctx.gpuProfilerRecords.count)
+                ArenaArrayInsert(ctx.gpuProfilerRecords, ctx.gpuProfilerRecords.count, GPURecord{});
 
             auto& record = ctx.gpuProfilerRecords[index];
             ctx.gpuProfilerIndex++;
@@ -1435,7 +1449,7 @@ namespace Core {
             if (!record.tq[0])
             {
                 for (int i = 0; i < 2; i++)
-                    record.tq[i] = nvrhi::createTimerQuery(device);
+                    record.tq[i] = nvrhi::createTimerQuery(device).Detach();
             }
 
             nvrhi::beginTimerQuery(commandList, record.tq[record.tqIndex]);
@@ -1602,10 +1616,9 @@ namespace Core {
         // stops links that point back into their own tree
         constexpr uint32 c_MaxDirectoryDepth = 128;
 
-        static void AppendText(Array<char>& out, StringView text)
+        static void AppendText(ArenaArray<char>& out, StringView text)
         {
-            for (char c : text)
-                out.push_back(c);
+            ArenaArrayAppend(out, text.data(), text.size());
         }
 
         static bool DeleteTree(StringView path)
@@ -1815,7 +1828,8 @@ namespace Core {
             if (!ReadBinaryFile(scratch, inputPath, data))
                 return false;
 
-            Array<char> out;
+            ArenaArray<char> out;
+            ArenaArrayInit(out, "binaryHeader", data.count * 8 + arrayName.size() * 4 + 4096); // at most 8 chars per byte
             auto Line = [&out](StringView first, StringView second, StringView third)
             {
                 AppendText(out, first);
@@ -1847,7 +1861,9 @@ namespace Core {
             Line("", "", "");
             Line("#endif //", arrayName, "_H");
 
-            return WriteBinaryFile(outputPath, out.data(), out.size());
+            const bool written = WriteBinaryFile(outputPath, out.data, out.count);
+            ArenaArrayRelease(out);
+            return written;
         }
 
         bool GenerateFileWithReplacements(StringView input, StringView output, std::initializer_list<Pair<StringView, StringView>> replacements)
@@ -1857,27 +1873,36 @@ namespace Core {
             if (!ReadBinaryFile(scratch, input, data))
                 return false;
 
-            Array<char> content;
-            StringView source((const char*)data.data, data.count);
-            AppendText(content, source);
+            StringView content((const char*)data.data, data.count);
 
             for (const Pair<StringView, StringView>& replacement : replacements)
             {
                 StringView oldText = replacement.first;
+                StringView newText = replacement.second;
                 if (oldText.empty())
                     continue;
 
-                Array<char> replaced;
-                StringView view(content.data(), content.size());
+                size_t matches = 0;
+                for (size_t found = content.find(oldText); found != StringView::npos; found = content.find(oldText, found + oldText.size()))
+                    matches++;
+
+                if (!matches)
+                    continue;
+
+                const size_t size = content.size() - matches * oldText.size() + matches * newText.size();
+                char* replaced = PushArray<char>(scratch, size);
+                char* cursor = replaced;
                 size_t pos = 0;
-                for (size_t found = view.find(oldText); found != StringView::npos; found = view.find(oldText, pos))
+                for (size_t found = content.find(oldText); found != StringView::npos; found = content.find(oldText, pos))
                 {
-                    AppendText(replaced, view.substr(pos, found - pos));
-                    AppendText(replaced, replacement.second);
+                    memcpy(cursor, content.data() + pos, found - pos);
+                    cursor += found - pos;
+                    memcpy(cursor, newText.data(), newText.size());
+                    cursor += newText.size();
                     pos = found + oldText.size();
                 }
-                AppendText(replaced, view.substr(pos));
-                content = move(replaced);
+                memcpy(cursor, content.data() + pos, content.size() - pos);
+                content = StringView(replaced, size);
             }
 
             return WriteBinaryFile(output, content.data(), content.size());

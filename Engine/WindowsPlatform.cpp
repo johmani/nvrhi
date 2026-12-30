@@ -1664,8 +1664,7 @@ bool Core::FileSystem::GetExecutableVersion(Arena* arena, StringView file, Strin
     if (size == 0)
         return false;
 
-    Array<char> block(size);
-    void* data = block.data();
+    void* data = PushArray<char>(scratch, size);
     if (!GetFileVersionInfoW(path, 0, size, data))
         return false;
 
@@ -2083,11 +2082,11 @@ Core::OS::FontInfo Core::OS::QueryFont(Arena* arena, StringView family, int weig
     if (FAILED(localLoader->GetFilePathLengthFromKey(refKey, refKeySize, &pathLength)))
         return info;
 
-    Array<wchar_t> wpath((size_t)pathLength + 1);
-    if (FAILED(localLoader->GetFilePathFromKey(refKey, refKeySize, wpath.data(), pathLength + 1)))
+    wchar_t* wpath = PushArray<wchar_t>(scratch, (size_t)pathLength + 1);
+    if (FAILED(localLoader->GetFilePathFromKey(refKey, refKeySize, wpath, pathLength + 1)))
         return info;
 
-    info.filePath = PushUtf8(arena, wpath.data(), pathLength);
+    info.filePath = PushUtf8(arena, wpath, pathLength);
 
     return info;
 }
@@ -3199,16 +3198,23 @@ static bool ShowFileDialog(Arena* arena, REFCLSID type, DWORD options, std::init
                     break;
 
                 // "png,jpg" to "*.png;*.jpg"
-                String pattern("*.");
+                char* pattern = PushArray<char>(scratch, filter.second.size() * 3 + 3);
+                size_t length = 0;
+                pattern[length++] = '*';
+                pattern[length++] = '.';
                 for (char ch : filter.second)
                 {
                     if (ch == ',')
-                        pattern += ";*.";
+                    {
+                        pattern[length++] = ';';
+                        pattern[length++] = '*';
+                        pattern[length++] = '.';
+                    }
                     else
-                        pattern += StringView(&ch, 1);
+                        pattern[length++] = ch;
                 }
 
-                specs[count] = { PushWide(scratch, filter.first), PushWide(scratch, pattern) };
+                specs[count] = { PushWide(scratch, filter.first), PushWide(scratch, StringView(pattern, length)) };
                 count++;
             }
 

@@ -65,13 +65,23 @@ check() # name, compiler arguments
 }
 
 echo "== syntax check"
-for flags in "" "-DNO_CRT" "-DNDEBUG -DBUILD_DIST" "-DENABLE_GPU_PROFILER"; do
+for flags in "" "-DENABLE_MESSAGE" "-DNO_CRT" "-DNDEBUG -DBUILD_DIST" "-DENABLE_GPU_PROFILER"; do
     echo "-- ${flags:-default}"
     for main in Examples/*/main.cpp; do
         # shellcheck disable=SC2086
         check "$main" $flags "$main"
     done
 done
+
+# LinuxPlatform.cpp with the native compiler, its Core/ includes mapped to Engine/
+mkdir -p "$STUB/linux/Core"
+for header in Core Base; do echo "#include \"$ROOT/Engine/$header.h\"" >"$STUB/linux/Core/$header.h"; done
+echo "-- linux"
+if g++ -std=c++20 -fsyntax-only -fpermissive -w -I"$STUB/linux" -ILibs -Iinclude -IEngine -IThirdParty Engine/LinuxPlatform.cpp >"$TOOLS/check.log" 2>&1; then
+    echo "ok    Engine/LinuxPlatform.cpp"
+else
+    echo "FAIL  Engine/LinuxPlatform.cpp"; head -20 "$TOOLS/check.log"; FAILED=1
+fi
 
 [ $FAILED = 0 ] && echo "ALL CHECKS PASSED (syntax only)" || echo "CHECKS FAILED"
 exit $FAILED

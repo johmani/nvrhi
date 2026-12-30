@@ -770,7 +770,7 @@ namespace Core {
             StringView name;
             float lastWrite = 0.0f;
             int depth = 0;
-            nvrhi::TimerQueryHandle tq[2];
+            nvrhi::TimerQuery* tq[2] = {}; // one reference each
             int tqIndex = 0;
 
             float delta = 0.0f;
@@ -941,7 +941,7 @@ namespace Core {
         int cpuProfilerIndex = 0;
 
 #ifdef ENABLE_GPU_PROFILER
-        Array<Profiler::GPURecord> gpuProfilerRecords;
+        ArenaArray<Profiler::GPURecord> gpuProfilerRecords; // only appended to, so the records never move
         Stack<Profiler::GPUMarker> gpuProfilerStack;
         int gpuProfilerRecordCount = 0;
         int gpuProfilerDepth = 0;

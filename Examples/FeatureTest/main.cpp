@@ -15,14 +15,14 @@ struct Push { float color[4]; float depth; uint32 factor; float pad[2]; };
 
 static int g_Failures = 0;
 static int g_Errors = 0;
-static String* g_Report = nullptr; // a global String would need a destructor
+static ArenaArray<char> g_Report;
 
 static void Check(const char* name, bool ok)
 {
     ArenaScope scratch(ScratchBegin());
     StringView line = PushFormat(scratch, "%s  %s", ok ? "PASS" : "FAIL", name);
-    *g_Report += line;
-    *g_Report += "\n";
+    ArenaArrayAppend(g_Report, line.data(), line.size());
+    ArenaArrayAppend(g_Report, "\n", 1);
     if (ok)
     {
         LOG_INFO("%s", line.data());
@@ -808,8 +808,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
 {
     const bool quiet = args.count > 1 && args[1][0] == '-';
 
-    String report;
-    g_Report = &report;
+    ArenaArrayInit(g_Report, "report");
 
     Core::ApplicationDesc desc;
     desc.deviceDesc.headlessDevice = true;
@@ -841,11 +840,11 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
     {
         if (g_Failures)
         {
-            MESSAGE_ERROR("FeatureTest failed\n\n%s", report.c_str());
+            MESSAGE_ERROR("FeatureTest failed\n\n%.*s", int(g_Report.count), g_Report.data);
         }
         else
         {
-            MESSAGE_INFO("FeatureTest passed\n\n%s", report.c_str());
+            MESSAGE_INFO("FeatureTest passed\n\n%.*s", int(g_Report.count), g_Report.data);
         }
     }
 

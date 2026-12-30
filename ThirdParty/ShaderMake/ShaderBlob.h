@@ -48,13 +48,15 @@ bool FindPermutationInBlob(
     size_t* pSize
 );
 
-void EnumeratePermutationsInBlob(
+// the keys point into the blob
+Slice<StringView> EnumeratePermutationsInBlob(
+    Arena* arena,
     const void* blob,
-    size_t blobSize,
-    Array<String>& permutations
+    size_t blobSize
 );
 
-String FormatShaderNotFoundMessage(
+StringView FormatShaderNotFoundMessage(
+    Arena* arena,
     const void* blob,
     size_t blobSize,
     const ShaderConstant* constants,
@@ -110,15 +112,12 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
     blob = static_cast<const char*>(blob) + g_BlobSignatureSize;
     blobSize -= g_BlobSignatureSize;
 
-    String permutation;
+    ArenaScope scratch(ScratchBegin());
+    StringView permutation = "";
     for (uint32 n = 0; n < numConstants; n++)
     {
-        const ShaderConstant& constant = constants[n];
-        permutation += constant.name;
-        permutation += "=";
-        permutation += constant.value;
-        if (n + 1 < numConstants)
-            permutation += " ";
+        const char* separator = n + 1 < numConstants ? " " : "";
+        permutation = PushFormat(scratch, "%.*s%s=%s%s", int(permutation.size()), permutation.data(), constants[n].name, constants[n].value, separator);
     }
 
     while (blobSize > sizeof(ShaderBlobEntry))
@@ -133,7 +132,7 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
 
         const char* entryPermutation = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry);
 
-        if ((header->permutationSize == permutation.size()) && ((permutation.size() == 0) || (memcmp(entryPermutation, permutation.c_str(), permutation.size()) == 0)))
+        if ((header->permutationSize == permutation.size()) && ((permutation.size() == 0) || (memcmp(entryPermutation, permutation.data(), permutation.size()) == 0)))
         {
             const char* binary = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry) + header->permutationSize;
 
@@ -151,79 +150,85 @@ bool FindPermutationInBlob(const void* blob, size_t blobSize, const ShaderConsta
     return false; // went through the blob, permutation not found
 }
 
-void EnumeratePermutationsInBlob(const void* blob, size_t blobSize, Array<String>& permutations)
+Slice<StringView> EnumeratePermutationsInBlob(Arena* arena, const void* blob, size_t blobSize)
 {
     if (!blob || blobSize < g_BlobSignatureSize)
-        return;
+        return {};
 
     if (memcmp(blob, g_BlobSignature, g_BlobSignatureSize) != 0)
-        return;
+        return {};
 
     blob = static_cast<const char*>(blob) + g_BlobSignatureSize;
     blobSize -= g_BlobSignatureSize;
+
+    ArenaScope scratch(ScratchBegin(arena));
+    ChunkList<StringView> permutations = {};
 
     while (blobSize > sizeof(ShaderBlobEntry))
     {
         const ShaderBlobEntry* header = static_cast<const ShaderBlobEntry*>(blob);
 
         if (header->dataSize == 0)
-            return;
+            break;
 
         if (blobSize < sizeof(ShaderBlobEntry) + header->dataSize + header->permutationSize)
-            return;
+            break;
 
-        if (header->permutationSize > 0)
-        {
-            const char* key = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry);
-            const StringView permutation(key, header->permutationSize);
-            permutations.push_back(String(permutation));
-        }
-        else
-            permutations.push_back("<default>");
+        const char* key = static_cast<const char*>(blob) + sizeof(ShaderBlobEntry);
+        const StringView permutation = header->permutationSize > 0 ? StringView(key, header->permutationSize) : StringView("<default>");
+        ChunkListPush(scratch, permutations, permutation);
 
         size_t offset = sizeof(ShaderBlobEntry) + header->dataSize + header->permutationSize;
         blob = static_cast<const char*>(blob) + offset;
         blobSize -= offset;
     }
+
+    return PushSliceFromList(arena, permutations);
 }
 
-String FormatShaderNotFoundMessage(const void* blob, size_t blobSize, const ShaderConstant* constants, uint32 numConstants)
+StringView FormatShaderNotFoundMessage(Arena* arena, const void* blob, size_t blobSize, const ShaderConstant* constants, uint32 numConstants)
 {
-    String message = "Couldn't find the required shader permutation in the blob, or the blob is corrupted.\n";
-    message += "Required permutation key: \n";
+    ArenaScope scratch(ScratchBegin(arena));
+    ArenaArray<char> message;
+    ArenaArrayInit(message, "shaderMessage");
+
+    auto Append = [&message](StringView text) { ArenaArrayAppend(message, text.data(), text.size()); };
+
+    Append("Couldn't find the required shader permutation in the blob, or the blob is corrupted.\n");
+    Append("Required permutation key: \n");
 
     if (numConstants)
     {
         for (uint32 n = 0; n < numConstants; n++)
         {
-            const ShaderConstant& constant = constants[n];
-            message += constant.name;
-            message += "=";
-            message += constant.value;
-            message += ";";
+            Append(constants[n].name);
+            Append("=");
+            Append(constants[n].value);
+            Append(";");
         }
     }
     else
-        message += "<default>";
+        Append("<default>");
 
-    message += "\n";
+    Append("\n");
 
-    Array<String> permutations;
-    EnumeratePermutationsInBlob(blob, blobSize, permutations);
+    const Slice<StringView> permutations = EnumeratePermutationsInBlob(scratch, blob, blobSize);
 
-    if (!permutations.empty())
+    if (permutations.count)
     {
-        message += "Permutations available in the blob:\n";
-        for (const String& key : permutations)
+        Append("Permutations available in the blob:\n");
+        for (StringView key : permutations)
         {
-            message += key;
-            message += "\n";
+            Append(key);
+            Append("\n");
         }
     }
     else
-        message += "No permutations found in the blob.";
+        Append("No permutations found in the blob.");
 
-    return message;
+    const StringView result = PushString(arena, StringView(message.data, message.count));
+    ArenaArrayRelease(message);
+    return result;
 }
 
 bool WriteFileHeader(

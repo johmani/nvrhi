@@ -432,6 +432,15 @@ void ArenaArrayInsert(ArenaArray<T>& array, size_t index, T value) // index == c
 }
 
 template <class T>
+void ArenaArrayAppend(ArenaArray<T>& array, const T* items, size_t count)
+{
+    ArenaPush(array.arena, count * sizeof(T), alignof(T), false);
+    if (count)
+        memcpy(array.data + array.count, items, count * sizeof(T));
+    array.count += count;
+}
+
+template <class T>
 void ArenaArrayRemove(ArenaArray<T>& array, size_t index)
 {
     ASSERT(index < array.count);
@@ -477,7 +486,7 @@ template <class T> constexpr const T& min(const T& a, const T& b) { return b < a
 template <class T> constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
 
 //////////////////////////////////////////////////////////////////////////
-// Containers: Pair, Array, StaticArray
+// Containers: Pair, StaticArray
 //////////////////////////////////////////////////////////////////////////
 
 template <class A, class B>
@@ -488,217 +497,6 @@ struct Pair
 
     Pair() : first(), second() {}
     Pair(const A& a, const B& b) : first(a), second(b) {}
-};
-
-template <class T>
-struct Array
-{
-    T* m_data = nullptr;
-    size_t m_size = 0;
-    size_t m_capacity = 0;
-
-    Array() {}
-
-    explicit Array(size_t n) { resize(n); }
-
-    Array(size_t n, const T& v) { resize(n, v); }
-
-    Array(const Array& o)
-    {
-        reserve(o.m_size);
-        for (size_t i = 0; i < o.m_size; i++)
-            new (PlacementTag{}, m_data + i) T(o.m_data[i]);
-        m_size = o.m_size;
-    }
-
-    Array(Array&& o) noexcept : m_data(o.m_data), m_size(o.m_size), m_capacity(o.m_capacity)
-    {
-        o.m_data = nullptr;
-        o.m_size = 0;
-        o.m_capacity = 0;
-    }
-
-    Array(std::initializer_list<T> il)
-    {
-        reserve(il.size());
-        for (const T& v : il)
-            new (PlacementTag{}, m_data + m_size++) T(v);
-    }
-
-    ~Array()
-    {
-        clear();
-        memFree(m_data);
-    }
-
-    Array& operator=(const Array& o)
-    {
-        if (this != &o)
-        {
-            clear();
-            reserve(o.m_size);
-            for (size_t i = 0; i < o.m_size; i++)
-                new (PlacementTag{}, m_data + i) T(o.m_data[i]);
-            m_size = o.m_size;
-        }
-        return *this;
-    }
-
-    Array& operator=(Array&& o) noexcept
-    {
-        if (this != &o)
-        {
-            clear();
-            memFree(m_data);
-            m_data = o.m_data;
-            m_size = o.m_size;
-            m_capacity = o.m_capacity;
-            o.m_data = nullptr;
-            o.m_size = 0;
-            o.m_capacity = 0;
-        }
-        return *this;
-    }
-
-    bool operator==(const Array& o) const
-    {
-        if (m_size != o.m_size)
-            return false;
-        for (size_t i = 0; i < m_size; i++)
-            if (!(m_data[i] == o.m_data[i]))
-                return false;
-        return true;
-    }
-
-    bool operator!=(const Array& o) const { return !(*this == o); }
-
-    size_t size() const { return m_size; }
-    size_t capacity() const { return m_capacity; }
-    bool empty() const { return m_size == 0; }
-    T* data() { return m_data; }
-    const T* data() const { return m_data; }
-    T* begin() { return m_data; }
-    T* end() { return m_data + m_size; }
-    const T* begin() const { return m_data; }
-    const T* end() const { return m_data + m_size; }
-    T& front() { ASSERT(m_size > 0); return m_data[0]; }
-    const T& front() const { ASSERT(m_size > 0); return m_data[0]; }
-    T& back() { ASSERT(m_size > 0); return m_data[m_size - 1]; }
-    const T& back() const { ASSERT(m_size > 0); return m_data[m_size - 1]; }
-    T& operator[](size_t i) { ASSERT(i < m_size); return m_data[i]; }
-    const T& operator[](size_t i) const { ASSERT(i < m_size); return m_data[i]; }
-
-    void reserve(size_t n)
-    {
-        static_assert(alignof(T) <= 16, "Array: over-aligned types are not supported");
-        if (n <= m_capacity)
-            return;
-        ASSERT(n <= (size_t)-1 / sizeof(T));
-        T* p = (T*)memAlloc(n * sizeof(T));
-        for (size_t i = 0; i < m_size; i++)
-        {
-            new (PlacementTag{}, p + i) T(::move(m_data[i]));
-            m_data[i].~T();
-        }
-        memFree(m_data);
-        m_data = p;
-        m_capacity = n;
-    }
-
-    void push_back(const T& v)
-    {
-        if (m_size == m_capacity)
-        {
-            T copy(v);
-            reserve(m_capacity ? m_capacity * 2 : 4);
-            new (PlacementTag{}, m_data + m_size++) T(::move(copy));
-            return;
-        }
-        new (PlacementTag{}, m_data + m_size++) T(v);
-    }
-
-    void push_back(T&& v)
-    {
-        if (m_size == m_capacity)
-        {
-            T moved(::move(v));
-            reserve(m_capacity ? m_capacity * 2 : 4);
-            new (PlacementTag{}, m_data + m_size++) T(::move(moved));
-            return;
-        }
-        new (PlacementTag{}, m_data + m_size++) T(::move(v));
-    }
-
-    T& emplace_back()
-    {
-        if (m_size == m_capacity)
-            reserve(m_capacity ? m_capacity * 2 : 4);
-        new (PlacementTag{}, m_data + m_size) T();
-        return m_data[m_size++];
-    }
-
-    void pop_back()
-    {
-        ASSERT(m_size > 0);
-        m_data[--m_size].~T();
-    }
-
-    // value is taken by copy, so it may refer to an element of this array
-    void insert(size_t index, T value)
-    {
-        ASSERT(index <= m_size);
-        push_back(::move(value));
-        for (size_t i = m_size - 1; i > index; i--)
-            ::swap(m_data[i], m_data[i - 1]);
-    }
-
-    void erase(size_t index)
-    {
-        ASSERT(index < m_size);
-        for (size_t i = index + 1; i < m_size; i++)
-            m_data[i - 1] = ::move(m_data[i]);
-        pop_back();
-    }
-
-    void clear()
-    {
-        for (size_t i = 0; i < m_size; i++)
-            m_data[i].~T();
-        m_size = 0;
-    }
-
-    void resize(size_t n)
-    {
-        if (n < m_size)
-        {
-            for (size_t i = n; i < m_size; i++)
-                m_data[i].~T();
-        }
-        else
-        {
-            reserve(n);
-            for (size_t i = m_size; i < n; i++)
-                new (PlacementTag{}, m_data + i) T();
-        }
-        m_size = n;
-    }
-
-    void resize(size_t n, const T& v)
-    {
-        if (n < m_size)
-        {
-            for (size_t i = n; i < m_size; i++)
-                m_data[i].~T();
-        }
-        else
-        {
-            T copy(v);
-            reserve(n);
-            for (size_t i = m_size; i < n; i++)
-                new (PlacementTag{}, m_data + i) T(copy);
-        }
-        m_size = n;
-    }
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -1277,112 +1075,7 @@ struct StringView
     friend bool operator!=(StringView a, StringView b) { return !(a == b); }
 };
 
-struct String
-{
-    char* m_data = nullptr;
-    size_t m_size = 0;
-
-    String() {}
-
-    String(const char* s)
-    {
-        if (s)
-            assign(s, strlen(s));
-    }
-
-    String(const char* s, size_t n)
-    {
-        ASSERT(s || n == 0);
-        assign(s, n);
-    }
-
-    explicit String(StringView v) { assign(v.data(), v.size()); }
-
-    String(const String& o)
-    {
-        if (o.m_size)
-            assign(o.m_data, o.m_size);
-    }
-
-    String(String&& o) noexcept : m_data(o.m_data), m_size(o.m_size)
-    {
-        o.m_data = nullptr;
-        o.m_size = 0;
-    }
-
-    ~String() { memFree(m_data); }
-
-    String& operator=(const String& o)
-    {
-        if (this != &o)
-            assign(o.m_data, o.m_size);
-        return *this;
-    }
-
-    String& operator=(String&& o) noexcept
-    {
-        if (this != &o)
-        {
-            memFree(m_data);
-            m_data = o.m_data;
-            m_size = o.m_size;
-            o.m_data = nullptr;
-            o.m_size = 0;
-        }
-        return *this;
-    }
-
-    String& operator=(const char* s)
-    {
-        assign(s, s ? strlen(s) : 0);
-        return *this;
-    }
-
-    const char* c_str() const { return m_data ? m_data : ""; }
-    size_t size() const { return m_size; }
-    bool empty() const { return m_size == 0; }
-    operator StringView() const { return StringView(c_str(), m_size); }
-
-    String& operator+=(const String& o)
-    {
-        append(o.m_data, o.m_size);
-        return *this;
-    }
-
-    String& operator+=(const char* s)
-    {
-        if (s)
-            append(s, strlen(s));
-        return *this;
-    }
-
-    String& operator+=(StringView v)
-    {
-        append(v.data(), v.size());
-        return *this;
-    }
-
-    friend String operator+(const String& a, const String& b) { String r(a); r += b; return r; }
-    friend String operator+(const String& a, const char* b) { String r(a); r += b; return r; }
-    friend String operator+(const char* a, const String& b) { String r(a); r += b; return r; }
-
-    bool operator==(const String& o) const { return m_size == o.m_size && (m_size == 0 || memcmp(m_data, o.m_data, m_size) == 0); }
-    bool operator!=(const String& o) const { return !(*this == o); }
-    bool operator==(const char* s) const { return strcmp(c_str(), s ? s : "") == 0; }
-    bool operator!=(const char* s) const { return !(*this == s); }
-
-private:
-    void assign(const char* s, size_t n);
-
-    void append(const char* s, size_t n);
-};
-
 // printf style: %d %i %u %x %X %s %c %f %%, with -, 0, width, precision and h, l, ll, z
-#if defined(__GNUC__) || defined(__clang__)
-__attribute__((format(printf, 1, 2)))
-#endif
-String formatString(const char* fmt, ...);
-
 // pushed strings are zero terminated
 StringView PushString(Arena* arena, StringView text);
 
@@ -1441,10 +1134,9 @@ template <class T> inline size_t hashValue(const T& v)
     return hashMix(x);
 }
 
-// FNV-1a. String and StringView hash the same
+// FNV-1a
 size_t hashValue(StringView v);
 
-inline size_t hashValue(const String& s) { return hashValue(StringView(s)); }
 
 template <class T> inline void hash_combine(size_t& seed, const T& v)
 {

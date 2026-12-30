@@ -1,6 +1,6 @@
 # Engine port & arena migration: handoff
 
-Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (step 62 patch is based on commit `1002f6f`).
+Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (step 63 patch is based on commit `1c0da04`).
 
 ## 1. Start here & workflow
 
@@ -134,8 +134,8 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 
 ## 5. Current plan: arena migration (steps 55–63)
 
-> **Currently working on:** Step 62 delivered, waiting for a Windows build/run.
-> **Next step:** Step 63 (cleanup), after the user confirms step 62.
+> **Currently working on:** Step 63 delivered, waiting for a Windows build/run.
+> **Next step:** none planned. The arena migration ends with step 63; ask the user what to take from Section 7.
 
 Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof` & `Math` operators in `core.h`) are **done**.
 
@@ -148,32 +148,28 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 | 59 | Engine-owned strings and lifetimes | done (user confirmed) |
 | 60 | NVRHI strings; resources copy their desc | done (user confirmed builds & runs) |
 | 61 | Engine arrays | done (user confirmed builds & runs) |
-| 62 | NVRHI arrays and desc slices | delivered, waiting for Windows build |
-| 63 | Remove `String`, `formatString`, `pathJoin`, `HeapArray` | not started |
+| 62 | NVRHI arrays and desc slices | done (user confirmed builds & runs) |
+| 63 | Remove `String`, `formatString`, `Array` | delivered, waiting for Windows build |
 
-### Step 62: NVRHI arrays and desc slices (delivered)
-Desc arrays are `Slice`s, and binding layouts, binding sets, input layouts and vertex shaders keep their arrays in their single heap block. Done when `FeatureTest` passes and all examples draw, resize and exit cleanly.
-
-### Step 63: cleanup
-- Delete `String`, `formatString`, `pathJoin`, and `Array` once nothing that builds uses them (the GPU profiler records still use `Array` when `ENABLE_GPU_PROFILER` is defined). Keep `StaticArray`, `Pair`, and `StringView`.
-- Record that `src/d3d12`, `src/vulkan`, and `state-tracking.*` still use `String`, `Array`, and `HashMap` and must be converted when ported.
+### Step 63: cleanup (delivered)
+`String`, `formatString` and `Array` are deleted; `StaticArray`, `Pair` and `StringView` stay. Done when `FeatureTest` passes and all examples draw, resize and exit cleanly.
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Step 62 (delivered, waiting for Windows build):** NVRHI desc arrays are `Slice`s. `addBottomLevelGeometry` is removed (set `bottomLevelGeometries` and `isTopLevel`). `queryCoopVecFeatures` takes `Arena*` first. `Slice` has `==` and `hashValue`. `BitSetAllocator` uses `memAlloc`.
-  - *Checks:* `sandbox-check.sh` passes before and after. `Slice` compare/hash tested on Linux with ASan/UBSan (temporary harness). `FeatureTest` gained a binding layout copy check. Not linked, built with MSVC, or run. The NVAPI shader paths, D3D12 and Vulkan were not compiled.
+- **Step 63 (delivered, waiting for Windows build):** `String`, `formatString` and `Array` removed. Added `ArenaArrayAppend`. ShaderMake's `FormatShaderNotFoundMessage` and `EnumeratePermutationsInBlob` take `Arena*`. GPU profiler records are an `ArenaArray` holding raw queries, released before the device.
+  - *Checks:* `sandbox-check.sh` passes, now also syntax checking `LinuxPlatform.cpp` and an `ENABLE_MESSAGE` variant (added after MSVC caught a leftover `report` in `FeatureTest`, fixed). `ArenaArrayAppend` and the ShaderMake lookup/message tested on Linux with ASan/UBSan (temporary harness). `ENABLE_IMAGE_API` compiled once against temporary stb declarations (stb is not in the repo). Not linked, built with MSVC, or run.
   - *Check on Windows:* `Debug` and `Dist` (`NoCRT` true/false), `FeatureTest`, all examples draw, resize and exit with no leaks.
+- **Step 62 (`1c0da04` — done):** NVRHI desc arrays are `Slice`s.
 - **Step 61 (`1002f6f` — done):** engine arrays moved to `ArenaArray`, `StaticArray` and `Slice`.
-- **Step 60 (`9d7e0a0` — done):** NVRHI desc strings are `StringView`s copied into the resource.
 
 ## 7. Remaining backlog (outside arena plan)
 
 - `FileWatcher` not implemented on Linux.
-- GPU profiler: disabled. When it returns, move its records to their own arena (`TimerQueryHandle` has a destructor, so hold raw queries and release them before the device).
-- Vulkan backend: move to new NVRHI API and off GLFW once `r2`/`r3` supports Vulkan. D3D12/Vulkan also need `inline` definitions checked (like D3D11 had in step 54) and `HashMap` → `Map` when ported.
+- GPU profiler: disabled behind `ENABLE_GPU_PROFILER`.
+- Vulkan backend: move to new NVRHI API and off GLFW once `r2`/`r3` supports Vulkan. D3D12/Vulkan also need `inline` definitions checked (like D3D11 had in step 54) and `String`, `formatString`, `Array` and `HashMap` must be replaced when ported.
 - `Tiny2D`: sprites (recommended: 16-slot texture array + `switch` in `main_ps`) and text (`msdf-atlas-gen` or another glyph source) still unported behind `ENABLE_TINY2D_SPRITE` / `ENABLE_TINY2D_TEXT`.
 - NVRHI D3D11 `writeBuffer` uses `D3D11_MAP_WRITE` for partial writes to `CpuAccessMode::Write` buffers (invalid for dynamic buffers; found in step 54, not fixed).
-- `DeviceInstanceDesc::vulkanLibraryName` is still a `String` (Vulkan port or step 63).
+- Code that still uses the removed `String`, `formatString`, `Array` or `HashMap` and does not build: `src/d3d12`, `src/vulkan`, `src/common/state-tracking.*`, the Vulkan fields in `Engine/Core.h`, `VulkanDeviceManager.cpp`, and `DX12SwapChain` in `WindowsPlatform.cpp`.
 - Optional / undecided: `Mutex` using `SRWLOCK` on Windows; high-resolution waitable timer for frame limiter.
 
 ## 8. Open limits & risks
@@ -186,4 +182,4 @@ Desc arrays are `Slice`s, and binding layouts, binding sets, input layouts and v
 - `_mm_pause` is not in the `#pragma intrinsic` list (check MSVC if `Mutex::lock` is compiled in).
 - `d3d12/`, `vulkan/`, and `validation/` are untouched and do not build; `state-tracking.*` and `versioning.h` are unused by the DX11 build.
 - `state-tracking.cpp` passes `utils::DebugNameToString` (now a `StringView`) to `%s`. Change to `%.*s` when porting D3D12 or Vulkan.
-- Remaining `private:` labels in `core.h` (`StaticArray`, `String`).
+- Remaining `private:` label in `core.h` (`StaticArray`).

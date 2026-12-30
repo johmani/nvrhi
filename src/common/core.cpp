@@ -454,36 +454,6 @@ size_t StringView::rfind(char c) const
     return npos;
 }
 
-void String::assign(const char* s, size_t n)
-{
-    if (s == m_data && n == m_size)
-        return;
-    char* p = nullptr;
-    if (n)
-    {
-        p = (char*)memAlloc(n + 1);
-        memcpy(p, s, n);
-        p[n] = 0;
-    }
-    memFree(m_data);
-    m_data = p;
-    m_size = n;
-}
-
-void String::append(const char* s, size_t n)
-{
-    if (!n)
-        return;
-    char* p = (char*)memAlloc(m_size + n + 1);
-    if (m_size)
-        memcpy(p, m_data, m_size);
-    memcpy(p + m_size, s, n);
-    p[m_size + n] = 0;
-    memFree(m_data);
-    m_data = p;
-    m_size += n;
-}
-
 //////////////////////////////////////////////////////////////////////////
 // Formatting
 //////////////////////////////////////////////////////////////////////////
@@ -865,7 +835,7 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
         }
         else
         {
-            ASSERT(!"formatString: unsupported conversion");
+            ASSERT(!"format: unsupported conversion");
             out.put('%');
             out.put(spec);
         }
@@ -877,27 +847,6 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
     return out.len;
 }
 
-}
-
-String formatString(const char* fmt, ...)
-{
-    va_list args;
-    va_start(args, fmt);
-    va_list copy;
-    va_copy(copy, args);
-    size_t len = formatBuffer(nullptr, 0, fmt, copy);
-    va_end(copy);
-
-    String result;
-    if (len)
-    {
-        char* p = (char*)memAlloc(len + 1);
-        formatBuffer(p, len + 1, fmt, args);
-        result = String(p, len);
-        memFree(p);
-    }
-    va_end(args);
-    return result;
 }
 
 StringView PushString(Arena* arena, StringView text)
