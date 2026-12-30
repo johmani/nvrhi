@@ -28,14 +28,27 @@
 
 namespace nvrhi::d3d11
 {
-    void Context::error(const String& message) const
+    void Context::error(StringView message) const
     {
-        sendMessage(messageCallback, MessageSeverity::Error, message.c_str());
+        // the callback needs a terminator, which a view may not have
+        ArenaScope scratch(ScratchBegin());
+        const StringView text = PushString(scratch, message);
+        sendMessage(messageCallback, MessageSeverity::Error, text.data());
     }
 
-    void SetDebugName(ID3D11DeviceChild* pObject, const char* name)
+    void Context::errorf(const char* fmt, ...) const
     {
-        D3D_SET_OBJECT_NAME_N_A(pObject, UINT(strlen(name)), name);
+        ArenaScope scratch(ScratchBegin());
+        va_list args;
+        va_start(args, fmt);
+        const StringView text = PushFormatV(scratch, fmt, args);
+        va_end(args);
+        sendMessage(messageCallback, MessageSeverity::Error, text.data());
+    }
+
+    void SetDebugName(ID3D11DeviceChild* pObject, StringView name)
+    {
+        D3D_SET_OBJECT_NAME_N_A(pObject, UINT(name.size()), name.data());
     }
 
     DeviceHandle createDevice(const DeviceDesc& desc)
@@ -100,7 +113,7 @@ namespace nvrhi
 
         if (FAILED(res))
         {
-            m_Context.error(formatString("CreateBuffer call failed for the push constants buffer, HRESULT = 0x%08x", (unsigned)res));
+            m_Context.errorf("CreateBuffer call failed for the push constants buffer, HRESULT = 0x%08x", (unsigned)res);
         }
 
         m_ImmediateCommandList = CommandListHandle::Create(new CommandList(m_Context, this, CommandListParameters()));
@@ -393,7 +406,7 @@ namespace nvrhi
         const HRESULT res = device->m_Context.device->CreateSamplerState(&desc11, &sState);
         if (FAILED(res))
         {
-            device->m_Context.error(formatString("CreateSamplerState call failed, HRESULT = 0x%08x", (unsigned)res));
+            device->m_Context.errorf("CreateSamplerState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 

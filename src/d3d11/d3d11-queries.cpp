@@ -38,7 +38,7 @@ static bool checkedCreateQuery(const D3D11_QUERY_DESC& queryDesc, const char* na
 
     if (FAILED(res))
     {
-        context.error(formatString("CreateQuery call failed for %s, HRESULT = 0x%08x", name, (unsigned)res));
+        context.errorf("CreateQuery call failed for %s, HRESULT = 0x%08x", name, (unsigned)res);
 
         return false;
     }

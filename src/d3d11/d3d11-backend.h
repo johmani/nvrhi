@@ -123,6 +123,17 @@ namespace nvrhi::d3d11
         static ComPtr Create(T* other) { ComPtr result; result.ptr = other; return result; }
     };
 
+    // Copies text and a terminator to cursor, then moves cursor past them
+    inline StringView CopyString(char*& cursor, StringView text)
+    {
+        char* copy = cursor;
+        if (text.size())
+            memcpy(copy, text.data(), text.size());
+        copy[text.size()] = 0;
+        cursor += text.size() + 1;
+        return StringView(copy, text.size());
+    }
+
     // The views of one texture or buffer. A list on the heap, because it dies with its resource
     template <class TKey, class TView>
     struct ViewCache
@@ -166,7 +177,7 @@ namespace nvrhi::d3d11
         }
     };
 
-    void SetDebugName(ID3D11DeviceChild* pObject, const char* name);
+    void SetDebugName(ID3D11DeviceChild* pObject, StringView name);
 
     D3D11_BLEND convertBlendValue(BlendFactor value);
     D3D11_BLEND_OP convertBlendOp(BlendOp value);
@@ -185,7 +196,12 @@ namespace nvrhi::d3d11
         MessageCallback messageCallback;
         bool nvapiAvailable = false;
 
-        void error(const String& message) const;
+        void error(StringView message) const;
+
+#if defined(__GNUC__) || defined(__clang__)
+        __attribute__((format(printf, 2, 3)))
+#endif
+        void errorf(const char* fmt, ...) const;
     };
 
     struct DX11_ViewportState
@@ -453,6 +469,19 @@ namespace nvrhi
         void bindGraphicsResourceSets(const BindingSetVector& setsToBind, const GraphicsPipeline* newPipeline) const;
         void bindComputeResourceSets(const BindingSetVector& resourceSets, const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets) const;
     };
+
+    // A texture or buffer with the debug name of its desc in the same heap block
+    template <typename T, typename TDesc>
+    T* NewNamedResource(const d3d11::Context& context, const TDesc& desc)
+    {
+        const size_t size = sizeof(T) + desc.debugName.size() + 1;
+        void* memory = operator new(size);
+        T* resource = new (PlacementTag{}, memory) T(context);
+        char* strings = (char*)(resource + 1);
+        resource->desc = desc;
+        resource->desc.debugName = d3d11::CopyString(strings, desc.debugName);
+        return resource;
+    }
 
     struct Device
     {

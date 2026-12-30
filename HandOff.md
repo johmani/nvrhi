@@ -1,12 +1,18 @@
 # Engine port & arena migration: handoff
 
-Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (at commit `b6f39ec`, step 59).
+Single source of truth for `https://github.com/johmani/nvrhi`, branch `r3` (step 60 patch is based on commit `1d792dd`).
 
 ## 1. Start here & workflow
 
 ```sh
 git clone -b r3 https://github.com/johmani/nvrhi.git && cd nvrhi
+git apply <patch>            # only if the user attached an unfinished patch
+bash Scripts/sandbox-check.sh
 ```
+
+- **Don't set up the sandbox by hand.** The script installs MinGW and premake, generates the headers and shader stand-ins, and checks all examples (under a minute once MinGW is installed). If it is missing, it is in the attached patch. If it breaks, fix it.
+- **Agents may edit the script.** Add whatever helps validate the current step (another source file, define, variant or test), and keep reusable checks in it for the next agent. Don't remove checks or widen `KNOWN` to get a pass without telling the user why. Say in the reply what changed in the script.
+- **Attached patch = unfinished step.** Apply it before anything else, continue the same step and patch number, and return one cumulative patch against `r3` (`git add -N . && git diff --binary > nvrhi-stepNN.patch`). If it doesn't apply, tell the user instead of rewriting it.
 
 - Read this whole file before changing code. Do **not** read or grep the generated headers `Libs/nvrhi.h` or `Libs/engine.h` (gitignored); work in `include/`, `src/`, `Engine/`, and `Examples/`.
 - Take the first step in Section 5 whose status is not `done`. Do **one step only**, and do not start the next step until the user has built and run the current one on Windows.
@@ -57,10 +63,13 @@ Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase wi
 ### Proposed defaults (unconfirmed — follow default unless user overrides)
 | Question | Default | Ask before |
 |---|---|---|
-| NVRHI descs stop owning memory (`StringView`, `Slice`) | yes | **step 60 — wait for user answer** |
 | App-settable allocation-failure handler | not added | — |
 | Free list of popped blocks (`ARENA_FREE_LIST`) | off, as raddebugger | — |
 | `FixedMap`, growing `Array` in place | not added | — |
+
+### NVRHI desc strings (confirmed by the user)
+- Desc strings are `StringView`s and descs don't own them. Caller memory only has to live during the create call.
+- A resource copies the strings into its own heap block, so `getDesc()` views last as long as the resource. A desc copied out of `getDesc()` must not be used after the resource is released without setting its strings again.
 
 ### Arena design & rules (strict)
 An arena reserves a large address range (default 64 MB), commits in steps (default 64 KB), and bumps a position forward. Popping moves `pos` back. Full blocks chain (`ArenaFlag_NoChain` forbids chaining). Caller-owned buffers never chain and are never freed. Two scratch arenas exist per thread (**per fiber** on Windows). Allocation failure ends the program in every configuration, including `Dist`.
@@ -93,10 +102,12 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 ## 4. Build & verification pipeline
 
 ### Every step in a sandbox (state exactly which ran)
-1. New `core.h` code: build & run tests on Linux with `-std=c++20 -Wall -Wextra -fsanitize=address,undefined` (using a temporary stand-in platform file, not committed).
-2. MinGW syntax check of `Core.cpp`, `WindowsPlatform.cpp`, and examples, compared before/after (only the known 5 D3D11 header gap errors are expected).
-3. `premake5 amalgamate` regenerates `Libs/nvrhi.h` and `Libs/engine.h`.
-4. Verify patch applies cleanly on top of the stated base commit.
+1. Run `bash Scripts/sandbox-check.sh` before editing (baseline) and after. It runs `premake5 amalgamate`, then a MinGW syntax check of every example (which includes NVRHI, D3D11 and the Windows engine) in default, `NO_CRT` and `NDEBUG` + `BUILD_DIST` variants.
+   - Passing means no errors except the known MinGW D3D11 header gaps (5 per example).
+   - It needs `apt-get` (or MinGW already installed) and access to `github.com` for premake.
+   - **Not covered:** linking, running, shader compilation, MSVC, `LinuxPlatform.cpp`, Vulkan, D3D12, NVAPI.
+2. Only when `core.h` changes: build & run tests of the new code on Linux with `-std=c++20 -Wall -Wextra -fsanitize=address,undefined` (using a temporary stand-in platform file, not committed).
+3. Verify the patch applies cleanly on top of the stated base commit (`git apply --check` on a fresh clone).
 
 ### Every step on Windows (by the user)
 1. `ThirdParty\premake\premake5.exe amalgamate`, then `ThirdParty\premake\premake5.exe vs2022`.
@@ -106,8 +117,8 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 
 ## 5. Current plan: arena migration (steps 55–63)
 
-> **Currently working on:** Steps 58 & 59 are delivered and waiting for Windows build/run verification.
-> **Next step:** Step 60 (NVRHI strings) — **wait for the user's answer on non-owning descs before starting.**
+> **Currently working on:** Step 60 had a `FeatureTest` crash on Windows (fixed in the patch); waiting for a new Windows build/run.
+> **Next step:** Step 61 (engine arrays), after the user confirms step 60.
 
 Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof` & `Math` operators in `core.h`) are **done**.
 
@@ -116,19 +127,15 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 | 55 | Arena, scratch, `Slice` | done (user confirmed builds & runs) |
 | 56 | `Stack`, `Queue` | done (user confirmed builds & runs) |
 | 57 | `HashMap` to `Map` | done |
-| 58 | Engine string APIs to arenas | delivered, no Windows result reported |
-| 59 | Engine-owned strings and lifetimes | delivered, waiting for Windows build |
-| 60 | NVRHI strings; resources copy their desc | **not started — ask user about non-owning descs first** |
+| 58 | Engine string APIs to arenas | done (user confirmed) |
+| 59 | Engine-owned strings and lifetimes | done (user confirmed) |
+| 60 | NVRHI strings; resources copy their desc | delivered, waiting for Windows build |
 | 61 | Engine arrays | not started |
 | 62 | NVRHI arrays and desc slices | not started |
 | 63 | Remove `String`, `formatString`, `pathJoin`, `HeapArray` | not started |
 
-### Step 60: NVRHI strings (needs user confirmation on descs)
-- `debugName`, `entryName`, `exportName`, and attribute/semantic `name` fields become `StringView`. Caller memory only has to live during the create call.
-- Each D3D11 resource copies what it keeps into **one single heap block**: `[ resource struct | "debugName\0" | "entryName\0" | bytecode ]` (`memAlloc` total size, construct with `PlacementTag`, point stored desc at the copies). `getDesc()` views stay valid while the resource is held. No arena owns this.
-- Convert NVRHI `formatString` calls to `PushFormat` with scratch: `utils.cpp`, `d3d11-texture.cpp`, `d3d11-buffer.cpp`, `d3d11-graphics.cpp`, `d3d11-device.cpp`, `d3d11-shader.cpp`, `d3d11-queries.cpp`. Without this, step 63 cannot delete `String`.
-- `utils` `Generate*DebugName` take `Arena*` and return `StringView`. `Context::error` takes `StringView`. A desc string from a caller may not be zero-terminated, so print with `%.*s`.
-- **Done when:** all examples draw, debug names appear in a graphics debugger, leak check clean.
+### Step 60: NVRHI strings (delivered)
+Desc strings are non-owning `StringView`s; resources copy them into their own heap block. Done when all examples draw, debug names show in a graphics debugger, and the leak check is clean.
 
 ### Step 61: engine arrays
 - First rename old `Array` to `HeapArray` everywhere (mechanical, its own commit).
@@ -159,13 +166,15 @@ nvrhi::BindingSetDesc desc = { .bindings = items };
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Step 59 (`b6f39ec` — delivered, waiting for Windows build):** engine-owned strings moved to `permanent` / `job` / `frame` / `module` arenas; `WindowDesc::title` is non-owning `StringView` (`iconFilePath` removed); `FileWatcher::target` is fixed buffer.
-  - *Checks:* MinGW syntax check of all 5 examples (with/without `NO_CRT`) matches previous 5 D3D11 header gap errors; with a header shim all 5 link (CRT, static, events off/on). `LinuxPlatform.cpp` GCC syntax check matches. Not built with MSVC or run on Windows (Wine fails in sandbox). Modules never run (no module project).
-  - *Check on Windows:* `Debug` and `Dist` (`NoCRT` true/false), `FeatureTest`, all examples draw/exit with no leaks, `Triangle`/`SpinningCube` titles update, reopening `Triangle` tool window (F2) logs the same permanent arena position.
-- **Step 58 (`c4ea581` — delivered, no Windows result reported):** added `PushString`, `PushFormat`, `PushPathJoin`, `PushUtf8`, `PushWide`, `ChunkList<T>`; converted engine string/path APIs and examples to `Arena*`.
-  - *Checks:* MinGW syntax check + header-shim link passed for all 5 examples; `PushString`/`PushFormat`/`PushPathJoin`/`ChunkList` passed ASan+UBSan on Linux; `LinuxPlatform.cpp` GCC syntax check passed. Not built with MSVC or run on Windows.
-- **Step 57 (`28f0862` — done):** replaced `HashMap` with arena-backed `Map`.
-  - *Checks:* `Map` tests passed ASan+UBSan on Linux with a stand-in platform file; MinGW syntax check of all 5 examples matches previous errors (with/without `NO_CRT`). Not linked or built with MSVC; D3D11 caches and modules not run.
+- **Step 60 (delivered, waiting for Windows build):** NVRHI desc strings are `StringView`; `Texture`, `Buffer`, `Shader`, `InputLayout` copy them into one heap block; `formatString` removed from the D3D11 backend and `utils.cpp`; `Generate*DebugName` take `Arena*`; `FeatureTest` gained `TestDescStrings`.
+  - *Checks:* MinGW syntax check of common, D3D11, `Core.cpp`, `WindowsPlatform.cpp` and examples (CRT and `NO_CRT`, temporary shims for missing headers, `-fpermissive -w`) and compile of the amalgamated `nvrhi.h` implementation (CRT, `NO_CRT`, `NDEBUG`): no errors. NVAPI paths not compiled. Not linked, built with MSVC, or run.
+  - *Windows result:* `FeatureTest` crashed in `TestDescStrings`. The test left `textureDesc.format` as `UNKNOWN`, so `createTexture` returned null. Fixed: format set, and the handles are checked before use.
+  - *Added after delivery:* `PushFormatV`; D3D11 `Context::errorf` replaces the format-then-`error` blocks (24 sites). Fixed `formatBuffer` reading one byte past a `%.*s` argument. `PushFormatV` tested on Linux with ASan/UBSan.
+  - *Added:* `Scripts/sandbox-check.sh` (sandbox setup and check); passes on this patch.
+  - *Checks after the fix:* MinGW syntax check of `FeatureTest` (CRT, stub shader headers): only the 5 known D3D11 header gap errors. Not rerun on Windows.
+  - *Check on Windows:* `Debug` and `Dist` (`NoCRT` true/false), `FeatureTest`, all examples draw/exit with no leaks, debug names visible in a graphics debugger.
+- **Step 59 (`b6f39ec` — done):** engine-owned strings and lifetimes moved to arenas.
+- **Step 58 (`c4ea581` — done):** engine string/path APIs converted to `Arena*`.
 
 ## 7. Remaining backlog (outside arena plan)
 
@@ -179,8 +188,10 @@ nvrhi::BindingSetDesc desc = { .bindings = items };
 ## 8. Open limits & risks
 
 - No blocking risks.
+- `ShaderDesc::pCustomSemantics` and `pCoordinateSwizzling` are still caller pointers in the stored desc, so `getDesc()` must not read them after the create call (and custom semantic names are now views).
 - 64-bit only; `size_t` and `ptrdiff_t` keep their names.
 - `NO_CRT` trig functions return NaN beyond ±1,048,576 rad. Other libm functions added as needed (so far: `atan2f`, `fabsf`, `expf`).
 - `_mm_pause` is not in the `#pragma intrinsic` list (check MSVC if `Mutex::lock` is compiled in).
 - `d3d12/`, `vulkan/`, and `validation/` are untouched and do not build; `state-tracking.*` and `versioning.h` are unused by the DX11 build.
+- `state-tracking.cpp` passes `utils::DebugNameToString` (now a `StringView`) to `%s`. Change to `%.*s` when porting D3D12 or Vulkan.
 - Remaining `private:` labels in `core.h` (`StaticArray`, `String`).

@@ -128,7 +128,8 @@ namespace nvrhi
             const HRESULT res = m_Context.device->CreateTexture1D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
-                m_Context.error(formatString("CreateTexture1D call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(d.debugName), (unsigned)res));
+                const StringView debugName = utils::DebugNameToString(d.debugName);
+                m_Context.errorf("CreateTexture1D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
                 return nullptr;
             }
 
@@ -163,7 +164,8 @@ namespace nvrhi
             const HRESULT res = m_Context.device->CreateTexture2D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
-                m_Context.error(formatString("CreateTexture2D call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(d.debugName), (unsigned)res));
+                const StringView debugName = utils::DebugNameToString(d.debugName);
+                m_Context.errorf("CreateTexture2D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
                 return nullptr;
             }
 
@@ -188,7 +190,8 @@ namespace nvrhi
             HRESULT res = m_Context.device->CreateTexture3D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
-                m_Context.error(formatString("CreateTexture3D call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(d.debugName), (unsigned)res));
+                const StringView debugName = utils::DebugNameToString(d.debugName);
+                m_Context.errorf("CreateTexture3D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
                 return nullptr;
             }
 
@@ -203,7 +206,7 @@ namespace nvrhi
         }
 
         if (!d.debugName.empty())
-            d3d11::SetDebugName(pResource, d.debugName.c_str());
+            d3d11::SetDebugName(pResource, d.debugName);
         
         HANDLE sharedHandle = nullptr;
         if(isShared)
@@ -213,8 +216,7 @@ namespace nvrhi
                 pDxgiResource1->GetSharedHandle(&sharedHandle);    
         }
 
-        Texture* texture = new Texture(m_Context);
-        texture->desc = d;
+        Texture* texture = NewNamedResource<Texture>(m_Context, d);
         texture->resource = pResource;
         texture->sharedHandle = sharedHandle;
         return TextureHandle::Create(texture);
@@ -245,8 +247,7 @@ namespace nvrhi
         if (objectType != ObjectTypes::D3D11_Resource)
             return nullptr;
 
-        Texture* texture = new Texture(device->m_Context);
-        texture->desc = desc;
+        Texture* texture = NewNamedResource<Texture>(device->m_Context, desc);
         texture->resource = static_cast<ID3D11Resource*>(_texture.pointer);
 
         return TextureHandle::Create(texture);
@@ -610,7 +611,9 @@ namespace nvrhi
                 viewDesc.Texture3D.MipLevels = subresources.numMipLevels;
                 break;
             default: {
-                m_Context.error(formatString("Texture %s has unsupported dimension for SRV: %s", utils::DebugNameToString(desc.debugName), utils::TextureDimensionToString(desc.dimension)));
+                const StringView debugName = utils::DebugNameToString(desc.debugName);
+                const char* dimension = utils::TextureDimensionToString(desc.dimension);
+                m_Context.errorf("Texture %.*s has unsupported dimension for SRV: %s", int(debugName.size()), debugName.data(), dimension);
                 return nullptr;
             }
             }
@@ -618,7 +621,8 @@ namespace nvrhi
             const HRESULT res = m_Context.device->CreateShaderResourceView(resource, &viewDesc, &srvPtr);
             if (FAILED(res))
             {
-                m_Context.error(formatString("CreateShaderResourceView call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
+                const StringView debugName = utils::DebugNameToString(desc.debugName);
+                m_Context.errorf("CreateShaderResourceView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
             }
         }
         return srvPtr;
@@ -689,7 +693,9 @@ namespace nvrhi
                 viewDesc.Texture3D.MipSlice = subresources.baseMipLevel;
                 break;
             default: {
-                m_Context.error(formatString("Texture %s has unsupported dimension for RTV: %s", utils::DebugNameToString(desc.debugName), utils::TextureDimensionToString(desc.dimension)));
+                const StringView debugName = utils::DebugNameToString(desc.debugName);
+                const char* dimension = utils::TextureDimensionToString(desc.dimension);
+                m_Context.errorf("Texture %.*s has unsupported dimension for RTV: %s", int(debugName.size()), debugName.data(), dimension);
                 return nullptr;
             }
             }
@@ -697,7 +703,8 @@ namespace nvrhi
             const HRESULT res = m_Context.device->CreateRenderTargetView(resource, &viewDesc, &rtvPtr);
             if (FAILED(res))
             {
-                m_Context.error(formatString("CreateRenderTargetView call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
+                const StringView debugName = utils::DebugNameToString(desc.debugName);
+                m_Context.errorf("CreateRenderTargetView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
             }
         }
         return rtvPtr;
@@ -766,7 +773,9 @@ namespace nvrhi
                 viewDesc.Texture2DMSArray.ArraySize = subresources.numArraySlices;
                 break;
             default: {
-                m_Context.error(formatString("Texture %s has unsupported dimension for DSV: %s", utils::DebugNameToString(desc.debugName), utils::TextureDimensionToString(desc.dimension)));
+                const StringView debugName = utils::DebugNameToString(desc.debugName);
+                const char* dimension = utils::TextureDimensionToString(desc.dimension);
+                m_Context.errorf("Texture %.*s has unsupported dimension for DSV: %s", int(debugName.size()), debugName.data(), dimension);
                 return nullptr;
             }
             }
@@ -774,7 +783,8 @@ namespace nvrhi
             const HRESULT res = m_Context.device->CreateDepthStencilView(resource, &viewDesc, &dsvPtr);
             if (FAILED(res))
             {
-                m_Context.error(formatString("CreateDepthStencilView call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
+                const StringView debugName = utils::DebugNameToString(desc.debugName);
+                m_Context.errorf("CreateDepthStencilView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
             }
         }
         return dsvPtr;
@@ -831,7 +841,9 @@ namespace nvrhi
                 viewDesc.Texture3D.MipSlice = subresources.baseMipLevel;
                 break;
             default: {
-                m_Context.error(formatString("Texture %s has unsupported dimension for UAV: %s", utils::DebugNameToString(desc.debugName), utils::TextureDimensionToString(desc.dimension)));
+                const StringView debugName = utils::DebugNameToString(desc.debugName);
+                const char* dimension = utils::TextureDimensionToString(desc.dimension);
+                m_Context.errorf("Texture %.*s has unsupported dimension for UAV: %s", int(debugName.size()), debugName.data(), dimension);
                 return nullptr;
             }
             }
@@ -839,7 +851,8 @@ namespace nvrhi
             const HRESULT res = m_Context.device->CreateUnorderedAccessView(resource, &viewDesc, &uavPtr);
             if (FAILED(res))
             {
-                m_Context.error(formatString("CreateUnorderedAccessView call failed for texture %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
+                const StringView debugName = utils::DebugNameToString(desc.debugName);
+                m_Context.errorf("CreateUnorderedAccessView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
             }
         }
         return uavPtr;

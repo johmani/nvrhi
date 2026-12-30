@@ -821,7 +821,7 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
                 str = va_arg(args, const char*);
                 if (!str)
                     str = "(null)";
-                while (str[n] && (prec < 0 || n < (size_t)prec))
+                while ((prec < 0 || n < (size_t)prec) && str[n])
                     n++;
             }
 
@@ -908,10 +908,8 @@ StringView PushString(Arena* arena, StringView text)
     return StringView(data, text.size());
 }
 
-StringView PushFormat(Arena* arena, const char* fmt, ...)
+StringView PushFormatV(Arena* arena, const char* fmt, va_list args)
 {
-    va_list args;
-    va_start(args, fmt);
     va_list copy;
     va_copy(copy, args);
     size_t length = formatBuffer(nullptr, 0, fmt, copy);
@@ -919,8 +917,16 @@ StringView PushFormat(Arena* arena, const char* fmt, ...)
 
     char* data = PushArray<char>(arena, length + 1);
     formatBuffer(data, length + 1, fmt, args);
-    va_end(args);
     return StringView(data, length);
+}
+
+StringView PushFormat(Arena* arena, const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    StringView text = PushFormatV(arena, fmt, args);
+    va_end(args);
+    return text;
 }
 
 //////////////////////////////////////////////////////////////////////////

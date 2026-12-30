@@ -293,7 +293,7 @@ namespace nvrhi
     {
         uint64 capacity = 0;
         HeapType type;
-        String debugName;
+        StringView debugName;
     };
 
     struct Heap;
@@ -478,7 +478,7 @@ namespace nvrhi
         uint32 sampleQuality = 0;
         Format format = Format::UNKNOWN;
         TextureDimension dimension = TextureDimension::Texture2D;
-        String debugName;
+        StringView debugName;
 
         // Default SRV component mapping for views of this texture. Identity unless
         // an SRV BindingSetItem overrides it. Lets a texture carry a channel
@@ -672,7 +672,7 @@ namespace nvrhi
     
     struct VertexAttributeDesc
     {
-        String name;
+        StringView name;
         Format format = Format::UNKNOWN;
         uint32 arraySize = 1;
         uint32 bufferIndex = 0;
@@ -700,7 +700,7 @@ namespace nvrhi
         uint64 byteSize = 0;
         uint32 structStride = 0; // if non-zero it's structured
         uint32 maxVersions = 0; // only valid and required to be nonzero for volatile buffers on Vulkan
-        String debugName;
+        StringView debugName;
         Format format = Format::UNKNOWN; // for typed buffer views
         bool canHaveUAVs = false;
         bool canHaveTypedViews = false;
@@ -819,14 +819,14 @@ namespace nvrhi
         };
 
         Type type;
-        String name;
+        StringView name;
     };
 
     struct ShaderDesc
     {
         ShaderType shaderType = ShaderType::None;
-        String debugName;
-        String entryName = "main";
+        StringView debugName;
+        StringView entryName = "main";
 
         int hlslExtensionsUAV = -1;
 
@@ -1285,7 +1285,7 @@ namespace nvrhi
 
         struct OpacityMicromapDesc
         {
-            String debugName;
+            StringView debugName;
             bool trackLiveness = true;
 
             // OMM flags. Applies to all OMMs in array.
@@ -1533,7 +1533,7 @@ namespace nvrhi
             size_t topLevelMaxInstances = 0; // only applies when isTopLevel = true
             Array<GeometryDesc> bottomLevelGeometries; // only applies when isTopLevel = false
             AccelStructBuildFlags buildFlags = AccelStructBuildFlags::None;
-            String debugName;
+            StringView debugName;
             bool trackLiveness = true;
             bool isTopLevel = false;
             bool isVirtual = false;
@@ -2502,14 +2502,14 @@ namespace nvrhi
     {
         struct PipelineShaderDesc
         {
-            String exportName;
+            StringView exportName;
             ShaderHandle shader;
             BindingLayoutHandle bindingLayout;
         };
 
         struct PipelineHitGroupDesc
         {
-            String exportName;
+            StringView exportName;
             ShaderHandle closestHitShader;
             ShaderHandle anyHitShader;
             ShaderHandle intersectionShader;
@@ -2552,7 +2552,7 @@ namespace nvrhi
             // Ignored when isCached == false.
             uint32 maxEntries = 0;
 
-            String debugName;
+            StringView debugName;
 
             void enableCaching(uint32 _maxEntries) { isCached = true; maxEntries = _maxEntries; }
         };

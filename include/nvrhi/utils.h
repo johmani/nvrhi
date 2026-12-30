@@ -33,11 +33,11 @@ namespace nvrhi::utils
 
     NVRHI_API BufferDesc CreateStaticConstantBufferDesc(
         uint32 byteSize,
-        const char* debugName);
+        StringView debugName);
 
     NVRHI_API BufferDesc CreateVolatileConstantBufferDesc(
         uint32 byteSize,
-        const char* debugName,
+        StringView debugName,
         uint32 maxVersions);
 
     NVRHI_API bool CreateBindingSetAndLayout(
@@ -94,15 +94,15 @@ namespace nvrhi::utils
     
     NVRHI_API const char* GraphicsAPIToString(GraphicsAPI api);
     NVRHI_API const char* TextureDimensionToString(TextureDimension dimension);
-    NVRHI_API const char* DebugNameToString(const String& debugName);
+    NVRHI_API StringView DebugNameToString(StringView debugName);
     NVRHI_API const char* ShaderStageToString(ShaderType stage);
     NVRHI_API const char* ResourceTypeToString(ResourceType type);
     NVRHI_API const char* FormatToString(Format format);
     NVRHI_API const char* CommandQueueToString(CommandQueue queue);
 
-    String GenerateHeapDebugName(const HeapDesc& desc);
-    String GenerateTextureDebugName(const TextureDesc& desc);
-    String GenerateBufferDebugName(const BufferDesc& desc);
+    StringView GenerateHeapDebugName(Arena* arena, const HeapDesc& desc);
+    StringView GenerateTextureDebugName(Arena* arena, const TextureDesc& desc);
+    StringView GenerateBufferDebugName(Arena* arena, const BufferDesc& desc);
 
     void NotImplemented();
     void NotSupported();

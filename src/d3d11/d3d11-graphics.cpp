@@ -465,7 +465,7 @@ namespace nvrhi
         const HRESULT res = m_Context.device->CreateBlendState(&desc11New, &d3dBlendState);
         if (FAILED(res))
         {
-            m_Context.error(formatString("CreateBlendState call failed, HRESULT = 0x%08x", (unsigned)res));
+            m_Context.errorf("CreateBlendState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
@@ -516,7 +516,7 @@ namespace nvrhi
         const HRESULT res = m_Context.device->CreateDepthStencilState(&desc11New, &d3dDepthStencilState);
         if (FAILED(res))
         {
-            m_Context.error(formatString("CreateDepthStencilState call failed, HRESULT = 0x%08x", (unsigned)res));
+            m_Context.errorf("CreateDepthStencilState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
@@ -630,7 +630,7 @@ namespace nvrhi
 
             if (FAILED(res))
             {
-                m_Context.error(formatString("CreateRasterizerState call failed, HRESULT = 0x%08x", (unsigned)res));
+                m_Context.errorf("CreateRasterizerState call failed, HRESULT = 0x%08x", (unsigned)res);
                 return nullptr;
             }
         }

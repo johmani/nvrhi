@@ -59,7 +59,8 @@ namespace nvrhi
             dst.RegisterSpecified = FALSE;
             dst.Reserved = 0;
 
-            strncpy_s(dst.NVCustomSemanticNameString, src.name.c_str(), src.name.size());
+            const char* name = src.name.empty() ? "" : src.name.data();
+            strncpy_s(dst.NVCustomSemanticNameString, name, src.name.size());
 
             switch (src.type)
             {
@@ -87,14 +88,18 @@ namespace nvrhi
 
     static void createShaderFailed(const char* function, const HRESULT res, const ShaderDesc& d, const d3d11::Context& context)
     {
-        context.error(formatString("%s call failed for shader %s, HRESULT = 0x%08x", function, utils::DebugNameToString(d.debugName), (unsigned)res));
+        const StringView debugName = utils::DebugNameToString(d.debugName);
+        context.errorf("%s call failed for shader %.*s, HRESULT = 0x%08x", function, int(debugName.size()), debugName.data(), (unsigned)res);
     }
 
     ShaderHandle createShader(Device* device, const ShaderDesc& d, const void* binary, const size_t binarySize)
     {
         // Attach a RefCountPtr right away so that it's destroyed on an error exit
-        ShaderHandle handle = ShaderHandle::Create(new Shader());
-        Shader* shader = handle.Get();
+        // debugName and entryName follow the struct in the same heap block
+        const size_t size = sizeof(Shader) + d.debugName.size() + 1 + d.entryName.size() + 1;
+        void* memory = operator new(size);
+        Shader* shader = new (PlacementTag{}, memory) Shader();
+        ShaderHandle handle = ShaderHandle::Create(shader);
 
         switch (d.shaderType)  // NOLINT(clang-diagnostic-switch-enum)
         {
@@ -292,7 +297,10 @@ namespace nvrhi
             return nullptr;
         }
 
+        char* strings = (char*)(shader + 1);
         shader->desc = d;
+        shader->desc.debugName = d3d11::CopyString(strings, d.debugName);
+        shader->desc.entryName = d3d11::CopyString(strings, d.entryName);
         return handle;
     }
     
@@ -316,7 +324,14 @@ namespace nvrhi
             return nullptr;
         }
 
-        InputLayout *inputLayout = new InputLayout();
+        // the attribute names follow the struct in the same heap block
+        size_t size = sizeof(InputLayout);
+        for (uint32 i = 0; i < attributeCount; i++)
+            size += d[i].name.size() + 1;
+
+        void* memory = operator new(size);
+        InputLayout* inputLayout = new (PlacementTag{}, memory) InputLayout();
+        char* strings = (char*)(inputLayout + 1);
 
         inputLayout->attributes.resize(attributeCount);
 
@@ -324,6 +339,7 @@ namespace nvrhi
         for (uint32 i = 0; i < attributeCount; i++)
         {
             inputLayout->attributes[i] = d[i];
+            inputLayout->attributes[i].name = d3d11::CopyString(strings, d[i].name);
 
             ASSERT(d[i].arraySize > 0);
 
@@ -334,7 +350,7 @@ namespace nvrhi
             {
                 D3D11_INPUT_ELEMENT_DESC desc;
 
-                desc.SemanticName = d[i].name.c_str();
+                desc.SemanticName = inputLayout->attributes[i].name.data();
                 desc.SemanticIndex = semanticIndex;
                 desc.Format = formatMapping.srvFormat;
                 desc.InputSlot = d[i].bufferIndex;
@@ -349,7 +365,8 @@ namespace nvrhi
         const HRESULT res = device->m_Context.device->CreateInputLayout(elementDesc.data(), uint32(elementDesc.size()), vertexShader->bytecode.data(), vertexShader->bytecode.size(), &inputLayout->layout);
         if (FAILED(res))
         {
-            device->m_Context.error(formatString("CreateInputLayout call failed for shader %s, HRESULT = 0x%08x", utils::DebugNameToString(vertexShader->desc.debugName), (unsigned)res));
+            const StringView debugName = utils::DebugNameToString(vertexShader->desc.debugName);
+            device->m_Context.errorf("CreateInputLayout call failed for shader %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
         }
 
         for(uint32 i = 0; i < attributeCount; i++)

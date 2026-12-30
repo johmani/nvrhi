@@ -1333,6 +1333,12 @@ __attribute__((format(printf, 2, 3)))
 #endif
 StringView PushFormat(Arena* arena, const char* fmt, ...);
 
+// for functions that take "..." themselves. args is consumed
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 2, 0)))
+#endif
+StringView PushFormatV(Arena* arena, const char* fmt, va_list args);
+
 //////////////////////////////////////////////////////////////////////////
 // Paths: UTF-8 strings. '/' separates, on Windows '\\' too
 //////////////////////////////////////////////////////////////////////////

@@ -40,7 +40,7 @@ namespace nvrhi::utils
 
     BufferDesc CreateStaticConstantBufferDesc(
         uint32 byteSize,
-        const char* debugName)
+        StringView debugName)
     {
         BufferDesc constantBufferDesc;
         constantBufferDesc.byteSize = byteSize;
@@ -52,7 +52,7 @@ namespace nvrhi::utils
 
     BufferDesc CreateVolatileConstantBufferDesc(
         uint32 byteSize,
-        const char* debugName,
+        StringView debugName,
         uint32 maxVersions)
     {
         BufferDesc constantBufferDesc;
@@ -194,9 +194,9 @@ namespace nvrhi::utils
         }
     }
 
-    const char* DebugNameToString(const String& debugName)
+    StringView DebugNameToString(StringView debugName)
     {
-        return debugName.empty() ? "<UNNAMED>" : debugName.c_str();
+        return debugName.empty() ? StringView("<UNNAMED>") : debugName;
     }
 
 
@@ -267,7 +267,7 @@ namespace nvrhi::utils
         }
     }
 
-    String GenerateHeapDebugName(const HeapDesc& desc)
+    StringView GenerateHeapDebugName(Arena* arena, const HeapDesc& desc)
     {
         const char* typeName;
         switch(desc.type)
@@ -278,25 +278,26 @@ namespace nvrhi::utils
         default:                    typeName = "Invalid-Type"; break;
         }
 
-        return formatString("Unnamed %s Heap (%llu bytes)", typeName, (unsigned long long)desc.capacity);
+        return PushFormat(arena, "Unnamed %s Heap (%llu bytes)", typeName, (unsigned long long)desc.capacity);
     }
 
-    String GenerateTextureDebugName(const TextureDesc& desc)
+    StringView GenerateTextureDebugName(Arena* arena, const TextureDesc& desc)
     {
-        String s = formatString("Unnamed %s (%s, Width = %u",
+        ArenaScope scratch(ScratchBegin(arena));
+        StringView name = PushFormat(scratch, "Unnamed %s (%s, Width = %u",
             TextureDimensionToString(desc.dimension), getFormatInfo(desc.format).name, desc.width);
 
         if (desc.dimension >= TextureDimension::Texture2D)
-            s += formatString(", Height = %u", desc.height);
+            name = PushFormat(scratch, "%s, Height = %u", name.data(), desc.height);
 
         if (desc.dimension == TextureDimension::Texture3D)
-            s += formatString(", Depth = %u", desc.depth);
+            name = PushFormat(scratch, "%s, Depth = %u", name.data(), desc.depth);
 
         if (desc.dimension == TextureDimension::Texture1DArray ||
             desc.dimension == TextureDimension::Texture2DArray ||
             desc.dimension == TextureDimension::TextureCubeArray ||
             desc.dimension == TextureDimension::Texture2DMSArray)
-            s += formatString(", ArraySize = %u", desc.arraySize);
+            name = PushFormat(scratch, "%s, ArraySize = %u", name.data(), desc.arraySize);
 
         if (desc.dimension == TextureDimension::Texture1D ||
             desc.dimension == TextureDimension::Texture1DArray ||
@@ -304,48 +305,45 @@ namespace nvrhi::utils
             desc.dimension == TextureDimension::Texture2DArray ||
             desc.dimension == TextureDimension::TextureCube ||
             desc.dimension == TextureDimension::TextureCubeArray)
-            s += formatString(", MipLevels = %u", desc.mipLevels);
+            name = PushFormat(scratch, "%s, MipLevels = %u", name.data(), desc.mipLevels);
 
         if (desc.dimension == TextureDimension::Texture2DMS ||
             desc.dimension == TextureDimension::Texture2DMSArray)
-            s += formatString(", SampleCount = %u, SampleQuality = %u", desc.sampleCount, desc.sampleQuality);
+            name = PushFormat(scratch, "%s, SampleCount = %u, SampleQuality = %u", name.data(), desc.sampleCount, desc.sampleQuality);
 
-        if (desc.isRenderTarget) s += ", IsRenderTarget";
-        if (desc.isUAV)          s += ", IsUAV";
-        if (desc.isTypeless)     s += ", IsTypeless";
+        const char* isRenderTarget = desc.isRenderTarget ? ", IsRenderTarget" : "";
+        const char* isUAV = desc.isUAV ? ", IsUAV" : "";
+        const char* isTypeless = desc.isTypeless ? ", IsTypeless" : "";
 
-        s += ")";
-
-        return s;
+        return PushFormat(arena, "%s%s%s%s)", name.data(), isRenderTarget, isUAV, isTypeless);
     }
 
-    String GenerateBufferDebugName(const BufferDesc& desc)
+    StringView GenerateBufferDebugName(Arena* arena, const BufferDesc& desc)
     {
-        String s = formatString("Unnamed Buffer (ByteSize = %llu", (unsigned long long)desc.byteSize);
+        ArenaScope scratch(ScratchBegin(arena));
+        StringView name = PushFormat(scratch, "Unnamed Buffer (ByteSize = %llu", (unsigned long long)desc.byteSize);
 
         if (desc.format != Format::UNKNOWN)
-            s += formatString(", Format = %s", getFormatInfo(desc.format).name);
+            name = PushFormat(scratch, "%s, Format = %s", name.data(), getFormatInfo(desc.format).name);
 
         if (desc.structStride > 0)
-            s += formatString(", StructStride = %u", desc.structStride);
+            name = PushFormat(scratch, "%s, StructStride = %u", name.data(), desc.structStride);
 
         if (desc.isVolatile)
-            s += formatString(", IsVolatile, MaxVersions = %u", desc.maxVersions);
+            name = PushFormat(scratch, "%s, IsVolatile, MaxVersions = %u", name.data(), desc.maxVersions);
 
-        if (desc.canHaveUAVs) s += ", CanHaveUAVs";
-        if (desc.canHaveTypedViews) s += ", CanHaveTypedViews";
-        if (desc.canHaveRawViews) s += ", CanHaveRawViews";
-        if (desc.isVertexBuffer) s += ", IsVertexBuffer";
-        if (desc.isIndexBuffer) s += ", IsIndexBuffer";
-        if (desc.isConstantBuffer) s += ", IsConstantBuffer";
-        if (desc.isDrawIndirectArgs) s += ", IsDrawIndirectArgs";
-        if (desc.isAccelStructBuildInput) s += ", IsAccelStructBuildInput";
-        if (desc.isAccelStructStorage) s += ", IsAccelStructStorage";
-        if (desc.isShaderBindingTable) s += ", IsShaderBindingTable";
+        const char* canHaveUAVs = desc.canHaveUAVs ? ", CanHaveUAVs" : "";
+        const char* canHaveTypedViews = desc.canHaveTypedViews ? ", CanHaveTypedViews" : "";
+        const char* canHaveRawViews = desc.canHaveRawViews ? ", CanHaveRawViews" : "";
+        const char* isVertexBuffer = desc.isVertexBuffer ? ", IsVertexBuffer" : "";
+        const char* isIndexBuffer = desc.isIndexBuffer ? ", IsIndexBuffer" : "";
+        const char* isConstantBuffer = desc.isConstantBuffer ? ", IsConstantBuffer" : "";
+        const char* isDrawIndirectArgs = desc.isDrawIndirectArgs ? ", IsDrawIndirectArgs" : "";
+        const char* isAccelStructBuildInput = desc.isAccelStructBuildInput ? ", IsAccelStructBuildInput" : "";
+        const char* isAccelStructStorage = desc.isAccelStructStorage ? ", IsAccelStructStorage" : "";
+        const char* isShaderBindingTable = desc.isShaderBindingTable ? ", IsShaderBindingTable" : "";
 
-        s += ")";
-
-        return s;
+        return PushFormat(arena, "%s%s%s%s%s%s%s%s%s%s%s)", name.data(), canHaveUAVs, canHaveTypedViews, canHaveRawViews, isVertexBuffer, isIndexBuffer, isConstantBuffer, isDrawIndirectArgs, isAccelStructBuildInput, isAccelStructStorage, isShaderBindingTable);
     }
 
     void NotImplemented()

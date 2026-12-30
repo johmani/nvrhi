@@ -348,6 +348,48 @@ static void RunTests(nvrhi::Device* dev)
         Near(ReadPixel(dev, cl.Get(), color.Get(), 0, 48, 32), 0xFFFF0000));
 }
 
+// Resources must keep their own copy of the desc strings, so the caller memory is overwritten here
+static void TestDescStrings(nvrhi::Device* dev)
+{
+    char text[] = "keptXXXX";
+    const StringView name(text, 4); // no terminator after the view
+
+    nvrhi::BufferDesc bufferDesc;
+    bufferDesc.byteSize = 16;
+    bufferDesc.debugName = name;
+    nvrhi::BufferHandle buffer = nvrhi::createBuffer(dev, bufferDesc);
+
+    nvrhi::TextureDesc textureDesc;
+    textureDesc.debugName = name;
+    textureDesc.format = nvrhi::Format::RGBA8_UNORM;
+    nvrhi::TextureHandle texture = nvrhi::createTexture(dev, textureDesc);
+
+    nvrhi::ShaderDesc shaderDesc;
+    shaderDesc.shaderType = nvrhi::ShaderType::Vertex;
+    shaderDesc.debugName = name;
+    nvrhi::ShaderHandle shader = nvrhi::createShader(dev, shaderDesc, g_feature_test_vsFull_dxbc, sizeof(g_feature_test_vsFull_dxbc));
+
+    char semantic[] = "POSITION";
+    nvrhi::VertexAttributeDesc attribute;
+    attribute.name = semantic;
+    attribute.format = nvrhi::Format::RGB32_FLOAT;
+    attribute.elementStride = 12;
+    nvrhi::InputLayoutHandle layout = nvrhi::createInputLayout(dev, &attribute, 1, shader.Get());
+
+    Check("desc string resources are created", buffer && texture && shader && layout);
+    if (!buffer || !texture || !shader || !layout)
+        return;
+
+    memset(text, '?', sizeof(text) - 1);
+    memset(semantic, '?', sizeof(semantic) - 1);
+
+    Check("buffer keeps debugName", nvrhi::getDesc(buffer.Get()).debugName == "kept");
+    Check("texture keeps debugName", nvrhi::getDesc(texture.Get()).debugName == "kept");
+    Check("shader keeps debugName and entryName",
+        nvrhi::getDesc(shader.Get()).debugName == "kept" && nvrhi::getDesc(shader.Get()).entryName == "main");
+    Check("input layout keeps attribute name", nvrhi::getAttributeDesc(layout.Get(), 0)->name == "POSITION");
+}
+
 // A binding set must keep its resources alive after the handles are gone.
 // The counts are always 0 when NDEBUG is defined.
 static void TestLifetimes(nvrhi::Device* dev)
@@ -747,6 +789,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
         nvrhi::DeviceHandle dev = Core::RHI::GetDevice();
         RunTests(dev.Get());
         TestLifetimes(dev.Get());
+        TestDescStrings(dev.Get());
         TestArena();
         TestContainers();
         TestEngine();

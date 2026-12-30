@@ -119,7 +119,8 @@ namespace nvrhi
         const HRESULT res = device->m_Context.device->CreateBuffer(&desc11, nullptr, &newBuffer);
         if (FAILED(res))
         {
-            device->m_Context.error(formatString("CreataeBuffer call failed for buffer %s, HRESULT = 0x%08x", utils::DebugNameToString(d.debugName), (unsigned)res));
+            const StringView debugName = utils::DebugNameToString(d.debugName);
+            device->m_Context.errorf("CreataeBuffer call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
             return nullptr;
         }
 
@@ -132,10 +133,9 @@ namespace nvrhi
         }
 
         if (!d.debugName.empty())
-            d3d11::SetDebugName(newBuffer, d.debugName.c_str());
+            d3d11::SetDebugName(newBuffer, d.debugName);
 
-        Buffer* buffer = new Buffer(device->m_Context);
-        buffer->desc = d;
+        Buffer* buffer = NewNamedResource<Buffer>(device->m_Context, d);
         buffer->resource = newBuffer;
         buffer->sharedHandle = sharedHandle;
         return BufferHandle::Create(buffer);
@@ -156,7 +156,8 @@ namespace nvrhi
             const HRESULT res = commandList->m_Context.immediateContext->Map(buffer->resource, 0, mapType, 0, &mappedData);
             if (FAILED(res))
             {
-                commandList->m_Context.error(formatString("Map call failed for buffer %s, HRESULT = 0x%08x", utils::DebugNameToString(buffer->desc.debugName), (unsigned)res));
+                const StringView debugName = utils::DebugNameToString(buffer->desc.debugName);
+                commandList->m_Context.errorf("Map call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
                 return;
             }
 
@@ -258,8 +259,7 @@ namespace nvrhi
 
         ID3D11Buffer* pBuffer = static_cast<ID3D11Buffer*>(_buffer.pointer);
 
-        Buffer* buffer = new Buffer(device->m_Context);
-        buffer->desc = desc;
+        Buffer* buffer = NewNamedResource<Buffer>(device->m_Context, desc);
         buffer->resource = pBuffer;
         return BufferHandle::Create(buffer);
     }
@@ -318,7 +318,8 @@ namespace nvrhi
         const HRESULT res = m_Context.device->CreateShaderResourceView(resource, &desc11, &srv);
         if (FAILED(res))
         {
-            m_Context.error(formatString("CreateUnorderedAccessView call failed for buffer %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
+            const StringView debugName = utils::DebugNameToString(desc.debugName);
+            m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
         }
 
         return srv;
@@ -377,7 +378,8 @@ namespace nvrhi
         const HRESULT res = m_Context.device->CreateUnorderedAccessView(resource, &desc11, &uav);
         if (FAILED(res))
         {
-            m_Context.error(formatString("CreateUnorderedAccessView call failed for buffer %s, HRESULT = 0x%08x", utils::DebugNameToString(desc.debugName), (unsigned)res));
+            const StringView debugName = utils::DebugNameToString(desc.debugName);
+            m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size()), debugName.data(), (unsigned)res);
         }
 
         return uav;

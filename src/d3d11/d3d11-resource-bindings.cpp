@@ -225,8 +225,8 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
         break;
 
         default: {
-            const String message = String("Unsupported resource binding type: ") + utils::ResourceTypeToString(binding.type);
-            device->m_Context.error(message);
+            const char* type = utils::ResourceTypeToString(binding.type);
+            device->m_Context.errorf("Unsupported resource binding type: %s", type);
             continue;
         }
         }
