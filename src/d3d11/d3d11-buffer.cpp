@@ -132,7 +132,7 @@ namespace RHI
                 pDxgiResource1->GetSharedHandle(&sharedHandle);
         }
 
-        if (!d.debugName.Empty())
+        if (!StrEmpty(d.debugName))
             D3D11::SetDebugName(newBuffer, d.debugName);
 
         Buffer* buffer = NewNamedResource<Buffer>(device->m_Context, d);

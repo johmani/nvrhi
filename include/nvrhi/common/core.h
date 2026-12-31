@@ -1039,34 +1039,33 @@ struct StringView
     StringView(const char* s) : data(s), size(s ? strlen(s) : 0) {}
     StringView(const char* s, size_t n) : data(s), size(n) { ASSERT(s || n == 0); }
 
-    bool Empty() const { return size == 0; }
     const char* begin() const { return data; }
     const char* end() const { return data + size; }
-    char Front() const { ASSERT(size > 0); return data[0]; }
-    char Back() const { ASSERT(size > 0); return data[size - 1]; }
     char operator[](size_t i) const { ASSERT(i < size); return data[i]; }
-
-    // pos and n are clamped to the view
-    StringView Substr(size_t pos, size_t n = c_Npos) const
-    {
-        if (pos > size)
-            pos = size;
-        size_t rest = size - pos;
-        return StringView(data ? data + pos : nullptr, n < rest ? n : rest);
-    }
-
-    size_t Find(char c, size_t pos = 0) const;
-
-    size_t Find(StringView v, size_t pos = 0) const;
-
-    size_t Rfind(char c) const;
-
-    bool StartsWith(StringView v) const { return Substr(0, v.size) == v; }
-    bool EndsWith(StringView v) const { return v.size <= size && Substr(size - v.size) == v; }
 
     friend bool operator==(StringView a, StringView b) { return a.size == b.size && (a.size == 0 || memcmp(a.data, b.data, a.size) == 0); }
     friend bool operator!=(StringView a, StringView b) { return !(a == b); }
 };
+
+inline bool StrEmpty(StringView s) { return s.size == 0; }
+inline char StrFront(StringView s) { ASSERT(s.size > 0); return s.data[0]; }
+inline char StrBack(StringView s) { ASSERT(s.size > 0); return s.data[s.size - 1]; }
+
+// pos and n are clamped to the view
+inline StringView StrSubstr(StringView s, size_t pos, size_t n = StringView::c_Npos)
+{
+    if (pos > s.size)
+        pos = s.size;
+    size_t rest = s.size - pos;
+    return StringView(s.data ? s.data + pos : nullptr, n < rest ? n : rest);
+}
+
+size_t StrFind(StringView s, char c, size_t pos = 0);
+size_t StrFind(StringView s, StringView v, size_t pos = 0);
+size_t StrRfind(StringView s, char c);
+
+inline bool StrStartsWith(StringView s, StringView v) { return StrSubstr(s, 0, v.size) == v; }
+inline bool StrEndsWith(StringView s, StringView v) { return v.size <= s.size && StrSubstr(s, s.size - v.size) == v; }
 
 // printf style: %d %i %u %x %X %s %c %f %%, with -, 0, width, precision and h, l, ll, z
 // pushed strings are zero terminated

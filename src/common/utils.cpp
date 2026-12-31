@@ -195,7 +195,7 @@ namespace RHI::Utils
 
     StringView DebugNameToString(StringView debugName)
     {
-        return debugName.Empty() ? StringView("<UNNAMED>") : debugName;
+        return StrEmpty(debugName) ? StringView("<UNNAMED>") : debugName;
     }
 
 

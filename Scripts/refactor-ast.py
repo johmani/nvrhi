@@ -292,6 +292,19 @@ def cmd_strip_m_prefix(parsed, opts):
 
 def cmd_method_to_free(parsed, opts):
     """Rewrite Owner::method(args...) call sites to FreeName(obj, args...)."""
+    mapping = {}
+    if opts.method and opts.free_name:
+        mapping[opts.method] = opts.free_name
+    for entry in (opts.map or []):
+        if "=" not in entry:
+            print(f"ERROR: --map expects method=FreeName, got: {entry}", file=sys.stderr)
+            return 1
+        m, fn = entry.split("=", 1)
+        mapping[m] = fn
+    if not mapping:
+        print("ERROR: provide method free_name or at least one --map method=FreeName", file=sys.stderr)
+        return 1
+
     edits = {}
     seen_locs = set()
     file_cache = {}
@@ -312,7 +325,8 @@ def cmd_method_to_free(parsed, opts):
             callee = children[0]
             if callee.kind != ci.CursorKind.MEMBER_REF_EXPR:
                 continue
-            if callee.spelling != opts.method:
+            free_name = mapping.get(callee.spelling)
+            if not free_name:
                 continue
             if get_owner_name(callee) != opts.owner:
                 continue
@@ -353,9 +367,9 @@ def cmd_method_to_free(parsed, opts):
                 continue
             args_text = data[lparen_idx + 1:rparen_idx].decode("utf-8", errors="replace").strip()
             if args_text:
-                repl = f"{opts.free_name}({first_arg}, {args_text})"
+                repl = f"{free_name}({first_arg}, {args_text})"
             else:
-                repl = f"{opts.free_name}({first_arg})"
+                repl = f"{free_name}({first_arg})"
             edits.setdefault(abs_path, set()).add((base_start, rparen_idx + 1, repl))
 
     apply_edits(edits, dry_run=not opts.apply)
@@ -870,8 +884,9 @@ def main():
 
     p_mtf = sub.add_parser("method-to-free", help="Rewrite Owner::method(args) call sites to FreeName(obj, args).")
     p_mtf.add_argument("owner")
-    p_mtf.add_argument("method")
-    p_mtf.add_argument("free_name")
+    p_mtf.add_argument("method", nargs="?")
+    p_mtf.add_argument("free_name", nargs="?")
+    p_mtf.add_argument("--map", action="append", help="Batch mapping method=FreeName (repeatable).")
     p_mtf.add_argument("--ptr", action="store_true", help="Pass pointer instead of value.")
     p_mtf.add_argument("--apply", action="store_true")
 

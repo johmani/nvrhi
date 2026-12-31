@@ -63,7 +63,7 @@
 // zero terminated
 static wchar_t* PushWide(Arena* arena, StringView text)
 {
-    int length = text.Empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data, (int)text.size, nullptr, 0);
+    int length = StrEmpty(text) ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data, (int)text.size, nullptr, 0);
     wchar_t* out = PushArray<wchar_t>(arena, (size_t)length + 1);
     if (length)
         MultiByteToWideChar(CP_UTF8, 0, text.data, (int)text.size, out, length);
@@ -1259,8 +1259,8 @@ Core::Http::HttpResult Core::Http::HttpGet(Arena* arena, StringView host, String
     if (!request)
         return HttpResult_ConnectFailed;
 
-    const wchar_t* extraHeaders = headers.Empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headersW;
-    const DWORD extraHeadersLength = headers.Empty() ? 0 : (DWORD)-1L;
+    const wchar_t* extraHeaders = StrEmpty(headers) ? WINHTTP_NO_ADDITIONAL_HEADERS : headersW;
+    const DWORD extraHeadersLength = StrEmpty(headers) ? 0 : (DWORD)-1L;
     if (!WinHttpSendRequest(request.handle, extraHeaders, extraHeadersLength, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
         || !WinHttpReceiveResponse(request.handle, nullptr))
         return HttpResult_SendFailed;
@@ -1709,7 +1709,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
     }
 
     // pTarget may be the current target
-    if (!pTarget.Empty())
+    if (!StrEmpty(pTarget))
         memmove(targetBuffer, pTarget.data, pTarget.size);
     targetBuffer[pTarget.size] = 0;
     target = StringView(targetBuffer, pTarget.size);
@@ -2017,7 +2017,7 @@ Core::OS::FontInfo Core::OS::QueryFont(Arena* arena, StringView family, int weig
 {
     CORE_PROFILE_FUNCTION();
 
-    if (family.Empty())
+    if (StrEmpty(family))
         return {};
 
     Core::OS::FontInfo info{};
@@ -3223,7 +3223,7 @@ static bool ShowFileDialog(Arena* arena, REFCLSID type, DWORD options, std::init
                 dialog->SetFileTypes(count, specs);
 
                 const StringView first = filters.begin()->second;
-                dialog->SetDefaultExtension(PushWide(scratch, first.Substr(0, first.Find(","))));
+                dialog->SetDefaultExtension(PushWide(scratch, StrSubstr(first, 0, StrFind(first, ","))));
             }
 
             DWORD current = 0;

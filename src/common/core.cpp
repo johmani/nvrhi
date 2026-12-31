@@ -426,32 +426,32 @@ extern "C"
 // String
 //////////////////////////////////////////////////////////////////////////
 
-size_t StringView::Find(char c, size_t pos) const
+size_t StrFind(StringView s, char c, size_t pos)
 {
-    for (size_t i = pos; i < size; i++)
-        if (data[i] == c)
+    for (size_t i = pos; i < s.size; i++)
+        if (s.data[i] == c)
             return i;
-    return c_Npos;
+    return StringView::c_Npos;
 }
 
-size_t StringView::Find(StringView v, size_t pos) const
+size_t StrFind(StringView s, StringView v, size_t pos)
 {
-    if (pos > size || v.size > size - pos)
-        return c_Npos;
+    if (pos > s.size || v.size > s.size - pos)
+        return StringView::c_Npos;
     if (!v.size)
         return pos;
-    for (size_t i = pos; i <= size - v.size; i++)
-        if (memcmp(data + i, v.data, v.size) == 0)
+    for (size_t i = pos; i <= s.size - v.size; i++)
+        if (memcmp(s.data + i, v.data, v.size) == 0)
             return i;
-    return c_Npos;
+    return StringView::c_Npos;
 }
 
-size_t StringView::Rfind(char c) const
+size_t StrRfind(StringView s, char c)
 {
-    for (size_t i = size; i > 0; i--)
-        if (data[i - 1] == c)
+    for (size_t i = s.size; i > 0; i--)
+        if (s.data[i - 1] == c)
             return i - 1;
-    return c_Npos;
+    return StringView::c_Npos;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -897,7 +897,7 @@ size_t PathRootLength(StringView path)
     if (path.size >= 2 && path[1] == ':')
         return path.size > 2 && IsPathSeparator(path[2]) ? 3 : 2;
 #endif
-    return !path.Empty() && IsPathSeparator(path[0]) ? 1 : 0;
+    return !StrEmpty(path) && IsPathSeparator(path[0]) ? 1 : 0;
 }
 
 StringView PathFileName(StringView path)
@@ -906,23 +906,23 @@ StringView PathFileName(StringView path)
     size_t root = PathRootLength(path);
     while (start > root && !IsPathSeparator(path[start - 1]))
         start--;
-    return path.Substr(start);
+    return StrSubstr(path, start);
 }
 
 StringView PathExtension(StringView path)
 {
     StringView name = PathFileName(path);
-    size_t dot = name.Rfind('.');
+    size_t dot = StrRfind(name, '.');
     if (dot == StringView::c_Npos || dot == 0 || name == "..")
-        return name.Substr(name.size);
-    return name.Substr(dot);
+        return StrSubstr(name, name.size);
+    return StrSubstr(name, dot);
 }
 
 StringView PathStem(StringView path)
 {
     StringView name = PathFileName(path);
     StringView extension = PathExtension(path);
-    return name.Substr(0, name.size - extension.size);
+    return StrSubstr(name, 0, name.size - extension.size);
 }
 
 StringView PathParent(StringView path)
@@ -933,16 +933,16 @@ StringView PathParent(StringView path)
         end--;
     while (end > root && IsPathSeparator(path[end - 1]))
         end--;
-    return path.Substr(0, end);
+    return StrSubstr(path, 0, end);
 }
 
 StringView PushPathJoin(Arena* arena, StringView parent, StringView child)
 {
-    if (parent.Empty() || PathRootLength(child))
+    if (StrEmpty(parent) || PathRootLength(child))
         return PushString(arena, child);
 
     bool drive = PathRootLength(parent) == 2 && parent.size == 2;
-    size_t separator = !drive && !IsPathSeparator(parent.Back()) ? 1 : 0;
+    size_t separator = !drive && !IsPathSeparator(StrBack(parent)) ? 1 : 0;
     size_t size = parent.size + separator + child.size;
 
     char* data = PushArray<char>(arena, size + 1);

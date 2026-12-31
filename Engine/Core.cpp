@@ -546,7 +546,7 @@ namespace Core {
             }
         }
 
-        if (!applicationDesc.workingDirectory.Empty())
+        if (!StrEmpty(applicationDesc.workingDirectory))
             FileSystem::SetWorkingDirectory(applicationDesc.workingDirectory);
 
         if (!applicationDesc.deviceDesc.headlessDevice)
@@ -1275,7 +1275,7 @@ namespace Core {
     {
         ArenaScope scratch(ScratchBegin());
         const StringView file = PushString(scratch, filename);
-        const bool isHDR = filename.EndsWith(".hdr");
+        const bool isHDR = StrEndsWith(filename, ".hdr");
 
         stbi_set_flip_vertically_on_load(flipVertically);
 
@@ -1670,14 +1670,14 @@ namespace Core {
 
         bool CreateDirectories(StringView path)
         {
-            if (path.Empty())
+            if (StrEmpty(path))
                 return false;
 
             if (IsDirectory(path))
                 return true;
 
             StringView parent = PathParent(path);
-            if (!parent.Empty() && parent.size < path.size && !CreateDirectories(parent))
+            if (!StrEmpty(parent) && parent.size < path.size && !CreateDirectories(parent))
                 return false;
 
             return MakeDirectory(path);
@@ -1703,7 +1703,7 @@ namespace Core {
         bool Copy(StringView from, StringView to, CopyMode mode)
         {
             bool fromDirectory = IsDirectory(from);
-            bool intoItself = fromDirectory && to.StartsWith(from) && (to.size == from.size || IsPathSeparator(to[from.size]));
+            bool intoItself = fromDirectory && StrStartsWith(to, from) && (to.size == from.size || IsPathSeparator(to[from.size]));
             if (intoItself || !Exists(from))
             {
                 LOG_ERROR("Cannot copy %.*s to %.*s", (int)from.size, from.data, (int)to.size, to.data);
@@ -1879,11 +1879,11 @@ namespace Core {
             {
                 StringView oldText = replacement.first;
                 StringView newText = replacement.second;
-                if (oldText.Empty())
+                if (StrEmpty(oldText))
                     continue;
 
                 size_t matches = 0;
-                for (size_t found = content.Find(oldText); found != StringView::c_Npos; found = content.Find(oldText, found + oldText.size))
+                for (size_t found = StrFind(content, oldText); found != StringView::c_Npos; found = StrFind(content, oldText, found + oldText.size))
                     matches++;
 
                 if (!matches)
@@ -1893,7 +1893,7 @@ namespace Core {
                 char* replaced = PushArray<char>(scratch, size);
                 char* cursor = replaced;
                 size_t pos = 0;
-                for (size_t found = content.Find(oldText); found != StringView::c_Npos; found = content.Find(oldText, pos))
+                for (size_t found = StrFind(content, oldText); found != StringView::c_Npos; found = StrFind(content, oldText, pos))
                 {
                     memcpy(cursor, content.data + pos, found - pos);
                     cursor += found - pos;

@@ -205,7 +205,7 @@ namespace RHI
             return nullptr;
         }
 
-        if (!d.debugName.Empty())
+        if (!StrEmpty(d.debugName))
             D3D11::SetDebugName(pResource, d.debugName);
         
         HANDLE sharedHandle = nullptr;

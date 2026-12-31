@@ -787,7 +787,7 @@ static void TestEngine()
 
     Check("command line", Core::OS::GetCommandLineUtf8(scratch).count >= 1);
     StringView family = Core::OS::QuerySystemFontFamilyName(scratch);
-    Check("system font name", !family.Empty());
+    Check("system font name", !StrEmpty(family));
     Core::OS::FontInfo font = Core::OS::QueryFont(scratch, family, 400, false);
     Check("system font file", fs::Exists(font.filePath));
 
