@@ -263,7 +263,12 @@ constexpr size_t c_ArenaReserveSize = 64 * 1024 * 1024;
 #endif
 constexpr size_t c_ArenaCommitSize = 64 * 1024;
 
-enum ArenaFlags { ArenaFlag_None = 0, ArenaFlag_NoChain = 1 << 0, ArenaFlag_Backing = 1 << 1 };
+enum ArenaFlags
+{
+    ArenaFlag_None = 0,
+    ArenaFlag_NoChain = 1 << 0,
+    ArenaFlag_Backing = 1 << 1
+};
 
 struct ArenaDesc
 {

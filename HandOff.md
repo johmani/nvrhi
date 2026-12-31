@@ -43,7 +43,7 @@ Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase wi
 - Types, functions, methods, namespaces: `PascalCase` (acronyms stay uppercase).
 - Locals, parameters, struct members: `camelBack`, no prefix.
 - Globals `g_`, statics `s_`, constants `c_`, each followed by `PascalCase`. Macros `UPPER_CASE`.
-- Plain `enum Name { Name_Value }`, never `enum class`. No namespace whose only job is wrapping an enum.
+- Plain `enum` (never `enum class`), Allman braces with one enumerator per line (e.g. `enum Name\n{\n    Name_Value,\n};`). No namespace whose only job is wrapping an enum.
 - Only `struct`: no `class`, no access specifiers.
 - `template <...>` on its own line above what it applies to.
 - Aliases `PascalCase`; primitive aliases lowercase (`uint32`, `uint8`, etc.).
