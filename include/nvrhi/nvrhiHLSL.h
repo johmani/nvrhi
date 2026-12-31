@@ -68,10 +68,10 @@ namespace RHI
 
         namespace Cluster
         {
-            static const uint32 kClasByteAlignment = 128;
-            static const uint32 kClasMaxTriangles = 256; // Defined by spec
-            static const uint32 kClasMaxVertices = 256; // Defined by spec
-            static const uint32 kMaxGeometryIndex = 16777215; // Defined by spec
+            static const uint32 c_ClasByteAlignment = 128;
+            static const uint32 c_ClasMaxTriangles = 256; // Defined by spec
+            static const uint32 c_ClasMaxVertices = 256; // Defined by spec
+            static const uint32 c_MaxGeometryIndex = 16777215; // Defined by spec
 
             // Per-CLAS geometry flag bits.  Mirrors:
             //   - VK_CLUSTER_ACCELERATION_STRUCTURE_GEOMETRY_*_BIT_NV
@@ -80,23 +80,23 @@ namespace RHI
             // values below are the 3-bit-field encoding (i.e. shifted into the
             // low 3 bits) so they can be assigned to the GeometryFlags packed
             // sub-field of GeometryIndexAndFlags directly.
-            enum class ClusterGeometryFlags : uint32
+            enum ClusterGeometryFlags : uint32
             {
-                None                        = 0,
-                CullDisable                 = 1,  // disables triangle culling — see D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_CULL_DISABLE
-                NoDuplicateAnyHitInvocation = 2,  // matches D3D12_RAYTRACING_GEOMETRY_FLAG_NO_DUPLICATE_ANYHIT_INVOCATION
-                Opaque                      = 4   // matches D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE — skips any-hit
+                ClusterGeometryFlag_None                        = 0,
+                ClusterGeometryFlag_CullDisable                 = 1,  // disables triangle culling — see D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_CULL_DISABLE
+                ClusterGeometryFlag_NoDuplicateAnyHitInvocation = 2,  // matches D3D12_RAYTRACING_GEOMETRY_FLAG_NO_DUPLICATE_ANYHIT_INVOCATION
+                ClusterGeometryFlag_Opaque                      = 4   // matches D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE — skips any-hit
             };
 
             // Per-CLAS flags for the clusterFlags argument field. Mirrors:
             //   - D3D12_RTAS_CLUSTER_OPERATION_CLAS_FLAGS
             //   - NVAPI_D3D12_RAYTRACING_MULTI_INDIRECT_CLUSTER_OPERATION_CLUSTER_FLAGS
             //   - VkClusterAccelerationStructureClusterFlagBitsNV
-            enum class ClusterFlags : uint32
+            enum ClusterFlags : uint32
             {
-                None               = 0,
-                AllowDisableOMMs   = 1,  // instances may disable the OMM test with D3D12_RAYTRACING_INSTANCE_FLAG_DISABLE_OMMS
-                DisallowDataAccess = 2   // DXR clusters only: opts this CLAS out of TriangleObjectPositions()
+                ClusterFlag_None               = 0,
+                ClusterFlag_AllowDisableOMMs   = 1,  // instances may disable the OMM test with D3D12_RAYTRACING_INSTANCE_FLAG_DISABLE_OMMS
+                ClusterFlag_DisallowDataAccess = 2   // DXR clusters only: opts this CLAS out of TriangleObjectPositions()
             };
 
             // Clone of VkClusterAccelerationStructureGeometryIndexAndGeometryFlagsNV.
