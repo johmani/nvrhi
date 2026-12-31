@@ -606,20 +606,6 @@ bool QueuePop(Queue<T>& queue, T& value)
 template <typename T, uint32 N>
 struct StaticArray
 {
-    enum
-    {
-        max_elements = N,
-    };
-
-    using value_type = T;
-    using size_type = size_t;
-    using reference = T&;
-    using const_reference = const T&;
-    using pointer = T*;
-    using const_pointer = const T*;
-    using iterator = T*;
-    using const_iterator = const T*;
-
     StaticArray()
         : size(0)
     { }
@@ -627,68 +613,59 @@ struct StaticArray
     StaticArray(size_t count)
         : size(count)
     {
-        ASSERT(count <= max_elements);
+        ASSERT(count <= N);
     }
 
     StaticArray(std::initializer_list<T> il)
         : size(0)
     {
-        for(auto i : il)
+        for (auto i : il)
             PushBack(i);
     }
 
-    reference operator[] (size_type pos)
+    T& operator[](size_t pos)
     {
         ASSERT(pos < size);
         return data[pos];
     }
 
-    const_reference operator[] (size_type pos) const
+    const T& operator[](size_t pos) const
     {
         ASSERT(pos < size);
         return data[pos];
     }
 
-    reference Front() noexcept                  { return data[0]; }
-    const_reference Front() const noexcept      { return data[0]; }
-    reference Back() noexcept                   { return data[size - 1]; }
-    const_reference Back() const noexcept       { return data[size - 1]; }
+    T& Front() noexcept             { return data[0]; }
+    const T& Front() const noexcept { return data[0]; }
+    T& Back() noexcept              { return data[size - 1]; }
+    const T& Back() const noexcept  { return data[size - 1]; }
 
-    iterator begin() noexcept                   { return data; }
-    const_iterator begin() const noexcept       { return data; }
-    const_iterator cbegin() const noexcept      { return data; }
-    iterator end() noexcept                     { return data + size; }
-    const_iterator end() const noexcept         { return data + size; }
-    const_iterator cend() const noexcept        { return data + size; }
+    T* begin() noexcept             { return data; }
+    const T* begin() const noexcept { return data; }
+    T* end() noexcept               { return data + size; }
+    const T* end() const noexcept   { return data + size; }
 
-    bool Empty() const noexcept                 { return size == 0; }
-    constexpr size_t MaxSize() const noexcept  { return max_elements; }
+    bool Empty() const noexcept                { return size == 0; }
+    constexpr size_t MaxSize() const noexcept  { return N; }
 
     void Fill(const T& value) noexcept
     {
-        for (size_type i = 0; i < max_elements; i++)
+        for (size_t i = 0; i < N; i++)
             data[i] = value;
-        size = max_elements;
-    }
-
-    void swap(StaticArray& other) noexcept
-    {
-        for (size_type i = 0; i < max_elements; i++)
-            ::swap(data[i], other.data[i]);
-        ::Swap(size, other.size);
+        size = N;
     }
 
     void PushBack(const T& value) noexcept
     {
-        ASSERT(size < max_elements);
-        *(data + size) = value;
+        ASSERT(size < N);
+        data[size] = value;
         size++;
     }
 
     void PushBack(T&& value) noexcept
     {
-        ASSERT(size < max_elements);
-        *(data + size) = ::move(value);
+        ASSERT(size < N);
+        data[size] = ::move(value);
         size++;
     }
 
@@ -698,34 +675,34 @@ struct StaticArray
         size--;
     }
 
-    void Resize(size_type new_size) noexcept
+    void Resize(size_t newSize) noexcept
     {
-        ASSERT(new_size <= max_elements);
+        ASSERT(newSize <= N);
 
-        if (size > new_size)
+        if (size > newSize)
         {
-            for (size_type i = new_size; i < size; i++)
-                *(data + i) = T{};
+            for (size_t i = newSize; i < size; i++)
+                data[i] = T{};
         }
         else
         {
-            for (size_type i = size; i < new_size; i++)
-                *(data + i) = T{};
+            for (size_t i = size; i < newSize; i++)
+                data[i] = T{};
         }
 
-        size = new_size;
+        size = newSize;
     }
 
-    reference EmplaceBack() noexcept
+    T& EmplaceBack() noexcept
     {
-        ASSERT(size < max_elements);
+        ASSERT(size < N);
         ++size;
         Back() = T{};
         return Back();
     }
 
     T data[N] = {};
-    size_type size = 0;
+    size_t size = 0;
 };
 
 //////////////////////////////////////////////////////////////////////////
