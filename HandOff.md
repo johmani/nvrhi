@@ -144,7 +144,7 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 ### AST refactoring helper (`Scripts/refactor-ast.py`)
 - Requires `pip install libclang` (bundles `libclang.dll`; auto-detects VS/MSVC and Windows SDK via `vswhere.exe`). Run with `PYTHONDONTWRITEBYTECODE=1` to avoid leaving `Scripts/__pycache__/`.
 - **Agents should extend `Scripts/refactor-ast.py` directly** whenever a refactoring task isn't supported yet — keep reusable subcommands in this script rather than writing one-off scripts in scratch folders.
-- Dry-run by default: `check`, `find <Owner> <member>`, `rename-member <Owner> <old> <new> [--apply]`, `getter-to-field <Owner> <getter> <field> [--apply]`, `unscope-enum <Name> [--apply]`, `pascal-funcs <namespace> [--header path] [--exclude name] [--map old=new] [--apply]`, `pascal-methods [--header path] [--exclude name] [--map old=new] [--apply]`, `rename-namespaces --map old=new [--global-prefix old=relpath] [--skip relpath] [--apply]` (pass `--tu <path>` to include extra translation units). Never edits `Libs/nvrhi.h` or `Libs/engine.h`; review `git diff` for macros, uninstantiated templates, and amalgamated `Engine/` files (`Core.cpp`, `WindowsPlatform.cpp`), and re-run `premake5 amalgamate` after edits.
+- Dry-run by default: `check`, `find <Owner> <member>`, `rename-member <Owner> <old> <new> [--apply]`, `getter-to-field <Owner> <getter> <field> [--apply]`, `unscope-enum <Name> [--apply]`, `pascal-funcs <namespace> [--header path] [--exclude name] [--map old=new] [--apply]`, `pascal-methods [--header path] [--exclude name] [--map old=new] [--apply]`, `strip-m-prefix [--header path] [--apply]`, `method-to-free <Owner> [method free_name] [--map method=FreeName] [--ptr] [--apply]`, `rename-namespaces --map old=new [--global-prefix old=relpath] [--skip relpath] [--apply]` (pass `--tu <path>` to include extra translation units). Never edits `Libs/nvrhi.h` or `Libs/engine.h`; review `git diff` for macros, uninstantiated templates, and amalgamated `Engine/` files (`Core.cpp`, `WindowsPlatform.cpp`), and re-run `premake5 amalgamate` after edits.
 
 ## 5. Current plan: arena migration (steps 55–63)
 
@@ -184,6 +184,43 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 - NVRHI D3D11 `writeBuffer` uses `D3D11_MAP_WRITE` for partial writes to `CpuAccessMode::Write` buffers (invalid for dynamic buffers; found in step 54, not fixed).
 - Code that still uses the removed `String`, `formatString`, `Array` or `HashMap` and does not build: `src/d3d12`, `src/vulkan`, `src/common/state-tracking.*`, the Vulkan fields in `Engine/Core.h`, `VulkanDeviceManager.cpp`, and `DX12SwapChain` in `WindowsPlatform.cpp`.
 - Optional / undecided: `Mutex` using `SRWLOCK` on Windows; high-resolution waitable timer for frame limiter.
+
+### Struct methods → free functions
+Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
+
+| File | Struct | Methods | Status |
+|---|---|---|---|
+| `include/nvrhi/common/core.h` | `Mutex` | `MutexLock`, `MutexUnlock` | done (`a1a99a8`) |
+| `include/nvrhi/common/core.h` | `Thread` | `ThreadStart`, `ThreadJoin` | done (`a1a99a8`) |
+| `include/nvrhi/common/core.h` | `PCG32` | `PCG32Next` | done (`a1a99a8`) |
+| `include/nvrhi/common/core.h` | `StringView` | `StrEmpty`, `StrFront`, `StrBack`, `StrSubstr`, `StrFind`, `StrRfind`, `StrStartsWith`, `StrEndsWith` | done (uncommitted) |
+| `include/nvrhi/common/core.h` | `StaticArray` | `Front`, `Back`, `Empty`, `MaxSize`, `Fill`, `PushBack`, `PopBack`, `Resize`, `EmplaceBack` | pending |
+| `include/nvrhi/utils.h` | `BitSetAllocator` | `Allocate`, `Release`, `GetCapacity` | pending |
+| `include/nvrhi/nvrhi.h` | `ComponentMapping` | `IsIdentity`, `Pack`, `Unpack` | pending |
+| `include/nvrhi/nvrhi.h` | `TextureDesc` | `SetClearValue`, `EnableAutomaticStateTracking` | pending |
+| `include/nvrhi/nvrhi.h` | `BufferDesc` | `EnableAutomaticStateTracking` | pending |
+| `include/nvrhi/nvrhi.h` | `ShaderSpecialization` | `UInt32`, `Int32`, `Float` | pending |
+| `include/nvrhi/nvrhi.h` | `RasterState` | `SetSamplePositions` | pending |
+| `include/nvrhi/nvrhi.h` | `ViewportState` | `AddViewportAndScissorRect` | pending |
+| `include/nvrhi/nvrhi.h` | `FramebufferAttachment` | `SetArraySlice`, `SetMipLevel` | pending |
+| `include/nvrhi/nvrhi.h` | `FramebufferInfo` | `FormatsEqual` | pending |
+| `include/nvrhi/nvrhi.h` | `GeometryDesc` | `SetTransform`, `SetTriangles`, `SetAABBs`, `SetSpheres`, `SetLss` | pending |
+| `include/nvrhi/nvrhi.h` | `InstanceDesc` | `SetTransform` | pending |
+| `include/nvrhi/nvrhi.h` | `AccelStructDesc` | `SetTopLevelMaxInstances` | pending |
+| `include/nvrhi/nvrhi.h` | `BindingLayoutItem` | `GetArraySize`, `PushConstants`, etc. | pending |
+| `include/nvrhi/nvrhi.h` | `BindingLayoutDesc` | `SetRegisterSpaceAndDescriptorSet` | pending |
+| `include/nvrhi/nvrhi.h` | `BindingSetItem` | `None`, `Texture_SRV`, `Texture_UAV`, `ConstantBuffer`, `Sampler`, etc. (15 factories) | pending |
+| `include/nvrhi/nvrhi.h` | `ShaderTableDesc` | `EnableCaching` | pending |
+| `Engine/Core.h` | `Timestep` | `Seconds`, `Milliseconds` | pending |
+| `Engine/Core.h` | `Timer` | `Reset`, `ElapsedSeconds`, `ElapsedMilliseconds`, `ElapsedMicroseconds`, `ElapsedNanoseconds` | pending |
+| `Engine/Core.h` | `Random` / `Random64` | `Bool`, `Int`, `Uint`, `Uint64`, `Float`, `Double`, `GetGenerator` | pending |
+| `Engine/Core.h` | `Buffer` | `Copy`, `Allocate`, `Release`, `As` | pending |
+| `Engine/Core.h` | `Image` | `SaveAsPNG`, `SaveAsJPG`, `SaveAsBMP`, `IsValid`, `GetWidth`, `GetHeight`, `GetChannels`, etc. | pending |
+| `Engine/Core.h` | `SharedLib` | `IsLoaded`, `HasSymbol`, `GetVariable`, `GetSymbol`, `GetFunction`, `Open`, `Close`, `GetSymbolAddress` | pending |
+| `Engine/Core.h` | `LayerStack` | `Clear`, `PushLayer`, `PushOverlay`, `PopLayer`, `PopOverlay`, `Remove` | pending |
+| `Engine/Core.h` | `FileWatcher` | `Start`, `Stop`, `Watch` | pending |
+| `Engine/Core.h` | `ApplicationContext` | `Run` | pending |
+| `Engine/Core.h` | `SwapChain`, `DeviceManager`, `Layer` | Virtual interfaces (separate de-virtualization step) | pending |
 
 ## 8. Open limits & risks
 
