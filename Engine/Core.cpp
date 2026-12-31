@@ -1403,46 +1403,51 @@ namespace Core {
         return *this;
     }
 
-    bool Image::GetImageInfo(StringView filePath, int& outWidth, int& outHeight, int& outChannels)
+    bool GetImageInfo(StringView filePath, int& outWidth, int& outHeight, int& outChannels)
     {
         ArenaScope scratch(ScratchBegin());
         return stbi_info(PushString(scratch, filePath).data, &outWidth, &outHeight, &outChannels);
     }
 
-    bool Image::SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes)
+    bool SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes)
     {
         if (!data) return false;
         ArenaScope scratch(ScratchBegin());
         return stbi_write_png(PushString(scratch, filePath).data, width, height, channels, data, strideInBytes);
     }
 
-    bool Image::SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality)
+    bool SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality)
     {
         if (!data) return false;
         ArenaScope scratch(ScratchBegin());
         return stbi_write_jpg(PushString(scratch, filePath).data, width, height, channels, data, quality);
     }
 
-    bool Image::SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data)
+    bool SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data)
     {
         if (!data) return false;
         ArenaScope scratch(ScratchBegin());
         return stbi_write_bmp(PushString(scratch, filePath).data, width, height, channels, data);
     }
 
-    void Image::SetData(uint8* pData)
+    bool IsValidImage(const Image& image)
     {
-        if (data)
-        {
-            stbi_image_free(data);
-        }
-        data = pData;
+        return image.data != nullptr;
     }
 
-    uint8* Image::ExtractData()
+    void SetImageData(Image& image, uint8* data)
     {
-        uint8* extracted = data;
-        data = nullptr;
+        if (image.data)
+        {
+            stbi_image_free(image.data);
+        }
+        image.data = data;
+    }
+
+    uint8* ExtractImageData(Image& image)
+    {
+        uint8* extracted = image.data;
+        image.data = nullptr;
         return extracted;
     }
 

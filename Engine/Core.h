@@ -105,48 +105,50 @@ namespace Core {
         uint64 size = 0;
 
         Buffer() = default;
-
-        inline Buffer(uint64 size) { Allocate(size); }
+        inline Buffer(uint64 size);
         inline Buffer(const void* data, uint64 pSize) : data((uint8*)data), size(pSize) {}
         Buffer(const Buffer&) = default;
 
-        static Buffer Copy(Buffer other)
-        {
-            Buffer result(other.size);
-            memcpy(result.data, other.data, other.size);
-            return result;
-        }
-
-        inline void Allocate(uint64 pSize)
-        {
-            Release();
-            data = (uint8*)MemAlloc(pSize);
-            size = pSize;
-        }
-
-        inline void Release()
-        {
-            MemFree(data);
-            data = nullptr;
-            size = 0;
-        }
-
-        template <typename T>
-        T* As() { return (T*)data; }
         operator bool() const { return (bool)data; }
     };
+
+    inline void ReleaseBuffer(Buffer& buffer)
+    {
+        MemFree(buffer.data);
+        buffer.data = nullptr;
+        buffer.size = 0;
+    }
+
+    inline void AllocateBuffer(Buffer& buffer, uint64 size)
+    {
+        ReleaseBuffer(buffer);
+        buffer.data = (uint8*)MemAlloc(size);
+        buffer.size = size;
+    }
+
+    inline Buffer::Buffer(uint64 size) { AllocateBuffer(*this, size); }
+
+    inline Buffer CopyBuffer(Buffer other)
+    {
+        Buffer result(other.size);
+        memcpy(result.data, other.data, other.size);
+        return result;
+    }
+
+    template <typename T>
+    inline T* BufferAs(Buffer buffer) { return (T*)buffer.data; }
 
     struct ScopedBuffer
     {
         ScopedBuffer(Buffer buffer) : buffer(buffer) {}
         ScopedBuffer(uint64 size) : buffer(size) {}
-        ~ScopedBuffer() { buffer.Release(); }
+        ~ScopedBuffer() { ReleaseBuffer(buffer); }
 
         uint8* Data() { return buffer.data; }
         uint64 Size() { return buffer.size; }
 
         template <typename T>
-        T* As() { return buffer.As<T>(); }
+        T* As() { return BufferAs<T>(buffer); }
         operator bool() const { return buffer; }
         Buffer buffer;
     };
@@ -166,24 +168,20 @@ namespace Core {
         Image(Image&& other) noexcept;
         Image& operator=(Image&& other) noexcept;
 
-        static bool GetImageInfo(StringView filePath, int& outWidth, int& outHeight, int& outChannels);
-        static bool SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes);
-        static bool SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality = 90);
-        static bool SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data);
-
-        bool IsValid() const { return data != nullptr; }
-        int GetWidth() const { return width; }
-        int GetHeight() const { return height; }
-        int GetChannels() const { return channels; }
-        unsigned char* GetData() const { return data; }
-        void SetData(uint8* data);
-        uint8* ExtractData();
-
         uint8* data = nullptr;
         int width = 0;
         int height = 0;
         int channels = 0;
     };
+
+    CORE_API bool GetImageInfo(StringView filePath, int& outWidth, int& outHeight, int& outChannels);
+    CORE_API bool SaveAsPNG(StringView filePath, int width, int height, int channels, const void* data, int strideInBytes);
+    CORE_API bool SaveAsJPG(StringView filePath, int width, int height, int channels, const void* data, int quality = 90);
+    CORE_API bool SaveAsBMP(StringView filePath, int width, int height, int channels, const void* data);
+
+    CORE_API bool IsValidImage(const Image& image);
+    CORE_API void SetImageData(Image& image, uint8* data);
+    CORE_API uint8* ExtractImageData(Image& image);
 
 #endif
 

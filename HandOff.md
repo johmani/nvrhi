@@ -190,10 +190,6 @@ Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, 
 
 | File | Struct | Methods | Status |
 |---|---|---|---|
-| `include/nvrhi/common/core.h` | `Mutex` | `MutexLock`, `MutexUnlock` | done (`a1a99a8`) |
-| `include/nvrhi/common/core.h` | `Thread` | `ThreadStart`, `ThreadJoin` | done (`a1a99a8`) |
-| `include/nvrhi/common/core.h` | `PCG32` | `PCG32Next` | done (`a1a99a8`) |
-| `include/nvrhi/common/core.h` | `StringView` | `StrEmpty`, `StrFront`, `StrBack`, `StrSubstr`, `StrFind`, `StrRfind`, `StrStartsWith`, `StrEndsWith` | done (`3b4d66c`) |
 | `include/nvrhi/common/core.h` | `StaticArray` | `Front`, `Back`, `Empty`, `MaxSize`, `Fill`, `PushBack`, `PopBack`, `Resize`, `EmplaceBack` | pending |
 | `include/nvrhi/utils.h` | `BitSetAllocator` | `Allocate`, `Release`, `GetCapacity` | pending |
 | `include/nvrhi/nvrhi.h` | `ComponentMapping` | `IsIdentity`, `Pack`, `Unpack` | pending |
@@ -211,15 +207,6 @@ Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, 
 | `include/nvrhi/nvrhi.h` | `BindingLayoutDesc` | `SetRegisterSpaceAndDescriptorSet` | pending |
 | `include/nvrhi/nvrhi.h` | `BindingSetItem` | `None`, `Texture_SRV`, `Texture_UAV`, `ConstantBuffer`, `Sampler`, etc. (15 factories) | pending |
 | `include/nvrhi/nvrhi.h` | `ShaderTableDesc` | `EnableCaching` | pending |
-| `Engine/Core.h` | `Timestep` | `Seconds`, `Milliseconds` | done |
-| `Engine/Core.h` | `Timer` | `Reset`, `ElapsedSeconds`, `ElapsedMilliseconds`, `ElapsedMicroseconds`, `ElapsedNanoseconds` | done |
-| `Engine/Core.h` | `Random` / `Random64` | `struct Random` → `namespace Random` (`Random64` keeps only ctors/operator/friend) | done |
-| `Engine/Core.h` | `Buffer` | `Copy`, `Allocate`, `Release`, `As` | pending |
-| `Engine/Core.h` | `Image` | `SaveAsPNG`, `SaveAsJPG`, `SaveAsBMP`, `IsValid`, `GetWidth`, `GetHeight`, `GetChannels`, etc. | pending |
-| `Engine/Core.h` | `SharedLib` | `IsLibLoaded`, `HasSymbol`, `GetVariable`, `GetSymbol`, `GetFunction`, `OpenLib`, `CloseLib`, `GetSymbolAddress`, `GetLibError` | done |
-| `Engine/Core.h` | `LayerStack` | Inlined into `Application::*`; `static RemoveLayer` and `static ClearLayers` in `Core.cpp` | done |
-| `Engine/Core.h` | `FileWatcher` | `StartWatcher`, `StopWatcher`, `WatchLoop` | done |
-| `Engine/Core.h` | `ApplicationContext` | `RunApplication` | done |
 | `Engine/Core.h` | `SwapChain`, `DeviceManager`, `Layer` | Virtual interfaces (separate de-virtualization step) | pending |
 
 ## 8. Open limits & risks
