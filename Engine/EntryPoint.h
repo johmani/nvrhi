@@ -44,10 +44,10 @@ int Core::Main(int argc, char** argv)
 
         if (app)
         {
-            app->appStats.startupTime = t.ElapsedMilliseconds();
+            app->appStats.startupTime = ElapsedMilliseconds(t);
             LOG_INFO("[Startup Time] : %f", app->appStats.startupTime);
 
-            app->Run();
+            RunApplication(*app);
             delete app;
             app = nullptr;
         }

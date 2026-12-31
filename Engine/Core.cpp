@@ -124,76 +124,29 @@ namespace Core {
     // Layer Stack
     //////////////////////////////////////////////////////////////////////////
 
-    void LayerStack::Clear()
+    static void RemoveLayer(LayerStack& stack, Layer* layer)
     {
-        // read the first one every time, OnDetach may pop other layers
-        while (layers.count)
+        for (size_t i = 0; i < stack.layers.count; i++)
         {
-            Layer* layer = layers[0];
-            layer->OnDetach();
-            Remove(layer);
-            delete layer;
-        }
-    }
-
-    void LayerStack::Remove(Layer* layer)
-    {
-        for (size_t i = 0; i < layers.count; i++)
-        {
-            if (layers[i] != layer)
+            if (stack.layers[i] != layer)
                 continue;
 
-            ArenaArrayRemove(layers, i);
-            if (i < layerInsertIndex)
-                layerInsertIndex--;
+            ArenaArrayRemove(stack.layers, i);
+            if (i < stack.layerInsertIndex)
+                stack.layerInsertIndex--;
             return;
         }
     }
 
-    void LayerStack::PushLayer(Layer* layer)
+    static void ClearLayers(LayerStack& stack)
     {
-        ASSERT(layer);
-
-        ArenaArrayInsert(layers, layerInsertIndex, layer);
-        layerInsertIndex++;
-        layer->OnAttach();
-    }
-
-    void LayerStack::PushOverlay(Layer* overlay)
-    {
-        ASSERT(overlay);
-
-        ArenaArrayInsert(layers, layers.count, overlay);
-        overlay->OnAttach();
-    }
-
-    void LayerStack::PopLayer(Layer* layer)
-    {
-        ASSERT(layer);
-
-        for (size_t i = 0; i < layerInsertIndex; i++)
+        // read the first one every time, OnDetach may pop other layers
+        while (stack.layers.count)
         {
-            if (layers[i] == layer)
-            {
-                layer->OnDetach();
-                Remove(layer);
-                return;
-            }
-        }
-    }
-
-    void LayerStack::PopOverlay(Layer* overlay)
-    {
-        ASSERT(overlay);
-
-        for (size_t i = layerInsertIndex; i < layers.count; i++)
-        {
-            if (layers[i] == overlay)
-            {
-                overlay->OnDetach();
-                Remove(overlay);
-                return;
-            }
+            Layer* layer = stack.layers[0];
+            layer->OnDetach();
+            RemoveLayer(stack, layer);
+            delete layer;
         }
     }
 
@@ -236,10 +189,56 @@ namespace Core {
             return ApplicationContext::s_IsProcessRunning;
         }
 
-        void PushLayer(Layer* overlay) { GetAppContext().layerStack.PushLayer(overlay); }
-        void PushOverlay(Layer* layer) { GetAppContext().layerStack.PushOverlay(layer); }
-        void PopLayer(Layer* layer) { GetAppContext().layerStack.PopLayer(layer); }
-        void PopOverlay(Layer* overlay) { GetAppContext().layerStack.PopOverlay(overlay); }
+        void PushLayer(Layer* layer)
+        {
+            ASSERT(layer);
+
+            LayerStack& stack = GetAppContext().layerStack;
+            ArenaArrayInsert(stack.layers, stack.layerInsertIndex, layer);
+            stack.layerInsertIndex++;
+            layer->OnAttach();
+        }
+
+        void PushOverlay(Layer* overlay)
+        {
+            ASSERT(overlay);
+
+            LayerStack& stack = GetAppContext().layerStack;
+            ArenaArrayInsert(stack.layers, stack.layers.count, overlay);
+            overlay->OnAttach();
+        }
+
+        void PopLayer(Layer* layer)
+        {
+            ASSERT(layer);
+
+            LayerStack& stack = GetAppContext().layerStack;
+            for (size_t i = 0; i < stack.layerInsertIndex; i++)
+            {
+                if (stack.layers[i] == layer)
+                {
+                    layer->OnDetach();
+                    RemoveLayer(stack, layer);
+                    return;
+                }
+            }
+        }
+
+        void PopOverlay(Layer* overlay)
+        {
+            ASSERT(overlay);
+
+            LayerStack& stack = GetAppContext().layerStack;
+            for (size_t i = stack.layerInsertIndex; i < stack.layers.count; i++)
+            {
+                if (stack.layers[i] == overlay)
+                {
+                    overlay->OnDetach();
+                    RemoveLayer(stack, overlay);
+                    return;
+                }
+            }
+        }
         const Stats& GetStats() { return GetAppContext().appStats; }
         const ApplicationDesc& GetApplicationDesc() { return GetAppContext().applicationDesc; }
         float GetAverageFrameTimeSeconds() { return GetAppContext().averageFrameTime; }
@@ -270,7 +269,7 @@ namespace Core {
     }
 #endif // ENABLE_WINDOW_EVENTS
 
-    void ApplicationContext::Run()
+    void RunApplication(ApplicationContext& context)
     {
         CORE_PROFILE_FUNCTION();
 
@@ -285,31 +284,31 @@ namespace Core {
         
         double nextFrameTime = Application::GetTime();
 
-        while (running)
+        while (context.running)
         {
             CORE_PROFILE_FRAME();
             CORE_PROFILE_SCOPE("Core Loop");
 
-            ArenaClear(frameArena);
+            ArenaClear(context.frameArena);
             Profiler::BeginFrame();
 
             double time = Application::GetTime();
-            Timestep timestep = (float)time - lastFrameTime;
-            lastFrameTime = (float)time;
-            frameTimestamp = timestep;
+            Timestep timestep = (float)time - context.lastFrameTime;
+            context.lastFrameTime = (float)time;
+            context.frameTimestamp = timestep;
 
-            blockingEventsUntilNextFrame = false;
-            bool headlessDevice = applicationDesc.deviceDesc.headlessDevice;
-            bool minimized = windows.count != 0;
-            bool focused = windows.count == 0;
-            for (Window* window : windows)
+            context.blockingEventsUntilNextFrame = false;
+            bool headlessDevice = context.applicationDesc.deviceDesc.headlessDevice;
+            bool minimized = context.windows.count != 0;
+            bool focused = context.windows.count == 0;
+            for (Window* window : context.windows)
             {
                 if (!IsWindowMinimized(*window))
                     minimized = false;
                 if (IsWindowFocused(*window))
                     focused = true;
             }
-            bool paused = (applicationDesc.pauseOnMinimize && minimized) || (applicationDesc.pauseOnFocusLoss && !focused);
+            bool paused = (context.applicationDesc.pauseOnMinimize && minimized) || (context.applicationDesc.pauseOnFocusLoss && !focused);
 
             {
                 CORE_PROFILE_SCOPE("Frame Work");
@@ -321,17 +320,17 @@ namespace Core {
                     // jobs queued while these run wait for the next frame
                     size_t count = 0;
                     {
-                        LockGuard lock(mainThreadQueueMutex);
-                        const size_t queued = mainThreadQueue.count;
-                        count = queued < mainThreadMaxJobsPerFrame ? queued : mainThreadMaxJobsPerFrame;
+                        LockGuard lock(context.mainThreadQueueMutex);
+                        const size_t queued = context.mainThreadQueue.count;
+                        count = queued < context.mainThreadMaxJobsPerFrame ? queued : context.mainThreadMaxJobsPerFrame;
                     }
 
                     for (size_t i = 0; i < count; i++)
                     {
                         Jops::MainThreadJob job;
                         {
-                            LockGuard lock(mainThreadQueueMutex);
-                            if (!QueuePop(mainThreadQueue, job))
+                            LockGuard lock(context.mainThreadQueueMutex);
+                            if (!QueuePop(context.mainThreadQueue, job))
                                 break;
                         }
                         // without the lock, so the job can submit more
@@ -341,7 +340,7 @@ namespace Core {
 
                 if (!paused)
                 {
-                    for (Window* window : windows)
+                    for (Window* window : context.windows)
                     {
                         SwapChain* sc = window->swapChain;
                         if (!sc || IsWindowMinimized(*window))
@@ -356,31 +355,31 @@ namespace Core {
                         CORE_PROFILE_SCOPE("LayerStack OnBegin");
                         BUILTIN_PROFILE_CPU("OnBegin");
 
-                        for (size_t i = 0; i < layerStack.layers.count; i++)
-                            layerStack.layers[i]->OnBegin(timestep);
+                        for (size_t i = 0; i < context.layerStack.layers.count; i++)
+                            context.layerStack.layers[i]->OnBegin(timestep);
                     }
 
                     {
                         CORE_PROFILE_SCOPE("LayerStack OnUpdate");
                         BUILTIN_PROFILE_CPU("OnUpdate");
 
-                        for (size_t i = 0; i < layerStack.layers.count; i++)
-                            layerStack.layers[i]->OnUpdate(timestep);
+                        for (size_t i = 0; i < context.layerStack.layers.count; i++)
+                            context.layerStack.layers[i]->OnUpdate(timestep);
                     }
 
                     {
                         CORE_PROFILE_SCOPE("LayerStack OnEnd");
                         BUILTIN_PROFILE_CPU("OnEnd");
 
-                        for (size_t i = 0; i < layerStack.layers.count; i++)
-                            layerStack.layers[i]->OnEnd(timestep);
+                        for (size_t i = 0; i < context.layerStack.layers.count; i++)
+                            context.layerStack.layers[i]->OnEnd(timestep);
                     }
 
                     {
                         BUILTIN_PROFILE_CPU("Present");
 
                         // Present and resizing change the back buffers
-                        for (Window* window : windows)
+                        for (Window* window : context.windows)
                         {
                             if (!window->framebuffer)
                                 continue;
@@ -396,15 +395,15 @@ namespace Core {
                 }
 
                 if (!headlessDevice)
-                    UpdateWindowEvents(mainWindow);
+                    UpdateWindowEvents(context.mainWindow);
             }
 
-            if (!paused && applicationDesc.frameRateLimit > 0)
+            if (!paused && context.applicationDesc.frameRateLimit > 0)
             {
                 CORE_PROFILE_SCOPE_NC("Frame Sleep", 0x00FF00);
                 BUILTIN_PROFILE_CPU("Frame Sleep");
 
-                double targetDt = 1.0 / (double)applicationDesc.frameRateLimit;
+                double targetDt = 1.0 / (double)context.applicationDesc.frameRateLimit;
                 nextFrameTime += targetDt;
 
                 double now = Application::GetTime();
@@ -488,11 +487,11 @@ namespace Core {
 
     Random64::Random64() { OS::FillRandom(&id, sizeof(id)); }
 
-    void Timer::Reset() { start = Application::GetTime(); }
-    float Timer::ElapsedSeconds() const { return float(Application::GetTime() - start); }
-    float Timer::ElapsedMilliseconds() const { return float((Application::GetTime() - start) * 1e3); }
-    float Timer::ElapsedMicroseconds() const { return float((Application::GetTime() - start) * 1e6); }
-    float Timer::ElapsedNanoseconds() const { return float((Application::GetTime() - start) * 1e9); }
+    void Reset(Timer& timer) { timer.start = Application::GetTime(); }
+    float ElapsedSeconds(const Timer& timer) { return float(Application::GetTime() - timer.start); }
+    float ElapsedMilliseconds(const Timer& timer) { return float((Application::GetTime() - timer.start) * 1e3); }
+    float ElapsedMicroseconds(const Timer& timer) { return float((Application::GetTime() - timer.start) * 1e6); }
+    float ElapsedNanoseconds(const Timer& timer) { return float((Application::GetTime() - timer.start) * 1e9); }
 
     ApplicationContext::ApplicationContext(const ApplicationDesc& desc)
         : applicationDesc(desc)
@@ -621,7 +620,7 @@ namespace Core {
         }
 
         // layers still on the stack may come from a module, so delete them while the libraries are loaded
-        layerStack.Clear();
+        ClearLayers(layerStack);
 
         // shutdown and detach may have queued more work
         dropJobs();
@@ -947,6 +946,57 @@ namespace Core {
 
     namespace Modules {
 
+        SharedLib LoadLib(StringView filePath, bool decorations)
+        {
+            ArenaScope scratch(ScratchBegin());
+            const char* extension = decorations ? c_SharedLibExtension : "";
+            StringView finalPath = PushFormat(scratch, "%.*s%s", (int)filePath.size, filePath.data, extension);
+
+            SharedLib lib;
+            lib.handle = OpenLib(finalPath);
+            if (!lib.handle)
+            {
+                StringView error = GetLibError(scratch);
+                LOG_ERROR("SharedLib : Could not load library %.*s : %s", (int)finalPath.size, finalPath.data, error.data);
+            }
+            return lib;
+        }
+
+        void UnloadLib(SharedLib& lib)
+        {
+            if (lib.handle)
+            {
+                CloseLib(lib.handle);
+                lib.handle = nullptr;
+            }
+        }
+
+        bool IsLibLoaded(const SharedLib& lib)
+        {
+            return lib.handle != nullptr;
+        }
+
+        bool HasSymbol(const SharedLib& lib, StringView symbol) noexcept
+        {
+            return lib.handle && !StrEmpty(symbol) && GetSymbolAddress(lib.handle, symbol) != nullptr;
+        }
+
+        void* GetSymbol(const SharedLib& lib, StringView symbolName)
+        {
+            ASSERT(lib.handle, "Modules::GetSymbol failed : The dynamic library handle is null");
+
+            auto symbol = GetSymbolAddress(lib.handle, symbolName);
+
+            if (!symbol)
+            {
+                ArenaScope scratch(ScratchBegin());
+                StringView error = GetLibError(scratch);
+                LOG_ERROR("GetSymbol : Could not get symbol %.*s : %s", (int)symbolName.size, symbolName.data, error.data);
+            }
+
+            return symbol;
+        }
+
         bool LoadModule(StringView filePath)
         {
             CORE_PROFILE_FUNCTION();
@@ -968,9 +1018,9 @@ namespace Core {
 
             ModuleData* newModule = new ModuleData(filePath);
 
-            if (newModule->lib.IsLoaded())
+            if (IsLibLoaded(newModule->lib))
             {
-                auto func = newModule->lib.GetFunction<void()>("OnModuleLoaded");
+                auto func = GetFunction<void()>(newModule->lib, "OnModuleLoaded");
                 if (func)
                 {
                     func();
@@ -1005,7 +1055,7 @@ namespace Core {
             moduleData.shutDown = true;
 
             moduleData.shuttingDown = true;
-            if (auto func = moduleData.lib.GetFunction<void()>("OnModuleShutdown"))
+            if (auto func = GetFunction<void()>(moduleData.lib, "OnModuleShutdown"))
                 func();
             else
                 LOG_WARN("Module %s does not define an OnModuleShutdown function.", moduleData.name.data);

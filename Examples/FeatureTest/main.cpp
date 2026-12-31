@@ -729,19 +729,19 @@ static void TestEngine()
         {
             ArenaTemp temp = ArenaTempBegin(scratch);
             StringView copyOfSource = PushString(scratch, source);
-            watcher.Start(copyOfSource, false, OnFileChange, &state);
-            watcher.Stop();
+            fs::StartWatcher(watcher, copyOfSource, false, OnFileChange, &state);
+            fs::StopWatcher(watcher);
             ArenaTempEnd(temp);
             PushString(scratch, "overwrites the popped path, which the watcher must not point to");
         }
         Check("watcher stops right after start", true);
         Check("watcher keeps its own target", watcher.target == source);
 
-        watcher.Start(watcher.target, false, OnFileChange, &state);
+        fs::StartWatcher(watcher, watcher.target, false, OnFileChange, &state);
         Check("watcher restarts with its own target", watcher.target == source);
-        watcher.Stop();
+        fs::StopWatcher(watcher);
 
-        watcher.Start(source, false, OnFileChange, &state);
+        fs::StartWatcher(watcher, source, false, OnFileChange, &state);
         Core::OS::SleepSeconds(0.2); // the thread issues its first read
 
         StringView watched = PushPathJoin(scratch, source, "watched.txt");
@@ -761,7 +761,7 @@ static void TestEngine()
             ArenaTempEnd(temp);
         }
         Check("watcher reports overflow", WaitFor(&state.overflow));
-        watcher.Stop();
+        fs::StopWatcher(watcher);
     }
 
     Slice<StringView> names;

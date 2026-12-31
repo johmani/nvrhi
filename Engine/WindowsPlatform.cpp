@@ -1346,7 +1346,7 @@ static bool ReadEnvironment(Arena* arena, const wchar_t* name, StringView& value
     return true;
 }
 
-void* Core::Modules::SharedLib::Open(const char* path) noexcept
+void* Core::Modules::OpenLib(StringView path) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
@@ -1355,21 +1355,23 @@ void* Core::Modules::SharedLib::Open(const char* path) noexcept
     return LoadLibraryW(wide);
 }
 
-void* Core::Modules::SharedLib::GetSymbolAddress(void* handle, const char* name) noexcept
+void* Core::Modules::GetSymbolAddress(void* handle, StringView name) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
-    return (NativeSymbolType)GetProcAddress((NativeHandleType)handle, name);
+    ArenaScope scratch(ScratchBegin());
+    StringView cName = PushString(scratch, name);
+    return (NativeSymbolType)GetProcAddress((NativeHandleType)handle, cName.data);
 }
 
-void Core::Modules::SharedLib::Close(void* handle) noexcept
+void Core::Modules::CloseLib(void* handle) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
     FreeLibrary((NativeHandleType)handle);
 }
 
-StringView Core::Modules::SharedLib::GetError(Arena* arena) noexcept
+StringView Core::Modules::GetLibError(Arena* arena) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
@@ -1687,22 +1689,22 @@ bool Core::FileSystem::GetExecutableVersion(Arena* arena, StringView file, Strin
 
 Core::FileSystem::FileWatcher::~FileWatcher()
 {
-    Stop();
+    StopWatcher(*this);
 }
 
-void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree, Callback pCallback, void* pUserData)
+void Core::FileSystem::StartWatcher(FileWatcher& watcher, StringView pTarget, bool pWatchSubtree, FileWatcher::Callback pCallback, void* pUserData)
 {
     CORE_PROFILE_FUNCTION();
 
-    if (AtomicLoad(&running))
+    if (AtomicLoad(&watcher.running))
     {
-        LOG_ERROR("FileWatcher : is already watching : %s", target.data);
+        LOG_ERROR("FileWatcher : is already watching : %s", watcher.target.data);
         return;
     }
 
-    Stop(); // releases a watcher whose thread exited on its own
+    StopWatcher(watcher); // releases a watcher whose thread exited on its own
 
-    if (pTarget.size >= c_TargetCapacity)
+    if (pTarget.size >= FileWatcher::c_TargetCapacity)
     {
         LOG_ERROR("FileWatcher : path is too long: %llu bytes", (unsigned long long)pTarget.size);
         return;
@@ -1710,22 +1712,22 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 
     // pTarget may be the current target
     if (!StrEmpty(pTarget))
-        memmove(targetBuffer, pTarget.data, pTarget.size);
-    targetBuffer[pTarget.size] = 0;
-    target = StringView(targetBuffer, pTarget.size);
-    watchSubtree = pWatchSubtree;
-    callback = pCallback;
-    userData = pUserData;
+        memmove(watcher.targetBuffer, pTarget.data, pTarget.size);
+    watcher.targetBuffer[pTarget.size] = 0;
+    watcher.target = StringView(watcher.targetBuffer, pTarget.size);
+    watcher.watchSubtree = pWatchSubtree;
+    watcher.callback = pCallback;
+    watcher.userData = pUserData;
 
-    if (!Exists(target))
+    if (!Exists(watcher.target))
     {
-        LOG_ERROR("FileWatcher : does not exist: %s", target.data);
+        LOG_ERROR("FileWatcher : does not exist: %s", watcher.target.data);
         return;
     }
 
-    const bool isDir = IsDirectory(target);
+    const bool isDir = IsDirectory(watcher.target);
     ArenaScope scratch(ScratchBegin());
-    const wchar_t* dirW = PushWide(scratch, isDir ? target : PathParent(target));
+    const wchar_t* dirW = PushWide(scratch, isDir ? watcher.target : PathParent(watcher.target));
 
     HANDLE handle = CreateFileW(
         dirW,
@@ -1739,50 +1741,50 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 
     if (handle == INVALID_HANDLE_VALUE)
     {
-        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", target.data, GetLastError());
+        LOG_ERROR("FileWatcher : Failed to open: %s, error: %lu", watcher.target.data, GetLastError());
         return;
     }
 
-    dirHandle = handle;
+    watcher.dirHandle = handle;
 
     // manual reset: a stop signaled before the thread waits is not lost
-    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!stopEvent)
+    watcher.stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!watcher.stopEvent)
     {
         LOG_ERROR("FileWatcher : CreateEvent failed: %lu", GetLastError());
-        CloseHandle(dirHandle);
-        dirHandle = nullptr;
+        CloseHandle(watcher.dirHandle);
+        watcher.dirHandle = nullptr;
         return;
     }
 
-    AtomicStore(&running, 1);
-    ThreadStart(&thread, [](void* watcher) { ((FileWatcher*)watcher)->Watch(); }, this);
+    AtomicStore(&watcher.running, 1);
+    ThreadStart(&watcher.thread, [](void* data) { WatchLoop(*(FileWatcher*)data); }, &watcher);
 }
 
-void Core::FileSystem::FileWatcher::Watch()
+void Core::FileSystem::WatchLoop(FileWatcher& watcher)
 {
-    const bool isDir = IsDirectory(target);
-    const StringView directory = isDir ? target : PathParent(target);
+    const bool isDir = IsDirectory(watcher.target);
+    const StringView directory = isDir ? watcher.target : PathParent(watcher.target);
 
     OVERLAPPED overlapped = {};
     overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!overlapped.hEvent)
     {
         LOG_ERROR("FileWatcher : CreateEvent failed: %lu", GetLastError());
-        AtomicStore(&running, 0);
+        AtomicStore(&watcher.running, 0);
         return;
     }
 
     alignas(DWORD) BYTE buffer[8192];
-    const HANDLE events[] = { stopEvent, overlapped.hEvent };
+    const HANDLE events[] = { watcher.stopEvent, overlapped.hEvent };
 
     while (true)
     {
         BOOL success = ReadDirectoryChangesW(
-            dirHandle,
+            watcher.dirHandle,
             buffer,
             sizeof(buffer),
-            watchSubtree,
+            watcher.watchSubtree,
             FILE_NOTIFY_CHANGE_FILE_NAME |
             FILE_NOTIFY_CHANGE_DIR_NAME |
             FILE_NOTIFY_CHANGE_ATTRIBUTES |
@@ -1805,20 +1807,20 @@ void Core::FileSystem::FileWatcher::Watch()
         if (signaled != WAIT_OBJECT_0 + 1)
         {
             // the read must finish before buffer and overlapped go out of scope
-            CancelIoEx(dirHandle, &overlapped);
-            GetOverlappedResult(dirHandle, &overlapped, &bytesReturned, TRUE);
+            CancelIoEx(watcher.dirHandle, &overlapped);
+            GetOverlappedResult(watcher.dirHandle, &overlapped, &bytesReturned, TRUE);
             break;
         }
 
         DWORD error = ERROR_SUCCESS;
-        if (!GetOverlappedResult(dirHandle, &overlapped, &bytesReturned, FALSE))
+        if (!GetOverlappedResult(watcher.dirHandle, &overlapped, &bytesReturned, FALSE))
             error = GetLastError();
 
         // too many changes for the buffer: it holds nothing to read
         if (error == ERROR_NOTIFY_ENUM_DIR || (error == ERROR_SUCCESS && bytesReturned == 0))
         {
-            LOG_WARN("FileWatcher : changes lost for: %s", target.data);
-            callback(target, FileWatcherEvent_Overflow, userData);
+            LOG_WARN("FileWatcher : changes lost for: %s", watcher.target.data);
+            watcher.callback(watcher.target, FileWatcherEvent_Overflow, watcher.userData);
             continue;
         }
 
@@ -1838,8 +1840,8 @@ void Core::FileSystem::FileWatcher::Watch()
             StringView changedPath = PushPathJoin(scratch, directory, name);
             auto event = static_cast<FileWatcherEvent>(fni->Action);
 
-            if ((isDir || PathFileName(changedPath) == PathFileName(target)))
-                callback(changedPath, event, userData);
+            if ((isDir || PathFileName(changedPath) == PathFileName(watcher.target)))
+                watcher.callback(changedPath, event, watcher.userData);
 
             if (fni->NextEntryOffset == 0) 
                 break;
@@ -1850,27 +1852,27 @@ void Core::FileSystem::FileWatcher::Watch()
     }
 
     CloseHandle(overlapped.hEvent);
-    AtomicStore(&running, 0);
+    AtomicStore(&watcher.running, 0);
 }
 
-void Core::FileSystem::FileWatcher::Stop()
+void Core::FileSystem::StopWatcher(FileWatcher& watcher)
 {
     CORE_PROFILE_FUNCTION();
 
-    if (!thread.handle)
+    if (!watcher.thread.handle)
         return;
 
-    SetEvent(stopEvent);
-    ThreadJoin(&thread);
+    SetEvent(watcher.stopEvent);
+    ThreadJoin(&watcher.thread);
 
-    CloseHandle(stopEvent);
-    CloseHandle(dirHandle);
+    CloseHandle(watcher.stopEvent);
+    CloseHandle(watcher.dirHandle);
 
-    callback = nullptr;
-    userData = nullptr;
-    watchSubtree = false;
-    dirHandle = nullptr;
-    stopEvent = nullptr;
+    watcher.callback = nullptr;
+    watcher.userData = nullptr;
+    watcher.watchSubtree = false;
+    watcher.dirHandle = nullptr;
+    watcher.stopEvent = nullptr;
 }
 
 

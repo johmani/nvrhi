@@ -46,41 +46,45 @@ namespace Core {
 
         inline Timestep(float time = 0.0f) : time(time) {}
         inline operator float() const { return time; }
-        inline float Seconds() const { return time; }
-        inline float Milliseconds() const { return time * 1000.0f; }
     };
+
+    inline float Seconds(Timestep ts) { return ts.time; }
+    inline float Milliseconds(Timestep ts) { return ts.time * 1000.0f; }
 
     struct Timer
     {
         double start;
 
-        inline Timer() { Reset(); }
-        CORE_API void Reset();
-        CORE_API float ElapsedSeconds() const;
-        CORE_API float ElapsedMilliseconds() const;
-        CORE_API float ElapsedMicroseconds() const;
-        CORE_API float ElapsedNanoseconds() const;
+        inline Timer();
     };
 
-    struct Random
-    {
-        CORE_API static bool Bool();
-        CORE_API static int Int();
-        CORE_API static int Int(int min, int max);
-        CORE_API static uint32 Uint();
-        CORE_API static uint32 Uint(uint32 min, uint32 max);
-        CORE_API static uint64 Uint64();
+    CORE_API void Reset(Timer& timer);
+    CORE_API float ElapsedSeconds(const Timer& timer);
+    CORE_API float ElapsedMilliseconds(const Timer& timer);
+    CORE_API float ElapsedMicroseconds(const Timer& timer);
+    CORE_API float ElapsedNanoseconds(const Timer& timer);
+
+    inline Timer::Timer() { Reset(*this); }
+
+    namespace Random {
+
+        CORE_API bool Bool();
+        CORE_API int Int();
+        CORE_API int Int(int min, int max);
+        CORE_API uint32 Uint();
+        CORE_API uint32 Uint(uint32 min, uint32 max);
+        CORE_API uint64 Uint64();
 
         // Float ranges (0.0f, 1.0)
-        CORE_API static float Float();
-        CORE_API static float Float(float min, float max);
+        CORE_API float Float();
+        CORE_API float Float(float min, float max);
 
         // Float ranges (0.0f, 1.0)
-        CORE_API static double Double();
-        CORE_API static double Double(double min, double max);
+        CORE_API double Double();
+        CORE_API double Double(double min, double max);
 
-        CORE_API static PCG32& GetGenerator();
-    };
+        CORE_API PCG32& GetGenerator();
+    }
 
     struct Random64
     {
@@ -659,69 +663,35 @@ namespace Core {
 
         struct SharedLib
         {
-            void* handle{ nullptr };
-
-            SharedLib(const SharedLib&) = delete;
-            SharedLib& operator=(const SharedLib&) = delete;
-
-            SharedLib(SharedLib&& other) noexcept : handle(other.handle) { other.handle = nullptr; }
-            SharedLib& operator=(SharedLib&& other) noexcept { if (this != &other) ::swap(handle, other.handle); return *this; }
-
-            explicit SharedLib(StringView filePath, bool decorations = false)
-            {
-                ArenaScope scratch(ScratchBegin());
-                const char* extension = decorations ? c_SharedLibExtension : "";
-                StringView finalPath = PushFormat(scratch, "%.*s%s", (int)filePath.size, filePath.data, extension);
-
-                handle = Open(finalPath.data);
-                if (!handle)
-                {
-                    StringView error = GetError(scratch);
-                    LOG_ERROR("SharedLib : Could not load library %s : %s", finalPath.data, error.data);
-                }
-            }
-
-            ~SharedLib() { if (handle) Close(handle); }
-
-            bool IsLoaded() { return handle != nullptr; }
-            bool HasSymbol(const char* symbol) const noexcept { return handle && symbol && *symbol && GetSymbolAddress(handle, symbol) != nullptr; }
-
-            template <typename T>
-            T& GetVariable(const char* symbolName) const { return *reinterpret_cast<T*>(GetSymbol(symbolName)); }
-            void* GetSymbol(const char* symbolName) const
-            {
-                ASSERT(handle, "Modules::SharedLib::GetSymbol failed : The dynamic library handle is null");
-
-                auto symbol = GetSymbolAddress(handle, symbolName);
-
-                if (!symbol)
-                {
-                    ArenaScope scratch(ScratchBegin());
-                    StringView error = GetError(scratch);
-                    LOG_ERROR("SharedLib::GetSymbol : Could not get symbol %s : %s", symbolName, error.data);
-                }
-
-                return symbol;
-            }
-
-            template <typename T>
-            T* GetFunction(const char* symbolName) const
-            {
-#           if (defined(__GNUC__) && __GNUC__ >= 8)
-#               pragma GCC diagnostic push
-#               pragma GCC diagnostic ignored "-Wcast-function-type"
-#           endif
-                return reinterpret_cast<T*>(GetSymbol(symbolName));
-#           if (defined(__GNUC__) && __GNUC__ >= 8)
-#               pragma GCC diagnostic pop
-#           endif
-            }
-
-            static void* Open(const char* path) noexcept;
-            static void* GetSymbolAddress(void* handle, const char* name) noexcept;
-            static void Close(void* handle) noexcept;
-            static StringView GetError(Arena* arena) noexcept;
+            void* handle = nullptr;
         };
+
+        void* OpenLib(StringView path) noexcept;
+        void* GetSymbolAddress(void* handle, StringView name) noexcept;
+        void CloseLib(void* handle) noexcept;
+        StringView GetLibError(Arena* arena) noexcept;
+
+        CORE_API SharedLib LoadLib(StringView filePath, bool decorations = false);
+        CORE_API void UnloadLib(SharedLib& lib);
+        CORE_API bool IsLibLoaded(const SharedLib& lib);
+        CORE_API bool HasSymbol(const SharedLib& lib, StringView symbol) noexcept;
+        CORE_API void* GetSymbol(const SharedLib& lib, StringView symbolName);
+
+        template <typename T>
+        inline T& GetVariable(const SharedLib& lib, StringView symbolName) { return *reinterpret_cast<T*>(GetSymbol(lib, symbolName)); }
+
+        template <typename T>
+        inline T* GetFunction(const SharedLib& lib, StringView symbolName)
+        {
+#       if (defined(__GNUC__) && __GNUC__ >= 8)
+#           pragma GCC diagnostic push
+#           pragma GCC diagnostic ignored "-Wcast-function-type"
+#       endif
+            return reinterpret_cast<T*>(GetSymbol(lib, symbolName));
+#       if (defined(__GNUC__) && __GNUC__ >= 8)
+#           pragma GCC diagnostic pop
+#       endif
+        }
 
         using ModuleHandle = uint64;
 
@@ -738,10 +708,10 @@ namespace Core {
 
             ModuleData() = delete;
             ModuleData(StringView filePath)
-                : arena(ArenaAlloc({ .name = "module" })), name(PushString(arena, PathStem(filePath))), lib(filePath), loadOrder(s_CurrentLoadOrder++) {}
+                : arena(ArenaAlloc({ .name = "module" })), name(PushString(arena, PathStem(filePath))), lib(LoadLib(filePath)), loadOrder(s_CurrentLoadOrder++) {}
             ModuleData(const ModuleData&) = delete;
             ModuleData& operator=(const ModuleData&) = delete;
-            ~ModuleData() { ArenaRelease(arena); }
+            ~ModuleData() { UnloadLib(lib); ArenaRelease(arena); }
         };
 
         CORE_API bool LoadModule(StringView filePath);
@@ -854,15 +824,6 @@ namespace Core {
     struct LayerStack
     {
         LayerStack() = default;
-        CORE_API void Clear();
-
-        void PushLayer(Layer* layer);
-        void PushOverlay(Layer* overlay);
-
-        void PopLayer(Layer* layer);
-        void PopOverlay(Layer* overlay);
-
-        void Remove(Layer* layer); // without OnDetach
 
         ArenaArray<Layer*> layers; // loop by index, a layer may push or pop from its callbacks
         uint32 layerInsertIndex = 0;
@@ -968,9 +929,9 @@ namespace Core {
 
         CORE_API ApplicationContext(const ApplicationDesc& desc);
         CORE_API ~ApplicationContext();
-        CORE_API void Run();
     };
 
+    CORE_API void RunApplication(ApplicationContext& context);
     CORE_API ApplicationContext& GetAppContext();
 
     namespace Application {
@@ -1103,11 +1064,11 @@ namespace Core {
             FileWatcher(const FileWatcher&) = delete;
             FileWatcher& operator=(const FileWatcher&) = delete;
             CORE_API ~FileWatcher();
-
-            CORE_API void Start(StringView target, bool watchSubtree, Callback callback, void* userData);
-            CORE_API void Stop();
-            void Watch(); // thread body
         };
+
+        CORE_API void StartWatcher(FileWatcher& watcher, StringView target, bool watchSubtree, FileWatcher::Callback callback, void* userData);
+        CORE_API void StopWatcher(FileWatcher& watcher);
+        void WatchLoop(FileWatcher& watcher); // thread body
 
         enum PathType
         {

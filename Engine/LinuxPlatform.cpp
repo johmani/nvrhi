@@ -20,26 +20,30 @@
 using NativeHandleType = void*;
 using NativeSymbolType = void*;
 
-void* Core::Modules::SharedLib::Open(const char* path) noexcept
+void* Core::Modules::OpenLib(StringView path) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
-    return dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    ArenaScope scratch(ScratchBegin());
+    StringView cPath = PushString(scratch, path);
+    return dlopen(cPath.data, RTLD_NOW | RTLD_LOCAL);
 }
 
-void* Core::Modules::SharedLib::GetSymbolAddress(void* handle, const char* name) noexcept
+void* Core::Modules::GetSymbolAddress(void* handle, StringView name) noexcept
 {
-    return dlsym((NativeHandleType)handle, name);
+    ArenaScope scratch(ScratchBegin());
+    StringView cName = PushString(scratch, name);
+    return dlsym((NativeHandleType)handle, cName.data);
 }
 
-void Core::Modules::SharedLib::Close(void* handle) noexcept
+void Core::Modules::CloseLib(void* handle) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
     dlclose((NativeHandleType)handle);
 }
 
-StringView Core::Modules::SharedLib::GetError(Arena* arena) noexcept
+StringView Core::Modules::GetLibError(Arena* arena) noexcept
 {
     CORE_PROFILE_FUNCTION();
 
@@ -364,12 +368,12 @@ Core::FileSystem::FileWatcher::~FileWatcher()
     NOT_YET_IMPLEMENTED();
 }
 
-void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree, Callback pCallback, void* pUserData)
+void Core::FileSystem::StartWatcher(FileWatcher& watcher, StringView pTarget, bool pWatchSubtree, FileWatcher::Callback pCallback, void* pUserData)
 {
     NOT_YET_IMPLEMENTED();
 }
 
-void Core::FileSystem::FileWatcher::Stop()
+void Core::FileSystem::StopWatcher(FileWatcher& watcher)
 {
     NOT_YET_IMPLEMENTED();
 }

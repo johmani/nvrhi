@@ -186,7 +186,7 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 - Optional / undecided: `Mutex` using `SRWLOCK` on Windows; high-resolution waitable timer for frame limiter.
 
 ### Struct methods → free functions
-Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
+Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
 
 | File | Struct | Methods | Status |
 |---|---|---|---|
@@ -211,15 +211,15 @@ Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, 
 | `include/nvrhi/nvrhi.h` | `BindingLayoutDesc` | `SetRegisterSpaceAndDescriptorSet` | pending |
 | `include/nvrhi/nvrhi.h` | `BindingSetItem` | `None`, `Texture_SRV`, `Texture_UAV`, `ConstantBuffer`, `Sampler`, etc. (15 factories) | pending |
 | `include/nvrhi/nvrhi.h` | `ShaderTableDesc` | `EnableCaching` | pending |
-| `Engine/Core.h` | `Timestep` | `Seconds`, `Milliseconds` | pending |
-| `Engine/Core.h` | `Timer` | `Reset`, `ElapsedSeconds`, `ElapsedMilliseconds`, `ElapsedMicroseconds`, `ElapsedNanoseconds` | pending |
-| `Engine/Core.h` | `Random` / `Random64` | `Bool`, `Int`, `Uint`, `Uint64`, `Float`, `Double`, `GetGenerator` | pending |
+| `Engine/Core.h` | `Timestep` | `Seconds`, `Milliseconds` | done |
+| `Engine/Core.h` | `Timer` | `Reset`, `ElapsedSeconds`, `ElapsedMilliseconds`, `ElapsedMicroseconds`, `ElapsedNanoseconds` | done |
+| `Engine/Core.h` | `Random` / `Random64` | `struct Random` → `namespace Random` (`Random64` keeps only ctors/operator/friend) | done |
 | `Engine/Core.h` | `Buffer` | `Copy`, `Allocate`, `Release`, `As` | pending |
 | `Engine/Core.h` | `Image` | `SaveAsPNG`, `SaveAsJPG`, `SaveAsBMP`, `IsValid`, `GetWidth`, `GetHeight`, `GetChannels`, etc. | pending |
-| `Engine/Core.h` | `SharedLib` | `IsLoaded`, `HasSymbol`, `GetVariable`, `GetSymbol`, `GetFunction`, `Open`, `Close`, `GetSymbolAddress` | pending |
-| `Engine/Core.h` | `LayerStack` | `Clear`, `PushLayer`, `PushOverlay`, `PopLayer`, `PopOverlay`, `Remove` | pending |
-| `Engine/Core.h` | `FileWatcher` | `Start`, `Stop`, `Watch` | pending |
-| `Engine/Core.h` | `ApplicationContext` | `Run` | pending |
+| `Engine/Core.h` | `SharedLib` | `IsLibLoaded`, `HasSymbol`, `GetVariable`, `GetSymbol`, `GetFunction`, `OpenLib`, `CloseLib`, `GetSymbolAddress`, `GetLibError` | done |
+| `Engine/Core.h` | `LayerStack` | Inlined into `Application::*` and `~ApplicationContext()`; `static RemoveLayer` in `Core.cpp` | done |
+| `Engine/Core.h` | `FileWatcher` | `StartWatcher`, `StopWatcher`, `WatchLoop` | done |
+| `Engine/Core.h` | `ApplicationContext` | `RunApplication` | done |
 | `Engine/Core.h` | `SwapChain`, `DeviceManager`, `Layer` | Virtual interfaces (separate de-virtualization step) | pending |
 
 ## 8. Open limits & risks
