@@ -207,6 +207,89 @@ def apply_edits(edits, dry_run=True):
     print(f"\n[{mode}] Total edits: {total}")
 
 
+def _strip_m_prefix(name):
+    rest = name[2:]
+    if not rest:
+        return name
+    return rest[0].lower() + rest[1:]
+
+
+def cmd_strip_m_prefix(parsed, opts):
+    target_hdrs = None
+    if opts.header:
+        target_hdrs = {os.path.normcase(os.path.abspath(os.path.join(ROOT, h))) for h in opts.header}
+
+    # Phase 1: discover all (owner, field_name) pairs starting with m_
+    fields = {}
+    for _, tu in parsed:
+        for c in iter_repo_cursors(tu.cursor):
+            if c.kind != ci.CursorKind.FIELD_DECL:
+                continue
+            name = c.spelling
+            if not name.startswith("m_") or len(name) <= 2:
+                continue
+            if target_hdrs is not None:
+                loc_file = os.path.normcase(os.path.abspath(c.location.file.name)) if c.location.file else ""
+                if loc_file not in target_hdrs:
+                    continue
+            parent = c.semantic_parent.spelling if c.semantic_parent else None
+            if not parent:
+                continue
+            fields[(parent, name)] = _strip_m_prefix(name)
+
+    print(f"\n=== m_ fields to rename ({len(fields)}) ===")
+    for (owner, old), new in sorted(fields.items()):
+        print(f"  {owner}::{old} -> {new}")
+
+    # Phase 2: collect edits for FIELD_DECL, MEMBER_REF_EXPR, and MEMBER_REF
+    edits = {}
+    seen_locs = set()
+    file_cache = {}
+
+    def get_bytes(path):
+        if path not in file_cache:
+            with open(path, "rb") as f:
+                file_cache[path] = f.read()
+        return file_cache[path]
+
+    for _, tu in parsed:
+        for c in iter_repo_cursors(tu.cursor):
+            name = c.spelling
+            if not name.startswith("m_"):
+                continue
+            owner = None
+            if c.kind == ci.CursorKind.FIELD_DECL:
+                owner = c.semantic_parent.spelling if c.semantic_parent else None
+            elif c.kind in (ci.CursorKind.MEMBER_REF_EXPR, ci.CursorKind.MEMBER_REF):
+                owner = get_owner_name(c)
+            else:
+                continue
+            new_name = fields.get((owner, name))
+            if not new_name:
+                continue
+
+            loc = c.location
+            abs_path = os.path.abspath(loc.file.name)
+            key = (abs_path, loc.offset)
+            if key in seen_locs:
+                continue
+            seen_locs.add(key)
+
+            data = get_bytes(abs_path)
+            span = None
+            for tok in reversed(list(c.get_tokens())):
+                if tok.spelling == name:
+                    span = (tok.extent.start.offset, tok.extent.end.offset)
+                    break
+            if span is None:
+                span = find_member_token_span(data, loc.offset, name)
+            if span is not None:
+                edits.setdefault(abs_path, set()).add((span[0], span[1], new_name))
+
+    apply_edits(edits, dry_run=not opts.apply)
+    return 0
+
+
 def cmd_check(parsed, _opts):
     return 0
 
@@ -713,6 +796,10 @@ def main():
     p_pm.add_argument("--map", action="append", help="Custom override old=new (repeatable).")
     p_pm.add_argument("--apply", action="store_true")
 
+    p_sm = sub.add_parser("strip-m-prefix", help="Rename m_* fields to camelBack without m_ prefix.")
+    p_sm.add_argument("--header", action="append", help="Restrict discovery to declarations in these header(s).")
+    p_sm.add_argument("--apply", action="store_true")
+
     p_rns = sub.add_parser("rename-namespaces", help="Token-safe rename of namespace declarations and qualifiers.")
     p_rns.add_argument("--map", action="append", required=True, help="Mapping old=new (repeatable).")
     p_rns.add_argument("--global-prefix", action="append", help="old=file where old:: becomes ::new:: (repeatable).")
@@ -741,6 +828,8 @@ def main():
         return cmd_unscope_enum(parsed, opts)
     if opts.command == "pascal-funcs":
         return cmd_pascal_funcs(parsed, opts)
+    if opts.command == "strip-m-prefix":
+        return cmd_strip_m_prefix(parsed, opts)
     if opts.command == "pascal-methods":
         return cmd_pascal_methods(parsed, opts)
     return 1
