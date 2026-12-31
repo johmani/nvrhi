@@ -12,8 +12,8 @@
 
 struct Tiny2DLayer : Core::Layer
 {
-    nvrhi::DeviceHandle device;
-    nvrhi::CommandListHandle commandList;
+    RHI::DeviceHandle device;
+    RHI::CommandListHandle commandList;
     Tiny2D::ViewHandle view = nullptr;
     OrbitCamera orbitCamera;
     FlyCamera flyCamera;
@@ -21,8 +21,8 @@ struct Tiny2DLayer : Core::Layer
 
     void OnAttach() override
     {
-        device = Core::RHI::GetDevice();
-        commandList = nvrhi::createCommandList(device);
+        device = Core::GPU::GetDevice();
+        commandList = RHI::CreateCommandList(device);
         Tiny2D::Init(device);
 
         const Core::Window& window = Core::Application::GetWindow();
@@ -137,13 +137,13 @@ struct Tiny2DLayer : Core::Layer
                 orbitCamera.Focus({ 0.0f, 0.5f, 0.0f }, 12.0f);
         }
 
-        nvrhi::Framebuffer* target = window.framebuffer;
+        RHI::Framebuffer* target = window.framebuffer;
         if (!target)
             return;
 
-        const nvrhi::FramebufferDesc& targetDesc = nvrhi::getDesc(target);
-        nvrhi::Texture* backBuffer = targetDesc.colorAttachments[0].texture;
-        const nvrhi::TextureDesc& backBufferDesc = nvrhi::getDesc(backBuffer);
+        const RHI::FramebufferDesc& targetDesc = RHI::GetDesc(target);
+        RHI::Texture* backBuffer = targetDesc.colorAttachments[0].texture;
+        const RHI::TextureDesc& backBufferDesc = RHI::GetDesc(backBuffer);
 
         if (useFlyCamera)
         {
@@ -163,14 +163,14 @@ struct Tiny2DLayer : Core::Layer
         viewDesc.viewSize = { (int)backBufferDesc.width, (int)backBufferDesc.height };
         viewDesc.renderTargetColorFormat = backBufferDesc.format;
 
-        nvrhi::open(commandList);
+        RHI::Open(commandList);
         Tiny2D::BeginScene(view, commandList, viewDesc);
         DrawScene(time);
         Tiny2D::EndScene();
-        nvrhi::Texture* color = Tiny2D::GetColorTarget(view);
-        nvrhi::copyTexture(commandList, backBuffer, nvrhi::TextureSlice(), color, nvrhi::TextureSlice());
-        nvrhi::close(commandList);
-        nvrhi::executeCommandList(device, commandList.Get());
+        RHI::Texture* color = Tiny2D::GetColorTarget(view);
+        RHI::CopyTexture(commandList, backBuffer, RHI::TextureSlice(), color, RHI::TextureSlice());
+        RHI::Close(commandList);
+        RHI::ExecuteCommandList(device, commandList.Get());
     }
 };
 

@@ -27,10 +27,10 @@
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
-namespace nvrhi
+namespace RHI
 {
 
-    FramebufferHandle createFramebuffer(Device* device, const FramebufferDesc& desc)
+    FramebufferHandle CreateFramebuffer(Device* device, const FramebufferDesc& desc)
     {
         Framebuffer *ret = new Framebuffer();
         ret->desc = desc;
@@ -38,11 +38,11 @@ namespace nvrhi
         
         for(auto colorAttachment : desc.colorAttachments)
         {
-            ASSERT(colorAttachment.valid());
+            ASSERT(colorAttachment.Valid());
             ret->RTVs.push_back(device->getRTVForAttachment(colorAttachment));
         }
 
-        if (desc.depthAttachment.valid())
+        if (desc.depthAttachment.Valid())
         {
             ret->DSV = device->getDSVForAttachment(desc.depthAttachment);
         }
@@ -50,7 +50,7 @@ namespace nvrhi
         return FramebufferHandle::Create(ret);
     }
 
-    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, const FramebufferInfo& fbinfo)
+    GraphicsPipelineHandle CreateGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, const FramebufferInfo& fbinfo)
     {
         const RenderState& renderState = desc.renderState;
 
@@ -64,13 +64,13 @@ namespace nvrhi
         pso->desc = desc;
         pso->framebufferInfo = fbinfo;
 
-        pso->primitiveTopology = d3d11::convertPrimType(desc.primType, desc.patchControlPoints);
+        pso->primitiveTopology = D3D11::convertPrimType(desc.primType, desc.patchControlPoints);
         pso->inputLayout = desc.inputLayout.Get();
 
         pso->pRS = device->getRasterizerState(renderState.rasterState);
         pso->pBlendState = device->getBlendState(renderState.blendState);
         pso->pDepthStencilState = device->getDepthStencilState(renderState.depthStencilState);
-        pso->requiresBlendFactor = renderState.blendState.usesConstantColor(uint32(pso->framebufferInfo.colorFormats.size));
+        pso->requiresBlendFactor = renderState.blendState.UsesConstantColor(uint32(pso->framebufferInfo.colorFormats.size));
         
         pso->shaderMask = ShaderType_None;
 
@@ -107,8 +107,8 @@ namespace nvrhi
         if (!fb)
             return nullptr;
             
-        const FramebufferInfoEx& framebufferInfo = getFramebufferInfo(fb);
-        return createGraphicsPipeline(device, desc, framebufferInfo);
+        const FramebufferInfoEx& framebufferInfo = GetFramebufferInfo(fb);
+        return CreateGraphicsPipeline(device, desc, framebufferInfo);
     }
 
     void CommandList::bindGraphicsPipeline(const GraphicsPipeline* pso) const
@@ -125,9 +125,9 @@ namespace nvrhi
         m_Context.immediateContext->PSSetShader(pso->pPS, nullptr, 0);
     }
 
-    static d3d11::DX11_ViewportState convertViewportState(const ViewportState& vpState)
+    static D3D11::DX11_ViewportState convertViewportState(const ViewportState& vpState)
     {
-        d3d11::DX11_ViewportState ret;
+        D3D11::DX11_ViewportState ret;
 
         ret.numViewports = UINT(vpState.viewports.size);
         for (size_t rt = 0; rt < vpState.viewports.size; rt++)
@@ -152,7 +152,7 @@ namespace nvrhi
         return ret;
     }
 
-    void setGraphicsState(CommandList* commandList, const GraphicsState& state)
+    void SetGraphicsState(CommandList* commandList, const GraphicsState& state)
     {
         GraphicsPipeline* pipeline = state.pipeline;
         Framebuffer* framebuffer = state.framebuffer;
@@ -163,7 +163,7 @@ namespace nvrhi
             // Unbind everything to be sure, and to avoid checking the binding sets against each other. 
             // This only happens on switches between compute and graphics modes.
 
-            clearState(commandList);
+            ClearState(commandList);
         }
 
         const bool updateFramebuffer = !commandList->m_CurrentGraphicsStateValid || commandList->m_CurrentFramebuffer != state.framebuffer;
@@ -260,7 +260,7 @@ namespace nvrhi
 
         if (updateViewports)
         {
-            d3d11::DX11_ViewportState vpState = convertViewportState(state.viewport);
+            D3D11::DX11_ViewportState vpState = convertViewportState(state.viewport);
 
             if (vpState.numViewports)
             {
@@ -372,17 +372,17 @@ namespace nvrhi
         }
     }
 
-    void draw(CommandList* commandList, const DrawArguments& args)
+    void Draw(CommandList* commandList, const DrawArguments& args)
     {
         commandList->m_Context.immediateContext->DrawInstanced(args.vertexCount, args.instanceCount, args.startVertexLocation, args.startInstanceLocation);
     }
 
-    void drawIndexed(CommandList* commandList, const DrawArguments& args)
+    void DrawIndexed(CommandList* commandList, const DrawArguments& args)
     {
         commandList->m_Context.immediateContext->DrawIndexedInstanced(args.vertexCount, args.instanceCount, args.startIndexLocation, args.startVertexLocation, args.startInstanceLocation);
     }
 
-    void drawIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount)
+    void DrawIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount)
     {
         Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
         
@@ -397,7 +397,7 @@ namespace nvrhi
         }
     }
 
-    void drawIndexedIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount)
+    void DrawIndexedIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount)
     {
         Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
 
@@ -412,11 +412,11 @@ namespace nvrhi
         }
     }
 
-    void drawIndexedIndirectCount(CommandList* commandList, uint32 paramOffsetBytes, uint32 countOffsetBytes, uint32 maxDrawCount)
+    void DrawIndexedIndirectCount(CommandList* commandList, uint32 paramOffsetBytes, uint32 countOffsetBytes, uint32 maxDrawCount)
     {
         (void)countOffsetBytes;
         // D3D11 doesn't support count buffers - fall back to default drawIndexedIndirect behavior
-        drawIndexedIndirect(commandList, paramOffsetBytes, maxDrawCount);
+        DrawIndexedIndirect(commandList, paramOffsetBytes, maxDrawCount);
     }
 
     ID3D11BlendState* Device::getBlendState(const BlendState& blendState)
@@ -453,12 +453,12 @@ namespace nvrhi
             D3D11_RENDER_TARGET_BLEND_DESC& dst = desc11New.RenderTarget[i];
 
             dst.BlendEnable = src.blendEnable ? TRUE : FALSE;
-            dst.SrcBlend = d3d11::convertBlendValue(src.srcBlend);
-            dst.DestBlend = d3d11::convertBlendValue(src.destBlend);
-            dst.BlendOp = d3d11::convertBlendOp(src.blendOp);
-            dst.SrcBlendAlpha = d3d11::convertBlendValue(src.srcBlendAlpha);
-            dst.DestBlendAlpha = d3d11::convertBlendValue(src.destBlendAlpha);
-            dst.BlendOpAlpha = d3d11::convertBlendOp(src.blendOpAlpha);
+            dst.SrcBlend = D3D11::convertBlendValue(src.srcBlend);
+            dst.DestBlend = D3D11::convertBlendValue(src.destBlend);
+            dst.BlendOp = D3D11::convertBlendOp(src.blendOp);
+            dst.SrcBlendAlpha = D3D11::convertBlendValue(src.srcBlendAlpha);
+            dst.DestBlendAlpha = D3D11::convertBlendValue(src.destBlendAlpha);
+            dst.BlendOpAlpha = D3D11::convertBlendOp(src.blendOpAlpha);
             dst.RenderTargetWriteMask = (UINT8)src.colorWriteMask;
         }
 
@@ -500,18 +500,18 @@ namespace nvrhi
         D3D11_DEPTH_STENCIL_DESC desc11New;
         desc11New.DepthEnable = depthState.depthTestEnable ? TRUE : FALSE;
         desc11New.DepthWriteMask = depthState.depthWriteEnable ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
-        desc11New.DepthFunc = d3d11::convertComparisonFunc(depthState.depthFunc);
+        desc11New.DepthFunc = D3D11::convertComparisonFunc(depthState.depthFunc);
         desc11New.StencilEnable = depthState.stencilEnable ? TRUE : FALSE;
         desc11New.StencilReadMask = (UINT8)depthState.stencilReadMask;
         desc11New.StencilWriteMask = (UINT8)depthState.stencilWriteMask;
-        desc11New.FrontFace.StencilFailOp = d3d11::convertStencilOp(depthState.frontFaceStencil.failOp);
-        desc11New.FrontFace.StencilDepthFailOp = d3d11::convertStencilOp(depthState.frontFaceStencil.depthFailOp);
-        desc11New.FrontFace.StencilPassOp = d3d11::convertStencilOp(depthState.frontFaceStencil.passOp);
-        desc11New.FrontFace.StencilFunc = d3d11::convertComparisonFunc(depthState.frontFaceStencil.stencilFunc);
-        desc11New.BackFace.StencilFailOp = d3d11::convertStencilOp(depthState.backFaceStencil.failOp);
-        desc11New.BackFace.StencilDepthFailOp = d3d11::convertStencilOp(depthState.backFaceStencil.depthFailOp);
-        desc11New.BackFace.StencilPassOp = d3d11::convertStencilOp(depthState.backFaceStencil.passOp);
-        desc11New.BackFace.StencilFunc = d3d11::convertComparisonFunc(depthState.backFaceStencil.stencilFunc);
+        desc11New.FrontFace.StencilFailOp = D3D11::convertStencilOp(depthState.frontFaceStencil.failOp);
+        desc11New.FrontFace.StencilDepthFailOp = D3D11::convertStencilOp(depthState.frontFaceStencil.depthFailOp);
+        desc11New.FrontFace.StencilPassOp = D3D11::convertStencilOp(depthState.frontFaceStencil.passOp);
+        desc11New.FrontFace.StencilFunc = D3D11::convertComparisonFunc(depthState.frontFaceStencil.stencilFunc);
+        desc11New.BackFace.StencilFailOp = D3D11::convertStencilOp(depthState.backFaceStencil.failOp);
+        desc11New.BackFace.StencilDepthFailOp = D3D11::convertStencilOp(depthState.backFaceStencil.depthFailOp);
+        desc11New.BackFace.StencilPassOp = D3D11::convertStencilOp(depthState.backFaceStencil.passOp);
+        desc11New.BackFace.StencilFunc = D3D11::convertComparisonFunc(depthState.backFaceStencil.stencilFunc);
 
         const HRESULT res = m_Context.device->CreateDepthStencilState(&desc11New, &d3dDepthStencilState);
         if (FAILED(res))
@@ -567,7 +567,7 @@ namespace nvrhi
             desc11New.FillMode = D3D11_FILL_WIREFRAME;
             break;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
         }
 
         switch (rasterState.cullMode)
@@ -582,7 +582,7 @@ namespace nvrhi
             desc11New.CullMode = D3D11_CULL_NONE;
             break;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
         }
 
         desc11New.FrontCounterClockwise = rasterState.frontCounterClockwise ? TRUE : FALSE;
@@ -639,10 +639,10 @@ namespace nvrhi
         return d3dRasterizerState;
     }
 
-    const FramebufferDesc& getDesc(Framebuffer* object) { return object->desc; }
-    const FramebufferInfoEx& getFramebufferInfo(Framebuffer* object) { return object->framebufferInfo; }
-    const GraphicsPipelineDesc& getDesc(GraphicsPipeline* object) { return object->desc; }
-    const FramebufferInfo& getFramebufferInfo(GraphicsPipeline* object) { return object->framebufferInfo; }
+    const FramebufferDesc& GetDesc(Framebuffer* object) { return object->desc; }
+    const FramebufferInfoEx& GetFramebufferInfo(Framebuffer* object) { return object->framebufferInfo; }
+    const GraphicsPipelineDesc& GetDesc(GraphicsPipeline* object) { return object->desc; }
+    const FramebufferInfo& GetFramebufferInfo(GraphicsPipeline* object) { return object->framebufferInfo; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

@@ -22,7 +22,7 @@
 
 #include <nvrhi/nvrhi.h>
 
-namespace nvrhi
+namespace RHI
 {
     // Format mapping table. The rows must be in the exactly same order as Format enum members are defined.
     static const FormatInfo c_FormatInfo[] = {
@@ -99,7 +99,7 @@ namespace nvrhi
         { Format_BC7_UNORM_SRGB,    "BC7_UNORM_SRGB",    16,  4, FormatKind_Normalized,   true,  true,  true,  true,  false, false, false, true  },
     };
 
-    const FormatInfo& getFormatInfo(Format format)
+    const FormatInfo& GetFormatInfo(Format format)
     {
         static_assert(sizeof(c_FormatInfo) / sizeof(FormatInfo) == size_t(Format_COUNT), 
             "The format info table doesn't have the right number of elements");

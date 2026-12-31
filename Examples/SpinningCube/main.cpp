@@ -153,108 +153,108 @@ static void FillChecker(uint32* pixels, int size, int cells)
 
 struct CubeLayer : Core::Layer
 {
-    nvrhi::DeviceHandle device;
-    nvrhi::CommandListHandle cl;
-    nvrhi::BufferHandle vb;
-    nvrhi::BufferHandle ib;
-    nvrhi::BufferHandle cb;
-    nvrhi::TextureHandle checker;
-    nvrhi::SamplerHandle sampler;
-    nvrhi::ShaderHandle shaders[2];
-    nvrhi::InputLayoutHandle inputLayout;
-    nvrhi::BindingLayoutHandle bindingLayout;
-    nvrhi::BindingSetHandle bindingSet;
-    nvrhi::GraphicsPipelineHandle pso;
+    RHI::DeviceHandle device;
+    RHI::CommandListHandle cl;
+    RHI::BufferHandle vb;
+    RHI::BufferHandle ib;
+    RHI::BufferHandle cb;
+    RHI::TextureHandle checker;
+    RHI::SamplerHandle sampler;
+    RHI::ShaderHandle shaders[2];
+    RHI::InputLayoutHandle inputLayout;
+    RHI::BindingLayoutHandle bindingLayout;
+    RHI::BindingSetHandle bindingSet;
+    RHI::GraphicsPipelineHandle pso;
 
     // Drawn off screen and copied to the back buffer, so no reference
     // to the swap chain is held while it resizes
-    nvrhi::TextureHandle color;
-    nvrhi::TextureHandle depth;
-    nvrhi::FramebufferHandle fb;
+    RHI::TextureHandle color;
+    RHI::TextureHandle depth;
+    RHI::FramebufferHandle fb;
 
     double titleTime = 0.0;
     int frames = 0;
 
     void OnAttach() override
     {
-        device = Core::RHI::GetDevice();
+        device = Core::GPU::GetDevice();
 
         // ---- mesh ----
         Vertex vertices[c_VertexCount];
         uint32 indices[c_IndexCount];
         BuildCube(vertices, indices);
 
-        nvrhi::BufferDesc vbd;
+        RHI::BufferDesc vbd;
         vbd.byteSize = sizeof(vertices);
         vbd.isVertexBuffer = true;
-        vbd.initialState = nvrhi::ResourceStates_VertexBuffer;
+        vbd.initialState = RHI::ResourceStates_VertexBuffer;
         vbd.keepInitialState = true;
         vbd.debugName = "cube vertices";
-        vb = nvrhi::createBuffer(device, vbd);
+        vb = RHI::CreateBuffer(device, vbd);
 
-        nvrhi::BufferDesc ibd;
+        RHI::BufferDesc ibd;
         ibd.byteSize = sizeof(indices);
         ibd.isIndexBuffer = true;
-        ibd.initialState = nvrhi::ResourceStates_IndexBuffer;
+        ibd.initialState = RHI::ResourceStates_IndexBuffer;
         ibd.keepInitialState = true;
         ibd.debugName = "cube indices";
-        ib = nvrhi::createBuffer(device, ibd);
+        ib = RHI::CreateBuffer(device, ibd);
 
         // ---- constant buffer, updated every frame ----
-        nvrhi::BufferDesc cbd;
+        RHI::BufferDesc cbd;
         cbd.byteSize = sizeof(Constants);
         cbd.isConstantBuffer = true;
         cbd.isVolatile = true;
         cbd.maxVersions = 16;
         cbd.debugName = "constants";
-        cb = nvrhi::createBuffer(device, cbd);
+        cb = RHI::CreateBuffer(device, cbd);
 
         // ---- procedural texture and sampler ----
         const int texSize = c_TexSize;
         static uint32 pixels[c_TexSize * c_TexSize];
         FillChecker(pixels, texSize, 8);
 
-        nvrhi::TextureDesc ctd;
+        RHI::TextureDesc ctd;
         ctd.width = texSize;
         ctd.height = texSize;
-        ctd.format = nvrhi::Format_RGBA8_UNORM;
-        ctd.initialState = nvrhi::ResourceStates_ShaderResource;
+        ctd.format = RHI::Format_RGBA8_UNORM;
+        ctd.initialState = RHI::ResourceStates_ShaderResource;
         ctd.keepInitialState = true;
         ctd.debugName = "checker";
-        checker = nvrhi::createTexture(device, ctd);
+        checker = RHI::CreateTexture(device, ctd);
 
-        nvrhi::SamplerDesc smd;
+        RHI::SamplerDesc smd;
         smd.minFilter = smd.magFilter = smd.mipFilter = true;
-        smd.addressU = smd.addressV = smd.addressW = nvrhi::SamplerAddressMode_Wrap;
-        sampler = nvrhi::createSampler(device, smd);
+        smd.addressU = smd.addressV = smd.addressW = RHI::SamplerAddressMode_Wrap;
+        sampler = RHI::CreateSampler(device, smd);
 
         // ---- upload everything once ----
-        cl = nvrhi::createCommandList(device);
-        nvrhi::open(cl);
-        nvrhi::writeBuffer(cl, vb.Get(), vertices, vbd.byteSize);
-        nvrhi::writeBuffer(cl, ib.Get(), indices, ibd.byteSize);
-        nvrhi::writeTexture(cl, checker.Get(), 0, 0, pixels, texSize * sizeof(uint32));
-        nvrhi::close(cl);
-        nvrhi::executeCommandList(device, cl.Get());
+        cl = RHI::CreateCommandList(device);
+        RHI::Open(cl);
+        RHI::WriteBuffer(cl, vb.Get(), vertices, vbd.byteSize);
+        RHI::WriteBuffer(cl, ib.Get(), indices, ibd.byteSize);
+        RHI::WriteTexture(cl, checker.Get(), 0, 0, pixels, texSize * sizeof(uint32));
+        RHI::Close(cl);
+        RHI::ExecuteCommandList(device, cl.Get());
 
         // ---- shaders ----
         {
-            nvrhi::ShaderDesc vsd;
-            vsd.shaderType = nvrhi::ShaderType_Vertex;
+            RHI::ShaderDesc vsd;
+            vsd.shaderType = RHI::ShaderType_Vertex;
             vsd.debugName = "vs";
-            shaders[0] = nvrhi::createShader(device, vsd, g_spinning_cube_vs_dxbc, sizeof(g_spinning_cube_vs_dxbc));
+            shaders[0] = RHI::CreateShader(device, vsd, g_spinning_cube_vs_dxbc, sizeof(g_spinning_cube_vs_dxbc));
 
-            nvrhi::ShaderDesc psd;
-            psd.shaderType = nvrhi::ShaderType_Pixel;
+            RHI::ShaderDesc psd;
+            psd.shaderType = RHI::ShaderType_Pixel;
             psd.debugName = "ps";
-            shaders[1] = nvrhi::createShader(device, psd, g_spinning_cube_ps_dxbc, sizeof(g_spinning_cube_ps_dxbc));
+            shaders[1] = RHI::CreateShader(device, psd, g_spinning_cube_ps_dxbc, sizeof(g_spinning_cube_ps_dxbc));
         }
 
         // ---- input layout: position, normal, uv ----
         const char* semantics[3] = { "POSITION", "NORMAL", "TEXCOORD" };
-        const nvrhi::Format formats[3] = { nvrhi::Format_RGB32_FLOAT, nvrhi::Format_RGB32_FLOAT, nvrhi::Format_RG32_FLOAT };
+        const RHI::Format formats[3] = { RHI::Format_RGB32_FLOAT, RHI::Format_RGB32_FLOAT, RHI::Format_RG32_FLOAT };
         const uint32 offsets[3] = { 0, 12, 24 };
-        nvrhi::VertexAttributeDesc attribs[3];
+        RHI::VertexAttributeDesc attribs[3];
         for (int i = 0; i < 3; i++)
         {
             attribs[i].name = semantics[i];
@@ -262,56 +262,56 @@ struct CubeLayer : Core::Layer
             attribs[i].offset = offsets[i];
             attribs[i].elementStride = sizeof(Vertex);
         }
-        inputLayout = nvrhi::createInputLayout(device, attribs, 3, shaders[0].Get());
+        inputLayout = RHI::CreateInputLayout(device, attribs, 3, shaders[0].Get());
 
         // ---- bindings: constant buffer b0, texture t0, sampler s0 ----
-        nvrhi::BindingLayoutItem bldItems[] = {
-            nvrhi::BindingLayoutItem::VolatileConstantBuffer(0),
-            nvrhi::BindingLayoutItem::Texture_SRV(0),
-            nvrhi::BindingLayoutItem::Sampler(0),
+        RHI::BindingLayoutItem bldItems[] = {
+            RHI::BindingLayoutItem::VolatileConstantBuffer(0),
+            RHI::BindingLayoutItem::Texture_SRV(0),
+            RHI::BindingLayoutItem::Sampler(0),
         };
-        nvrhi::BindingLayoutDesc bld = {
-            .visibility = nvrhi::ShaderType_All,
+        RHI::BindingLayoutDesc bld = {
+            .visibility = RHI::ShaderType_All,
             .bindings = bldItems
         };
-        bindingLayout = nvrhi::createBindingLayout(device, bld);
+        bindingLayout = RHI::CreateBindingLayout(device, bld);
 
-        nvrhi::BindingSetItem bsdItems[] = {
-            nvrhi::BindingSetItem::ConstantBuffer(0, cb.Get()),
-            nvrhi::BindingSetItem::Texture_SRV(0, checker.Get()),
-            nvrhi::BindingSetItem::Sampler(0, sampler.Get()),
+        RHI::BindingSetItem bsdItems[] = {
+            RHI::BindingSetItem::ConstantBuffer(0, cb.Get()),
+            RHI::BindingSetItem::Texture_SRV(0, checker.Get()),
+            RHI::BindingSetItem::Sampler(0, sampler.Get()),
         };
-        nvrhi::BindingSetDesc bsd = {
+        RHI::BindingSetDesc bsd = {
             .bindings = bsdItems
         };
-        bindingSet = nvrhi::createBindingSet(device, bsd, bindingLayout.Get());
+        bindingSet = RHI::CreateBindingSet(device, bsd, bindingLayout.Get());
 
         // ---- pipeline ----
     }
 
-    void CreateTargets(uint32 width, uint32 height, nvrhi::Format format)
+    void CreateTargets(uint32 width, uint32 height, RHI::Format format)
     {
-        nvrhi::TextureDesc td;
+        RHI::TextureDesc td;
         td.width = width;
         td.height = height;
         td.format = format;
         td.isRenderTarget = true;
-        td.initialState = nvrhi::ResourceStates_RenderTarget;
+        td.initialState = RHI::ResourceStates_RenderTarget;
         td.keepInitialState = true;
         td.debugName = "color";
-        color = nvrhi::createTexture(device, td);
+        color = RHI::CreateTexture(device, td);
 
-        td.format = nvrhi::Format_D24S8;
+        td.format = RHI::Format_D24S8;
         td.isShaderResource = false;
-        td.initialState = nvrhi::ResourceStates_DepthWrite;
+        td.initialState = RHI::ResourceStates_DepthWrite;
         td.debugName = "depth";
-        depth = nvrhi::createTexture(device, td);
+        depth = RHI::CreateTexture(device, td);
 
-        nvrhi::FramebufferDesc fd = {
+        RHI::FramebufferDesc fd = {
             .colorAttachments = { { .texture = color.Get() } },
             .depthAttachment = { .texture = depth.Get() }
         };
-        fb = nvrhi::createFramebuffer(device, fd);
+        fb = RHI::CreateFramebuffer(device, fd);
     }
 
     // F11 toggles full screen, Escape quits
@@ -340,47 +340,47 @@ struct CubeLayer : Core::Layer
             titleTime = time;
         }
 
-        nvrhi::Framebuffer* target = window.framebuffer;
+        RHI::Framebuffer* target = window.framebuffer;
         if (!target)
             return;
 
-        const nvrhi::FramebufferInfoEx& backBufferInfo = nvrhi::getFramebufferInfo(target);
+        const RHI::FramebufferInfoEx& backBufferInfo = RHI::GetFramebufferInfo(target);
         const uint32 width = backBufferInfo.width;
         const uint32 height = backBufferInfo.height;
-        const nvrhi::FramebufferDesc& backBufferDesc = nvrhi::getDesc(target);
-        nvrhi::Texture* backBuffer = backBufferDesc.colorAttachments[0].texture;
+        const RHI::FramebufferDesc& backBufferDesc = RHI::GetDesc(target);
+        RHI::Texture* backBuffer = backBufferDesc.colorAttachments[0].texture;
 
-        if (!fb || nvrhi::getFramebufferInfo(fb).width != width || nvrhi::getFramebufferInfo(fb).height != height)
+        if (!fb || RHI::GetFramebufferInfo(fb).width != width || RHI::GetFramebufferInfo(fb).height != height)
         {
-            const nvrhi::TextureDesc& textureDesc = nvrhi::getDesc(backBuffer);
+            const RHI::TextureDesc& textureDesc = RHI::GetDesc(backBuffer);
             CreateTargets(width, height, textureDesc.format);
         }
 
         if (!pso)
         {
-            nvrhi::GraphicsPipelineDesc pd;
+            RHI::GraphicsPipelineDesc pd;
             pd.inputLayout = inputLayout;
             pd.VS = shaders[0];
             pd.PS = shaders[1];
             pd.bindingLayouts = { bindingLayout };
-            pd.renderState.rasterState.cullMode = nvrhi::RasterCullMode_None;
+            pd.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
             pd.renderState.depthStencilState.depthTestEnable = true;
             pd.renderState.depthStencilState.depthWriteEnable = true;
-            pd.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc_Less;
-            const nvrhi::FramebufferInfoEx fbInfo = nvrhi::getFramebufferInfo(fb);
-            pso = nvrhi::createGraphicsPipeline(device, pd, fbInfo);
+            pd.renderState.depthStencilState.depthFunc = RHI::ComparisonFunc_Less;
+            const RHI::FramebufferInfoEx fbInfo = RHI::GetFramebufferInfo(fb);
+            pso = RHI::CreateGraphicsPipeline(device, pd, fbInfo);
         }
 
-        nvrhi::GraphicsState gs = {
+        RHI::GraphicsState gs = {
             .pipeline = pso.Get(),
             .framebuffer = fb.Get(),
             .bindings = { bindingSet.Get() },
             .vertexBuffers = { { .buffer = vb.Get(), .slot = 0, .offset = 0 } },
-            .indexBuffer = { .buffer = ib.Get(), .format = nvrhi::Format_R32_UINT, .offset = 0 }
+            .indexBuffer = { .buffer = ib.Get(), .format = RHI::Format_R32_UINT, .offset = 0 }
         };
-        gs.viewport.addViewportAndScissorRect(nvrhi::Viewport((float)width, (float)height));
+        gs.viewport.AddViewportAndScissorRect(RHI::Viewport((float)width, (float)height));
 
-        nvrhi::DrawArguments da;
+        RHI::DrawArguments da;
         da.vertexCount = c_IndexCount;
 
         const float t = (float)time;
@@ -402,17 +402,17 @@ struct CubeLayer : Core::Layer
         constants.lightDir[2] = 0.7f;
         constants.lightDir[3] = 0.f;
 
-        const nvrhi::Color clearColor(0.08f, 0.08f, 0.12f, 1.f);
+        const RHI::Color clearColor(0.08f, 0.08f, 0.12f, 1.f);
 
-        nvrhi::open(cl);
-        nvrhi::writeBuffer(cl, cb.Get(), &constants, sizeof(constants));
-        nvrhi::clearTextureFloat(cl, color.Get(), nvrhi::AllSubresources, clearColor);
-        nvrhi::clearDepthStencilTexture(cl, depth.Get(), nvrhi::AllSubresources, true, 1.f, false, 0);
-        nvrhi::setGraphicsState(cl, gs);
-        nvrhi::drawIndexed(cl, da);
-        nvrhi::copyTexture(cl, backBuffer, nvrhi::TextureSlice(), color.Get(), nvrhi::TextureSlice());
-        nvrhi::close(cl);
-        nvrhi::executeCommandList(device, cl.Get());
+        RHI::Open(cl);
+        RHI::WriteBuffer(cl, cb.Get(), &constants, sizeof(constants));
+        RHI::ClearTextureFloat(cl, color.Get(), RHI::AllSubresources, clearColor);
+        RHI::ClearDepthStencilTexture(cl, depth.Get(), RHI::AllSubresources, true, 1.f, false, 0);
+        RHI::SetGraphicsState(cl, gs);
+        RHI::DrawIndexed(cl, da);
+        RHI::CopyTexture(cl, backBuffer, RHI::TextureSlice(), color.Get(), RHI::TextureSlice());
+        RHI::Close(cl);
+        RHI::ExecuteCommandList(device, cl.Get());
     }
 };
 

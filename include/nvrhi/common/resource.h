@@ -24,7 +24,7 @@
 
 #include <nvrhi/common/core.h>
 
-namespace nvrhi
+namespace RHI
 {
     using ObjectType = uint32;
 

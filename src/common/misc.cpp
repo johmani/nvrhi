@@ -22,15 +22,15 @@
 
 #include <nvrhi/nvrhi.h>
 #include <nvrhi/utils.h>
-namespace nvrhi
+namespace RHI
 {
     // Do not move this function into the header.
-    bool verifyHeaderVersion(uint32 version)
+    bool VerifyHeaderVersion(uint32 version)
     {
         return version == c_HeaderVersion;
     }
 
-    TextureSlice TextureSlice::resolve(const TextureDesc& desc) const
+    TextureSlice TextureSlice::Resolve(const TextureDesc& desc) const
     {
         TextureSlice ret(*this);
 
@@ -53,7 +53,7 @@ namespace nvrhi
         return ret;
     }
         
-    TextureSubresourceSet TextureSubresourceSet::resolve(const TextureDesc& desc, bool singleMipLevel) const
+    TextureSubresourceSet TextureSubresourceSet::Resolve(const TextureDesc& desc, bool singleMipLevel) const
     {
         TextureSubresourceSet ret;
         ret.baseMipLevel = baseMipLevel;
@@ -89,7 +89,7 @@ namespace nvrhi
         return ret;
     }
 
-    bool TextureSubresourceSet::isEntireTexture(const TextureDesc& desc) const
+    bool TextureSubresourceSet::IsEntireTexture(const TextureDesc& desc) const
     {
         if (baseMipLevel > 0u || baseMipLevel + numMipLevels < desc.mipLevels)
             return false;
@@ -108,7 +108,7 @@ namespace nvrhi
         }
     }
     
-    BufferRange BufferRange::resolve(const BufferDesc& desc) const
+    BufferRange BufferRange::Resolve(const BufferDesc& desc) const
     {
         BufferRange result;
         result.byteOffset = min(byteOffset, desc.byteSize);
@@ -119,7 +119,7 @@ namespace nvrhi
         return result;
     }
     
-    bool BlendState::RenderTarget::usesConstantColor() const
+    bool BlendState::RenderTarget::UsesConstantColor() const
     {
         return srcBlend == BlendFactor_ConstantColor || srcBlend == BlendFactor_OneMinusConstantColor ||
             destBlend == BlendFactor_ConstantColor || destBlend == BlendFactor_OneMinusConstantColor ||
@@ -127,11 +127,11 @@ namespace nvrhi
             destBlendAlpha == BlendFactor_ConstantColor || destBlendAlpha == BlendFactor_OneMinusConstantColor;
     }
 
-    bool BlendState::usesConstantColor(uint32 numTargets) const
+    bool BlendState::UsesConstantColor(uint32 numTargets) const
     {
         for (uint32 rt = 0; rt < numTargets; rt++)
         {
-            if (targets[rt].usesConstantColor())
+            if (targets[rt].UsesConstantColor())
                 return true;
         }
 
@@ -143,19 +143,19 @@ namespace nvrhi
         for (size_t i = 0; i < desc.colorAttachments.size; i++)
         {
             const FramebufferAttachment& attachment = desc.colorAttachments[i];
-            colorFormats.push_back(attachment.format == Format_UNKNOWN && attachment.texture ? getDesc(attachment.texture).format : attachment.format);
+            colorFormats.push_back(attachment.format == Format_UNKNOWN && attachment.texture ? GetDesc(attachment.texture).format : attachment.format);
         }
 
-        if (desc.depthAttachment.valid())
+        if (desc.depthAttachment.Valid())
         {
-            const TextureDesc& textureDesc = getDesc(desc.depthAttachment.texture);
+            const TextureDesc& textureDesc = GetDesc(desc.depthAttachment.texture);
             depthFormat = textureDesc.format;
             sampleCount = textureDesc.sampleCount;
             sampleQuality = textureDesc.sampleQuality;
         }
-        else if (!desc.colorAttachments.empty() && desc.colorAttachments[0].valid())
+        else if (!desc.colorAttachments.empty() && desc.colorAttachments[0].Valid())
         {
-            const TextureDesc& textureDesc = getDesc(desc.colorAttachments[0].texture);
+            const TextureDesc& textureDesc = GetDesc(desc.colorAttachments[0].texture);
             sampleCount = textureDesc.sampleCount;
             sampleQuality = textureDesc.sampleQuality;
         }
@@ -164,94 +164,94 @@ namespace nvrhi
     FramebufferInfoEx::FramebufferInfoEx(const FramebufferDesc& desc)
         : FramebufferInfo(desc)
     {
-        if (desc.depthAttachment.valid())
+        if (desc.depthAttachment.Valid())
         {
-            const TextureDesc& textureDesc = getDesc(desc.depthAttachment.texture);
-            TextureSubresourceSet const subresources = desc.depthAttachment.subresources.resolve(textureDesc, true);
+            const TextureDesc& textureDesc = GetDesc(desc.depthAttachment.texture);
+            TextureSubresourceSet const subresources = desc.depthAttachment.subresources.Resolve(textureDesc, true);
             width = max(textureDesc.width >> subresources.baseMipLevel, 1u);
             height = max(textureDesc.height >> subresources.baseMipLevel, 1u);
             arraySize = subresources.numArraySlices;
         }
-        else if (!desc.colorAttachments.empty() && desc.colorAttachments[0].valid())
+        else if (!desc.colorAttachments.empty() && desc.colorAttachments[0].Valid())
         {
-            const TextureDesc& textureDesc = getDesc(desc.colorAttachments[0].texture);
-            TextureSubresourceSet const subresources = desc.colorAttachments[0].subresources.resolve(textureDesc, true);
+            const TextureDesc& textureDesc = GetDesc(desc.colorAttachments[0].texture);
+            TextureSubresourceSet const subresources = desc.colorAttachments[0].subresources.Resolve(textureDesc, true);
             width = max(textureDesc.width >> subresources.baseMipLevel, 1u);
             height = max(textureDesc.height >> subresources.baseMipLevel, 1u);
             arraySize = subresources.numArraySlices;
         }
     }
 
-    void setResourceStatesForFramebuffer(CommandList* commandList, Framebuffer* framebuffer)
+    void SetResourceStatesForFramebuffer(CommandList* commandList, Framebuffer* framebuffer)
     {
-        const FramebufferDesc& desc = nvrhi::getDesc(framebuffer);
+        const FramebufferDesc& desc = RHI::GetDesc(framebuffer);
 
         for (const auto& attachment : desc.colorAttachments)
         {
-            setTextureState(commandList, attachment.texture, attachment.subresources,
+            SetTextureState(commandList, attachment.texture, attachment.subresources,
                 ResourceStates_RenderTarget);
         }
 
-        if (desc.depthAttachment.valid())
+        if (desc.depthAttachment.Valid())
         {
-            setTextureState(commandList, desc.depthAttachment.texture, desc.depthAttachment.subresources,
+            SetTextureState(commandList, desc.depthAttachment.texture, desc.depthAttachment.subresources,
                 desc.depthAttachment.isReadOnly ? ResourceStates_DepthRead : ResourceStates_DepthWrite);
         }
         
-        if (desc.shadingRateAttachment.valid())
+        if (desc.shadingRateAttachment.Valid())
         {
-            setTextureState(commandList, desc.shadingRateAttachment.texture, desc.shadingRateAttachment.subresources,
-                nvrhi::ResourceStates_ShadingRateSurface);
+            SetTextureState(commandList, desc.shadingRateAttachment.texture, desc.shadingRateAttachment.subresources,
+                RHI::ResourceStates_ShadingRateSurface);
         }
     }
     
-    size_t coopvec::getDataTypeSize(coopvec::DataType type)
+    size_t CoopVec::GetDataTypeSize(CoopVec::DataType type)
     {
         switch (type)
         {
-        case coopvec::DataType_UInt8:
-        case coopvec::DataType_SInt8:
+        case CoopVec::DataType_UInt8:
+        case CoopVec::DataType_SInt8:
             return 1;
-        case coopvec::DataType_UInt8Packed:
-        case coopvec::DataType_SInt8Packed:
+        case CoopVec::DataType_UInt8Packed:
+        case CoopVec::DataType_SInt8Packed:
             // Not sure if this is correct or even relevant because packed types
             // cannot be used in matrices accessible from the host side.
             return 1;
-        case coopvec::DataType_UInt16:
-        case coopvec::DataType_SInt16:
+        case CoopVec::DataType_UInt16:
+        case CoopVec::DataType_SInt16:
             return 2;
-        case coopvec::DataType_UInt32:
-        case coopvec::DataType_SInt32:
+        case CoopVec::DataType_UInt32:
+        case CoopVec::DataType_SInt32:
             return 4;
-        case coopvec::DataType_UInt64:
-        case coopvec::DataType_SInt64:
+        case CoopVec::DataType_UInt64:
+        case CoopVec::DataType_SInt64:
             return 8;
-        case coopvec::DataType_FloatE4M3:
-        case coopvec::DataType_FloatE5M2:
+        case CoopVec::DataType_FloatE4M3:
+        case CoopVec::DataType_FloatE5M2:
             return 1;
-        case coopvec::DataType_Float16:
-        case coopvec::DataType_BFloat16:
+        case CoopVec::DataType_Float16:
+        case CoopVec::DataType_BFloat16:
             return 2;
-        case coopvec::DataType_Float32:
+        case CoopVec::DataType_Float32:
             return 4;
-        case coopvec::DataType_Float64:
+        case CoopVec::DataType_Float64:
             return 8;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return 0;
         }
     }
 
-    size_t coopvec::getOptimalMatrixStride(coopvec::DataType type, coopvec::MatrixLayout layout, uint32 rows, uint32 columns)
+    size_t CoopVec::GetOptimalMatrixStride(CoopVec::DataType type, CoopVec::MatrixLayout layout, uint32 rows, uint32 columns)
     {
-        size_t const dataTypeSize = coopvec::getDataTypeSize(type);
+        size_t const dataTypeSize = CoopVec::GetDataTypeSize(type);
         
         switch (layout)
         {
-        case coopvec::MatrixLayout_RowMajor:
+        case CoopVec::MatrixLayout_RowMajor:
             return dataTypeSize * columns;
             break;
-        case coopvec::MatrixLayout_ColumnMajor:
+        case CoopVec::MatrixLayout_ColumnMajor:
             return dataTypeSize * rows;
             break;
         default:

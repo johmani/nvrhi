@@ -29,7 +29,7 @@
 
 
 
-namespace nvrhi
+namespace RHI
 {
 static void addRefResource(const BindingSetItem& item)
 {
@@ -92,7 +92,7 @@ BindingSet::~BindingSet()
 }
 
 
-BindingLayoutHandle createBindingLayout(Device* device, const BindingLayoutDesc& desc)
+BindingLayoutHandle CreateBindingLayout(Device* device, const BindingLayoutDesc& desc)
 {
     // the bindings follow the struct in the same heap block
     void* memory = operator new(sizeof(BindingLayout) + desc.bindings.count * sizeof(BindingLayoutItem));
@@ -107,12 +107,12 @@ BindingLayoutHandle createBindingLayout(Device* device, const BindingLayoutDesc&
     return BindingLayoutHandle::Create(layout);
 }
 
-BindingLayoutHandle createBindlessLayout(Device* device, const BindlessLayoutDesc&)
+BindingLayoutHandle CreateBindlessLayout(Device* device, const BindlessLayoutDesc&)
 {
     return nullptr;
 }
 
-BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, BindingLayout* layout)
+BindingSetHandle CreateBindingSet(Device* device, const BindingSetDesc& desc, BindingLayout* layout)
 {
     // the bindings and then the referenced resources follow the struct in the same heap block
     void* memory = operator new(sizeof(BindingSet) + 2 * desc.bindings.count * sizeof(BindingSetItem));
@@ -126,7 +126,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
     ret->desc.bindings = Slice<BindingSetItem>(bindings, desc.bindings.count);
     ret->resources = Slice<BindingSetItem>(bindings + desc.bindings.count, 0);
     ret->layout = layout;
-    ret->visibility = getDesc(layout)->visibility;
+    ret->visibility = GetDesc(layout)->visibility;
 
     // See https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11devicecontext1-vssetconstantbuffers1 
     const uint32 sizeOfConstantInBytes = 16u;
@@ -142,8 +142,8 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
             const auto texture = static_cast<Texture*>(binding.resourceHandle);
 
             // D3D11_SHADER_RESOURCE_VIEW_DESC has no component-mapping field.
-            if (!resolveComponentMapping(binding.overrideComponentMapping, texture->desc.defaultComponentMapping).isIdentity())
-                utils::NotSupported();
+            if (!ResolveComponentMapping(binding.overrideComponentMapping, texture->desc.defaultComponentMapping).IsIdentity())
+                Utils::NotSupported();
 
             ASSERT(ret->SRVs[slot] == nullptr);
             ret->SRVs[slot] = texture->getSRV(binding.format, binding.subresources, binding.dimension);
@@ -201,7 +201,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
             ASSERT(ret->constantBuffers[slot] == nullptr);
 
             const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
-            const BufferRange range = binding.range.resolve(buffer->desc);
+            const BufferRange range = binding.range.Resolve(buffer->desc);
 
             ret->constantBuffers[slot] = buffer->resource.Get();
 
@@ -242,7 +242,7 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
         break;
 
         default: {
-            const char* type = utils::ResourceTypeToString(binding.type);
+            const char* type = Utils::ResourceTypeToString(binding.type);
             device->m_Context.errorf("Unsupported resource binding type: %s", type);
             continue;
         }
@@ -258,19 +258,19 @@ BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, Bi
     return BindingSetHandle::Create(ret);
 }
 
-DescriptorTableHandle createDescriptorTable(Device* device, BindingLayout*)
+DescriptorTableHandle CreateDescriptorTable(Device* device, BindingLayout*)
 {
     return nullptr;
 }
 
-void resizeDescriptorTable(Device* device, DescriptorTable*, uint32, bool)
+void ResizeDescriptorTable(Device* device, DescriptorTable*, uint32, bool)
 {
-    utils::NotSupported();
+    Utils::NotSupported();
 }
 
-bool writeDescriptorTable(Device* device, DescriptorTable*, const BindingSetItem&)
+bool WriteDescriptorTable(Device* device, DescriptorTable*, const BindingSetItem&)
 {
-    utils::NotSupported();
+    Utils::NotSupported();
     return false;
 }
 
@@ -572,10 +572,10 @@ void CommandList::bindComputeResourceSets(
 #undef D3D11_SET_ARRAY
 #undef D3D11_SET_ARRAY1
 
-    const BindingLayoutDesc* getDesc(BindingLayout* object) { return &object->desc; }
-    const BindlessLayoutDesc* getBindlessDesc(BindingLayout*) { return nullptr; }
-    const BindingSetDesc* getDesc(BindingSet* object) { return &object->desc; }
-    BindingLayout* getLayout(BindingSet* object) { return object->layout; }
+    const BindingLayoutDesc* GetDesc(BindingLayout* object) { return &object->desc; }
+    const BindlessLayoutDesc* GetBindlessDesc(BindingLayout*) { return nullptr; }
+    const BindingSetDesc* GetDesc(BindingSet* object) { return &object->desc; }
+    BindingLayout* GetLayout(BindingSet* object) { return object->layout; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

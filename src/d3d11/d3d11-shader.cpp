@@ -28,15 +28,15 @@
 #include <nvrhi/utils.h>
 
 
-namespace nvrhi
+namespace RHI
 {
-    void getBytecode(Shader* shader, const void** ppBytecode, size_t* pSize)
+    void GetBytecode(Shader* shader, const void** ppBytecode, size_t* pSize)
     {
         if (ppBytecode) *ppBytecode = shader->bytecode.data;
         if (pSize) *pSize = shader->bytecode.count;
     }
     
-    const VertexAttributeDesc* getAttributeDesc(InputLayout* inputLayout, uint32 index)
+    const VertexAttributeDesc* GetAttributeDesc(InputLayout* inputLayout, uint32 index)
     {
         if (index < uint32(inputLayout->attributes.count))
             return &inputLayout->attributes[index];
@@ -72,11 +72,11 @@ namespace nvrhi
                 break;
 
             case CustomSemantic::Undefined:
-                utils::InvalidEnum();
+                Utils::InvalidEnum();
                 break;
 
             default:
-                utils::InvalidEnum();
+                Utils::InvalidEnum();
                 return false;
             }
         }
@@ -85,13 +85,13 @@ namespace nvrhi
     }
 #endif
 
-    static void createShaderFailed(const char* function, const HRESULT res, const ShaderDesc& d, const d3d11::Context& context)
+    static void createShaderFailed(const char* function, const HRESULT res, const ShaderDesc& d, const D3D11::Context& context)
     {
-        const StringView debugName = utils::DebugNameToString(d.debugName);
+        const StringView debugName = Utils::DebugNameToString(d.debugName);
         context.errorf("%s call failed for shader %.*s, HRESULT = 0x%08x", function, int(debugName.size), debugName.data, (unsigned)res);
     }
 
-    ShaderHandle createShader(Device* device, const ShaderDesc& d, const void* binary, const size_t binarySize)
+    ShaderHandle CreateShader(Device* device, const ShaderDesc& d, const void* binary, const size_t binarySize)
     {
         // Attach a RefCountPtr right away so that it's destroyed on an error exit
         // vertex bytecode, debugName and entryName follow the struct in the same heap block
@@ -303,18 +303,18 @@ namespace nvrhi
 
         char* strings = (char*)(shader + 1) + bytecodeSize;
         shader->desc = d;
-        shader->desc.debugName = d3d11::CopyString(strings, d.debugName);
-        shader->desc.entryName = d3d11::CopyString(strings, d.entryName);
+        shader->desc.debugName = D3D11::CopyString(strings, d.debugName);
+        shader->desc.entryName = D3D11::CopyString(strings, d.entryName);
         return handle;
     }
     
-    ShaderHandle createShaderSpecialization(Device* device, Shader*, const ShaderSpecialization*, uint32)
+    ShaderHandle CreateShaderSpecialization(Device* device, Shader*, const ShaderSpecialization*, uint32)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return nullptr;
     }
 
-    InputLayoutHandle createInputLayout(Device* device, const VertexAttributeDesc* d, uint32 attributeCount, Shader* vertexShader)
+    InputLayoutHandle CreateInputLayout(Device* device, const VertexAttributeDesc* d, uint32 attributeCount, Shader* vertexShader)
     {
         if (vertexShader == nullptr)
         {
@@ -343,12 +343,12 @@ namespace nvrhi
         for (uint32 i = 0; i < attributeCount; i++)
         {
             inputLayout->attributes[i] = d[i];
-            inputLayout->attributes[i].name = d3d11::CopyString(strings, d[i].name);
+            inputLayout->attributes[i].name = D3D11::CopyString(strings, d[i].name);
 
             ASSERT(d[i].arraySize > 0);
 
             const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(d[i].format);
-            const FormatInfo& formatInfo = getFormatInfo(d[i].format);
+            const FormatInfo& formatInfo = GetFormatInfo(d[i].format);
 
             for (uint32 semanticIndex = 0; semanticIndex < d[i].arraySize; semanticIndex++)
             {
@@ -369,7 +369,7 @@ namespace nvrhi
         const HRESULT res = device->m_Context.device->CreateInputLayout(elementDesc.data, uint32(elementDesc.size), vertexShader->bytecode.data, vertexShader->bytecode.count, &inputLayout->layout);
         if (FAILED(res))
         {
-            const StringView debugName = utils::DebugNameToString(vertexShader->desc.debugName);
+            const StringView debugName = Utils::DebugNameToString(vertexShader->desc.debugName);
             device->m_Context.errorf("CreateInputLayout call failed for shader %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
@@ -389,9 +389,9 @@ namespace nvrhi
         return InputLayoutHandle::Create(inputLayout);
     }
 
-    const ShaderDesc& getDesc(Shader* object) { return object->desc; }
-    const SamplerDesc& getDesc(Sampler* object) { return object->desc; }
-    uint32 getNumAttributes(InputLayout* inputLayout) { return uint32(inputLayout->attributes.count); }
+    const ShaderDesc& GetDesc(Shader* object) { return object->desc; }
+    const SamplerDesc& GetDesc(Sampler* object) { return object->desc; }
+    uint32 GetNumAttributes(InputLayout* inputLayout) { return uint32(inputLayout->attributes.count); }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

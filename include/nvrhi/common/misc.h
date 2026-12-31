@@ -24,7 +24,7 @@
 
 #include <nvrhi/common/core.h>
 
-namespace nvrhi 
+namespace RHI 
 {
     template<typename T> T align(T size, T alignment)
     {
@@ -63,7 +63,7 @@ namespace nvrhi
         return mask;
     }
 
-    inline uint32 hash_to_u32(size_t hash)
+    inline uint32 HashToU32(size_t hash)
     {
         return uint32(hash) ^ (uint32(hash >> 32));
     }

@@ -12,6 +12,8 @@ Usage:
     python Scripts/refactor-ast.py rename-member StringView m_data data --apply
     python Scripts/refactor-ast.py getter-to-field StringView data data
     python Scripts/refactor-ast.py getter-to-field StringView data data --apply
+    python Scripts/refactor-ast.py unscope-enum Format --apply
+    python Scripts/refactor-ast.py pascal-funcs nvrhi --header include/nvrhi/nvrhi.h --exclude hashValue --map sendMessage=ReportMessage --apply
 
 Notes:
   - Dry-run by default; pass --apply to write edits.
@@ -382,6 +384,295 @@ def cmd_unscope_enum(parsed, opts):
     return 0
 
 
+def _to_pascal(name):
+    if "_" in name:
+        return "".join(part[0].upper() + part[1:] if part else "" for part in name.split("_"))
+    return name[0].upper() + name[1:]
+
+
+def _is_in_namespace(cursor, ns_name):
+    p = cursor.semantic_parent
+    if ns_name in ("", "::", "global"):
+        return p is not None and p.kind == ci.CursorKind.TRANSLATION_UNIT
+    while p is not None and p.kind == ci.CursorKind.NAMESPACE:
+        if p.spelling == ns_name:
+            return True
+        p = p.semantic_parent
+    return False
+
+
+def cmd_pascal_funcs(parsed, opts):
+    target_hdr = os.path.normcase(os.path.abspath(os.path.join(ROOT, opts.header))) if opts.header else None
+    excludes = set(opts.exclude or [])
+    overrides = {}
+    for entry in (opts.map or []):
+        if "=" not in entry:
+            print(f"ERROR: --map expects old=new, got: {entry}", file=sys.stderr)
+            return 1
+        old, new = entry.split("=", 1)
+        overrides[old] = new
+
+    # Phase 1: discover lowercase free functions in the target namespace (including nested namespaces)
+    rename_map = {}
+    for _, tu in parsed:
+        for c in iter_repo_cursors(tu.cursor):
+            if c.kind != ci.CursorKind.FUNCTION_DECL:
+                continue
+            if target_hdr is not None:
+                loc_file = os.path.normcase(os.path.abspath(c.location.file.name)) if c.location.file else ""
+                if loc_file != target_hdr:
+                    continue
+            name = c.spelling
+            if not name or not name[0].islower() or name.startswith("operator") or name in excludes:
+                continue
+            if not _is_in_namespace(c, opts.namespace):
+                continue
+            rename_map[name] = overrides.get(name, _to_pascal(name))
+
+    print(f"\n=== {opts.namespace}:: functions to rename ({len(rename_map)}) ===")
+    for old in sorted(rename_map):
+        if old in overrides:
+            print(f"  {old} -> {rename_map[old]}  (override)")
+
+    # Phase 2: collect edits for declarations, definitions, and references
+    edits = {}
+    seen_locs = set()
+    file_cache = {}
+
+    def get_bytes(path):
+        if path not in file_cache:
+            with open(path, "rb") as f:
+                file_cache[path] = f.read()
+        return file_cache[path]
+
+    def find_span(cursor, name):
+        for tok in reversed(list(cursor.get_tokens())):
+            if tok.spelling == name:
+                return (tok.extent.start.offset, tok.extent.end.offset)
+        abs_path = os.path.abspath(cursor.location.file.name)
+        data = get_bytes(abs_path)
+        target = name.encode("utf-8")
+        idx = data.find(target, cursor.location.offset)
+        if idx != -1 and idx - cursor.location.offset < 200:
+            return (idx, idx + len(target))
+        return None
+
+    for _, tu in parsed:
+        for c in iter_repo_cursors(tu.cursor):
+            name = c.spelling
+            if name not in rename_map:
+                continue
+            if c.kind == ci.CursorKind.FUNCTION_DECL:
+                if not _is_in_namespace(c, opts.namespace):
+                    continue
+            elif c.kind == ci.CursorKind.DECL_REF_EXPR:
+                ref = c.referenced
+                if not ref or ref.kind != ci.CursorKind.FUNCTION_DECL or not _is_in_namespace(ref, opts.namespace):
+                    continue
+            elif c.kind == ci.CursorKind.OVERLOADED_DECL_REF:
+                if not c.referenced or not _is_in_namespace(c.referenced, opts.namespace):
+                    continue
+            else:
+                continue
+
+            loc = c.location
+            if not loc.file or not in_repo(loc.file.name):
+                continue
+            abs_path = os.path.abspath(loc.file.name)
+            key = (abs_path, loc.offset, name)
+            if key in seen_locs:
+                continue
+            seen_locs.add(key)
+
+            span = find_span(c, name)
+            if span is not None:
+                edits.setdefault(abs_path, set()).add((span[0], span[1], rename_map[name]))
+
+    apply_edits(edits, dry_run=not opts.apply)
+    return 0
+
+
+def cmd_pascal_methods(parsed, opts):
+    target_hdrs = {
+        os.path.normcase(os.path.abspath(os.path.join(ROOT, h)))
+        for h in (opts.header or [])
+    }
+    excludes = set(opts.exclude or [])
+    overrides = {}
+    for entry in (opts.map or []):
+        if "=" not in entry:
+            print(f"ERROR: --map expects old=new, got: {entry}", file=sys.stderr)
+            return 1
+        old, new = entry.split("=", 1)
+        overrides[old] = new
+
+    # Phase 1: discover lowercase CXX_METHODs declared in target_hdrs
+    # Keyed by (owner_name, method_name) -> new_name
+    rename_map = {}
+    for _, tu in parsed:
+        for c in iter_repo_cursors(tu.cursor):
+            if c.kind != ci.CursorKind.CXX_METHOD:
+                continue
+            if target_hdrs:
+                loc_file = os.path.normcase(os.path.abspath(c.location.file.name)) if c.location.file else ""
+                if loc_file not in target_hdrs:
+                    continue
+            name = c.spelling
+            if not name or not name[0].islower() or name.startswith("operator") or name in excludes:
+                continue
+            owner = c.semantic_parent.spelling if c.semantic_parent else None
+            if not owner:
+                continue
+            rename_map[(owner, name)] = overrides.get(name, _to_pascal(name))
+
+    print(f"\n=== Methods to rename ({len(rename_map)}) ===")
+    for (owner, old) in sorted(rename_map):
+        print(f"  {owner}::{old} -> {rename_map[(owner, old)]}")
+
+    # Phase 2: collect edits for declarations, definitions, and member references
+    edits = {}
+    seen_locs = set()
+    file_cache = {}
+
+    def get_bytes(path):
+        if path not in file_cache:
+            with open(path, "rb") as f:
+                file_cache[path] = f.read()
+        return file_cache[path]
+
+    def find_span(cursor, name):
+        for tok in reversed(list(cursor.get_tokens())):
+            if tok.spelling == name:
+                return (tok.extent.start.offset, tok.extent.end.offset)
+        abs_path = os.path.abspath(cursor.location.file.name)
+        data = get_bytes(abs_path)
+        target = name.encode("utf-8")
+        idx = data.find(target, cursor.location.offset)
+        if idx != -1 and idx - cursor.location.offset < 200:
+            return (idx, idx + len(target))
+        return None
+
+    for _, tu in parsed:
+        for c in iter_repo_cursors(tu.cursor):
+            name = c.spelling
+            if not name or not name[0].islower():
+                continue
+            if c.kind == ci.CursorKind.CXX_METHOD:
+                owner = c.semantic_parent.spelling if c.semantic_parent else None
+            elif c.kind in (ci.CursorKind.MEMBER_REF_EXPR, ci.CursorKind.DECL_REF_EXPR):
+                ref = c.referenced
+                if not ref or ref.kind != ci.CursorKind.CXX_METHOD:
+                    continue
+                owner = get_owner_name(c)
+            else:
+                continue
+
+            if (owner, name) not in rename_map:
+                continue
+
+            loc = c.location
+            if not loc.file or not in_repo(loc.file.name):
+                continue
+            abs_path = os.path.abspath(loc.file.name)
+            key = (abs_path, loc.offset, name)
+            if key in seen_locs:
+                continue
+            seen_locs.add(key)
+
+            span = find_span(c, name)
+            if span is not None:
+                edits.setdefault(abs_path, set()).add((span[0], span[1], rename_map[(owner, name)]))
+
+    apply_edits(edits, dry_run=not opts.apply)
+    return 0
+
+
+def cmd_rename_namespaces(opts):
+    import re
+    ns_map = {}
+    for entry in opts.map:
+        if "=" not in entry:
+            print(f"ERROR: --map expects old=new, got: {entry}", file=sys.stderr)
+            return 1
+        old, new = entry.split("=", 1)
+        ns_map[old] = new
+
+    global_prefix = {}
+    for entry in (opts.global_prefix or []):
+        if "=" not in entry:
+            print(f"ERROR: --global-prefix expects old=relpath, got: {entry}", file=sys.stderr)
+            return 1
+        old, rel = entry.split("=", 1)
+        global_prefix.setdefault(old, set()).add(rel.replace("\\", "/"))
+
+    skip_files = {s.replace("\\", "/") for s in (opts.skip or [])}
+    skip_files.update(("Libs/nvrhi.h", "Libs/engine.h"))
+
+    names_alt = "|".join(sorted(ns_map.keys(), key=len, reverse=True))
+    token_re = re.compile(
+        r"//[^\n]*"
+        r"|/\*[\s\S]*?\*/"
+        r'|"(?:\\.|[^"\\])*"'
+        r"|(?P<decl>\bnamespace\s+)(?P<dname>(?:" + names_alt + r")(?:\s*::\s*(?:" + names_alt + r"|\w+))*)"
+        r"|(?P<ref>\b)(?P<rname>" + names_alt + r")(?P<colon>\s*::)"
+    )
+
+    def repl_chain(chain):
+        parts = re.split(r"(\s*::\s*)", chain)
+        return "".join(ns_map.get(p, p) for p in parts)
+
+    total = 0
+    for root in ("include", "src/common", "src/d3d11", "Engine", "Libs", "Examples"):
+        root_abs = os.path.join(ROOT, root)
+        if not os.path.isdir(root_abs):
+            continue
+        for dirpath, dirnames, filenames in os.walk(root_abs):
+            dirnames[:] = [d for d in sorted(dirnames) if d != "Embeded"]
+            for fn in sorted(filenames):
+                if not (fn.endswith(".h") or fn.endswith(".cpp")):
+                    continue
+                abs_path = os.path.join(dirpath, fn)
+                rel = relpath(abs_path)
+                if rel in skip_files:
+                    continue
+                with open(abs_path, "rb") as f:
+                    txt = f.read().decode("utf-8")
+                count = 0
+
+                def repl(m):
+                    nonlocal count
+                    if m.group("decl") is not None:
+                        new_chain = repl_chain(m.group("dname"))
+                        if new_chain != m.group("dname"):
+                            count += 1
+                            return m.group("decl") + new_chain
+                        return m.group(0)
+                    if m.group("rname") is not None:
+                        old = m.group("rname")
+                        new = ns_map[old]
+                        start = m.start()
+                        already_global = start >= 2 and txt[start - 2:start] == "::"
+                        if new.startswith("::") and already_global:
+                            return m.group(0)
+                        if rel in global_prefix.get(old, set()) and not already_global:
+                            new = "::" + new
+                        count += 1
+                        return new + m.group("colon")
+                    return m.group(0)
+
+                new_txt = token_re.sub(repl, txt)
+                if count > 0 and new_txt != txt:
+                    total += count
+                    print(f"{rel}: {count} edit(s)")
+                    if opts.apply:
+                        with open(abs_path, "wb") as f:
+                            f.write(new_txt.encode("utf-8"))
+
+    mode = "APPLIED" if opts.apply else "DRY RUN"
+    print(f"\n[{mode}] Total namespace edits: {total}")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="libclang AST inspection & refactoring helper for NVRHI.")
     parser.add_argument("--tu", action="append", help="Extra translation unit (relative to repo root).")
@@ -409,7 +700,28 @@ def main():
     p_ue.add_argument("name")
     p_ue.add_argument("--apply", action="store_true")
 
+    p_pf = sub.add_parser("pascal-funcs", help="Rename camelCase/snake_case free functions in a namespace to PascalCase.")
+    p_pf.add_argument("namespace", help="Namespace to rename functions in (use 'global' for TU scope).")
+    p_pf.add_argument("--header", help="Restrict discovery to declarations in this header (relative to repo root).")
+    p_pf.add_argument("--exclude", action="append", help="Function name to leave unchanged (repeatable).")
+    p_pf.add_argument("--map", action="append", help="Custom override old=new (repeatable).")
+    p_pf.add_argument("--apply", action="store_true")
+
+    p_pm = sub.add_parser("pascal-methods", help="Rename camelCase/snake_case struct methods to PascalCase.")
+    p_pm.add_argument("--header", action="append", help="Restrict discovery to declarations in these header(s).")
+    p_pm.add_argument("--exclude", action="append", help="Method name to leave unchanged (repeatable).")
+    p_pm.add_argument("--map", action="append", help="Custom override old=new (repeatable).")
+    p_pm.add_argument("--apply", action="store_true")
+
+    p_rns = sub.add_parser("rename-namespaces", help="Token-safe rename of namespace declarations and qualifiers.")
+    p_rns.add_argument("--map", action="append", required=True, help="Mapping old=new (repeatable).")
+    p_rns.add_argument("--global-prefix", action="append", help="old=file where old:: becomes ::new:: (repeatable).")
+    p_rns.add_argument("--skip", action="append", help="Repo-relative path to skip (repeatable).")
+    p_rns.add_argument("--apply", action="store_true")
+
     opts = parser.parse_args()
+    if opts.command == "rename-namespaces":
+        return cmd_rename_namespaces(opts)
     tu_paths = list(ACTIVE_NVRHI_TUS)
     if opts.tu:
         tu_paths.extend(opts.tu)
@@ -427,6 +739,10 @@ def main():
         return cmd_getter_to_field(parsed, opts)
     if opts.command == "unscope-enum":
         return cmd_unscope_enum(parsed, opts)
+    if opts.command == "pascal-funcs":
+        return cmd_pascal_funcs(parsed, opts)
+    if opts.command == "pascal-methods":
+        return cmd_pascal_methods(parsed, opts)
     return 1
 
 

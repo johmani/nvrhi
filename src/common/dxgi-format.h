@@ -25,7 +25,7 @@
 #include <nvrhi/nvrhi.h>
 #include <dxgi.h>
 
-namespace nvrhi
+namespace RHI
 {
     struct DxgiFormatMapping
     {

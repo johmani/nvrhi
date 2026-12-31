@@ -25,7 +25,7 @@
 #include <nvrhi/common/core.h>
 #include <nvrhi/nvrhi.h>
 
-namespace nvrhi {
+namespace RHI {
 
 // describes a texture binding --- used to manage SRV / VkImageView per texture
 struct TextureBindingKey : public TextureSubresourceSet

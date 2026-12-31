@@ -24,7 +24,7 @@
 
 #include <nvrhi/nvrhi.h>
 
-namespace nvrhi::utils
+namespace RHI::Utils
 {
     NVRHI_API BlendState::RenderTarget CreateAddBlendState(
         BlendFactor srcBlend,
@@ -42,7 +42,7 @@ namespace nvrhi::utils
 
     NVRHI_API bool CreateBindingSetAndLayout(
         Device* device, 
-        nvrhi::ShaderType visibility,
+        RHI::ShaderType visibility,
         uint32 registerSpace,
         const BindingSetDesc& bindingSetDesc, 
         BindingLayoutHandle& bindingLayout, 
@@ -65,8 +65,8 @@ namespace nvrhi::utils
 
     NVRHI_API void BuildBottomLevelAccelStruct(
         CommandList* commandList,
-        rt::AccelStruct* as,
-        const rt::AccelStructDesc& desc
+        RT::AccelStruct* as,
+        const RT::AccelStructDesc& desc
     );
 
     // Places a UAV barrier on the provided texture.
@@ -88,8 +88,8 @@ namespace nvrhi::utils
     // If no formats are matching, Format_UNKNOWN is returned.
     NVRHI_API Format ChooseFormat(
         Device* device,
-        nvrhi::FormatSupport requiredFeatures,
-        const nvrhi::Format* requestedFormats,
+        RHI::FormatSupport requiredFeatures,
+        const RHI::Format* requestedFormats,
         size_t requestedFormatCount);
     
     NVRHI_API const char* GraphicsAPIToString(GraphicsAPI api);
@@ -114,9 +114,9 @@ namespace nvrhi::utils
 
         ~BitSetAllocator() { memFree(m_Allocated); }
 
-        int allocate();
-        void release(int index);
-        [[nodiscard]] size_t getCapacity() const { return m_Capacity; }
+        int Allocate();
+        void Release(int index);
+        [[nodiscard]] size_t GetCapacity() const { return m_Capacity; }
 
         int m_NextAvailable = 0;
         bool* m_Allocated = nullptr;
@@ -131,7 +131,7 @@ namespace nvrhi::utils
         CommandList* m_commandList;
         ScopedMarker(CommandList* commandList, const char* markerName) : m_commandList(commandList)
         {
-            beginMarker(m_commandList, markerName);
+            BeginMarker(m_commandList, markerName);
         }
 
         ScopedMarker(CommandListHandle* commandList, const char* markerName) :
@@ -140,7 +140,7 @@ namespace nvrhi::utils
 
         ~ScopedMarker()
         {
-            endMarker(m_commandList);
+            EndMarker(m_commandList);
         }
     };
 

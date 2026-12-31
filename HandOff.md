@@ -52,6 +52,7 @@ Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase wi
 - Inactive platform/backend code (`d3d12/`, `vulkan/`, Linux) is kept, not deleted. Disabled is not deleted.
 
 ### Key user decisions
+- NVRHI namespaces are `RHI` (was `nvrhi`), `Utils`, `D3D11`, `RT`, `Cluster`, and `CoopVec` (engine wrapper namespace is `Core::GPU`, renamed from `Core::RHI` to avoid colliding with global `RHI`). `RHI::sendMessage` is `RHI::ReportMessage` (avoids Win32 `SendMessage` macro collision). `hashValue` stays lowercase as the ADL hook used by `core.h`'s `Map`. HLSL/math names in `core.h` and CRT/libm wrappers keep their standard names.
 - Stay close to raddebugger's arena (`src/base/base_arena.h`/`.c`, commit `d33d0a4`).
 - Arena types carry the `Arena` name (`ArenaTemp`, `ArenaScope`), and keep `name`, `file`, and `line` in every configuration including `Dist`.
 - `JOPES` stays spelled `ENABLE_JOPES` (jobs disabled).
@@ -141,8 +142,9 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 3. Run `Triangle`, `SpinningCube`, `Tiny2D`, and `DeferredRenderer` to confirm they draw, resize, and exit with no device leak message.
 
 ### AST refactoring helper (`Scripts/refactor-ast.py`)
-- Requires `pip install libclang` (bundles `libclang.dll`; auto-detects VS/MSVC and Windows SDK via `vswhere.exe`).
-- Dry-run by default: `check`, `find <Owner> <member>`, `rename-member <Owner> <old> <new> [--apply]`, `getter-to-field <Owner> <getter> <field> [--apply]`. Never edits `Libs/nvrhi.h` or `Libs/engine.h`; review `git diff` for macros/uninstantiated templates and re-run `premake5 amalgamate` after edits.
+- Requires `pip install libclang` (bundles `libclang.dll`; auto-detects VS/MSVC and Windows SDK via `vswhere.exe`). Run with `PYTHONDONTWRITEBYTECODE=1` to avoid leaving `Scripts/__pycache__/`.
+- **Agents should extend `Scripts/refactor-ast.py` directly** whenever a refactoring task isn't supported yet — keep reusable subcommands in this script rather than writing one-off scripts in scratch folders.
+- Dry-run by default: `check`, `find <Owner> <member>`, `rename-member <Owner> <old> <new> [--apply]`, `getter-to-field <Owner> <getter> <field> [--apply]`, `unscope-enum <Name> [--apply]`, `pascal-funcs <namespace> [--header path] [--exclude name] [--map old=new] [--apply]`, `pascal-methods [--header path] [--exclude name] [--map old=new] [--apply]`, `rename-namespaces --map old=new [--global-prefix old=relpath] [--skip relpath] [--apply]` (pass `--tu <path>` to include extra translation units). Never edits `Libs/nvrhi.h` or `Libs/engine.h`; review `git diff` for macros, uninstantiated templates, and amalgamated `Engine/` files (`Core.cpp`, `WindowsPlatform.cpp`), and re-run `premake5 amalgamate` after edits.
 
 ## 5. Current plan: arena migration (steps 55–63)
 
@@ -168,11 +170,10 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Step 63 (delivered, waiting for Windows build):** `String`, `formatString` and `Array` removed. Added `ArenaArrayAppend`. ShaderMake's `FormatShaderNotFoundMessage` and `EnumeratePermutationsInBlob` take `Arena*`. GPU profiler records are an `ArenaArray` holding raw queries, released before the device.
-  - *Checks:* `sandbox-check.sh` passes, now also syntax checking `LinuxPlatform.cpp` and an `ENABLE_MESSAGE` variant (added after MSVC caught a leftover `report` in `FeatureTest`, fixed). `ArenaArrayAppend` and the ShaderMake lookup/message tested on Linux with ASan/UBSan (temporary harness). `ENABLE_IMAGE_API` compiled once against temporary stb declarations (stb is not in the repo). Not linked, built with MSVC, or run.
-  - *Check on Windows:* `Debug` and `Dist` (`NoCRT` true/false), `FeatureTest`, all examples draw, resize and exit with no leaks.
-- **Step 62 (`1c0da04` — done):** NVRHI desc arrays are `Slice`s.
-- **Step 61 (`1002f6f` — done):** engine arrays moved to `ArenaArray`, `StaticArray` and `Slice`.
+- **RHI PascalCase & namespace rename (uncommitted, user confirmed builds & runs):** Renamed active NVRHI namespaces (`nvrhi` → `RHI`, `utils` → `Utils`, `d3d11` → `D3D11`, `rt` → `RT`, `cluster` → `Cluster`, `coopvec` → `CoopVec`, including `nvrhiHLSL.h` for `GpuVirtualAddress`/`IndirectInstanceDesc`) and `Core::RHI` → `Core::GPU` (no `::RHI::` prefixes needed). Renamed all `RHI::` free functions to PascalCase (`sendMessage` → `ReportMessage`; `hashValue` kept lowercase for ADL), 38 struct methods in `nvrhi.h`/`utils.h` to PascalCase, and `hash_to_u32` → `HashToU32` in `misc.h`. Extended `Scripts/refactor-ast.py` with `pascal-funcs`, `pascal-methods` (including `DECL_REF_EXPR` for static methods), and `rename-namespaces`.
+  - *Checks:* `Scripts\generate.bat build --config=Debug` and `--config=Dist` exit `0` (all 5 examples build & link); user confirmed all examples run cleanly on Windows. `d3d12/`, `vulkan/`, `validation/`, and `state-tracking.*` still use the old names until ported.
+- **Style & enum cleanup (`1cb264d`, `24c7b4c`, `2afc6f3`, `68b19d6` — done):** Normalized `template <typename>`, `using` aliases, east-const, `operator==` spacing, and `nullptr` in active code. Converted all 45 NVRHI `enum class` types to plain `enum Name { Name_Value }` (`unscope-enum` added to `refactor-ast.py`). Renamed `ModuleData::currentLoadOrder` → `s_CurrentLoadOrder`.
+- **Container cleanup & AST helper (`ec7a32e` — done):** Refactored `StaticArray` and `StringView` to plain `data`/`size` fields and added `Scripts/refactor-ast.py`. (Arena migration step 63 completed in `3fd2a48`.)
 
 ## 7. Remaining backlog (outside arena plan)
 

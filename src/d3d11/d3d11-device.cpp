@@ -26,14 +26,14 @@
 
 #include <nvrhi/utils.h>
 
-namespace nvrhi::d3d11
+namespace RHI::D3D11
 {
     void Context::error(StringView message) const
     {
         // the callback needs a terminator, which a view may not have
         ArenaScope scratch(ScratchBegin());
         const StringView text = PushString(scratch, message);
-        sendMessage(messageCallback, MessageSeverity_Error, text.data);
+        ReportMessage(messageCallback, MessageSeverity_Error, text.data);
     }
 
     void Context::errorf(const char* fmt, ...) const
@@ -43,7 +43,7 @@ namespace nvrhi::d3d11
         va_start(args, fmt);
         const StringView text = PushFormatV(scratch, fmt, args);
         va_end(args);
-        sendMessage(messageCallback, MessageSeverity_Error, text.data);
+        ReportMessage(messageCallback, MessageSeverity_Error, text.data);
     }
 
     void SetDebugName(ID3D11DeviceChild* pObject, StringView name)
@@ -60,9 +60,9 @@ namespace nvrhi::d3d11
 } // namespace nvrhi::d3d11
 
 
-namespace nvrhi
+namespace RHI
 {
-    Device::Device(const d3d11::DeviceDesc& desc)
+    Device::Device(const D3D11::DeviceDesc& desc)
     {
         ArenaDesc cacheDesc;
         cacheDesc.name = "d3d11 state cache";
@@ -129,12 +129,12 @@ namespace nvrhi
         ArenaRelease(m_CacheArena);
     }
 
-    GraphicsAPI getGraphicsAPI(Device* device)
+    GraphicsAPI GetGraphicsAPI(Device* device)
     {
         return GraphicsAPI_D3D11;
     }
 
-    Object getNativeObject(Device* object, ObjectType objectType)
+    Object GetNativeObject(Device* object, ObjectType objectType)
     {
         switch (objectType)
         {
@@ -149,13 +149,13 @@ namespace nvrhi
         }
     }
 
-    HeapHandle createHeap(Device* device, const HeapDesc&)
+    HeapHandle CreateHeap(Device* device, const HeapDesc&)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return nullptr;
     }
 
-    CommandListHandle createCommandList(Device* device, const CommandListParameters& params)
+    CommandListHandle CreateCommandList(Device* device, const CommandListParameters& params)
     {
         if (!params.enableImmediateExecution)
         {
@@ -172,7 +172,7 @@ namespace nvrhi
         return device->m_ImmediateCommandList;
     }
 
-    void getTextureTiling(Device* device, Texture* texture, uint32* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32* subresourceTilingsNum, SubresourceTiling* subresourceTilings)
+    void GetTextureTiling(Device* device, Texture* texture, uint32* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32* subresourceTilingsNum, SubresourceTiling* subresourceTilings)
     {
         (void)texture;
         (void)numTiles;
@@ -181,41 +181,41 @@ namespace nvrhi
         (void)subresourceTilingsNum;
         (void)subresourceTilings;
 
-        utils::NotSupported();
+        Utils::NotSupported();
     }
 
-    void updateTextureTileMappings(Device* device, Texture* texture, const TextureTilesMapping* tileMappings, uint32 numTileMappings, CommandQueue executionQueue)
+    void UpdateTextureTileMappings(Device* device, Texture* texture, const TextureTilesMapping* tileMappings, uint32 numTileMappings, CommandQueue executionQueue)
     {
         (void)texture;
         (void)tileMappings;
         (void)numTileMappings;
         (void)executionQueue;
 
-        utils::NotSupported();
+        Utils::NotSupported();
     }
 
-    SamplerFeedbackTextureHandle createSamplerFeedbackTexture(Device* device, Texture* pairedTexture, const SamplerFeedbackTextureDesc& desc)
+    SamplerFeedbackTextureHandle CreateSamplerFeedbackTexture(Device* device, Texture* pairedTexture, const SamplerFeedbackTextureDesc& desc)
     {
         (void)pairedTexture;
         (void)desc;
 
-        utils::NotSupported();
+        Utils::NotSupported();
 
         return nullptr;
     }
 
-    SamplerFeedbackTextureHandle createSamplerFeedbackForNativeTexture(Device* device, ObjectType objectType, Object texture, Texture* pairedTexture)
+    SamplerFeedbackTextureHandle CreateSamplerFeedbackForNativeTexture(Device* device, ObjectType objectType, Object texture, Texture* pairedTexture)
     {
         (void)objectType;
         (void)texture;
         (void)pairedTexture;
 
-        utils::NotSupported();
+        Utils::NotSupported();
 
         return nullptr;
     }
 
-    bool queryFeatureSupport(Device* device, Feature feature, void* pInfo, size_t infoSize)
+    bool QueryFeatureSupport(Device* device, Feature feature, void* pInfo, size_t infoSize)
     {
         (void)pInfo;
         (void)infoSize;
@@ -243,7 +243,7 @@ namespace nvrhi
         }
     }
 
-    FormatSupport queryFormatSupport(Device* device, Format format)
+    FormatSupport QueryFormatSupport(Device* device, Format format)
     {
         const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
 
@@ -293,87 +293,87 @@ namespace nvrhi
         return result;
     }
 
-    rt::PipelineHandle createRayTracingPipeline(Device* device, const rt::PipelineDesc&)
+    RT::PipelineHandle CreateRayTracingPipeline(Device* device, const RT::PipelineDesc&)
     {
         return nullptr;
     }
 
-    rt::OpacityMicromapHandle createOpacityMicromap(Device* device, const rt::OpacityMicromapDesc&)
+    RT::OpacityMicromapHandle CreateOpacityMicromap(Device* device, const RT::OpacityMicromapDesc&)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return nullptr;
     }
 
-    rt::AccelStructHandle createAccelStruct(Device* device, const rt::AccelStructDesc&)
+    RT::AccelStructHandle CreateAccelStruct(Device* device, const RT::AccelStructDesc&)
     {
         return nullptr;
     }
 
-    bool queryTopLevelAccelStructPrebuildInfo(Device* device, const rt::AccelStructDesc&,
-        uint32, rt::AccelStructPrebuildInfo&)
+    bool QueryTopLevelAccelStructPrebuildInfo(Device* device, const RT::AccelStructDesc&,
+        uint32, RT::AccelStructPrebuildInfo&)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return false;
     }
 
-    MemoryRequirements getAccelStructMemoryRequirements(Device* device, rt::AccelStruct*)
+    MemoryRequirements GetAccelStructMemoryRequirements(Device* device, RT::AccelStruct*)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return MemoryRequirements();
     }
 
-    rt::cluster::OperationSizeInfo getClusterOperationSizeInfo(Device* device, const rt::cluster::OperationParams&)
+    RT::Cluster::OperationSizeInfo GetClusterOperationSizeInfo(Device* device, const RT::Cluster::OperationParams&)
     {
-        utils::NotSupported();
-        return rt::cluster::OperationSizeInfo();
+        Utils::NotSupported();
+        return RT::Cluster::OperationSizeInfo();
     }
 
-    bool bindAccelStructMemory(Device* device, rt::AccelStruct*, Heap*, uint64)
+    bool BindAccelStructMemory(Device* device, RT::AccelStruct*, Heap*, uint64)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return false;
     }
 
-    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc&, const FramebufferInfo&)
+    MeshletPipelineHandle CreateMeshletPipeline(Device* device, const MeshletPipelineDesc&, const FramebufferInfo&)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return nullptr;
     }
 
-    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc&, Framebuffer*)
+    MeshletPipelineHandle CreateMeshletPipeline(Device* device, const MeshletPipelineDesc&, Framebuffer*)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return nullptr;
     }
 
-    bool waitForIdle(Device* device)
+    bool WaitForIdle(Device* device)
     {
         if (!device->m_WaitForIdleQuery)
         {
-            device->m_WaitForIdleQuery = createEventQuery(device);
+            device->m_WaitForIdleQuery = CreateEventQuery(device);
         }
 
         if (!device->m_WaitForIdleQuery)
             return false;
 
-        setEventQuery(device, device->m_WaitForIdleQuery, CommandQueue_Graphics);
-        waitEventQuery(device, device->m_WaitForIdleQuery);
-        resetEventQuery(device, device->m_WaitForIdleQuery);
+        SetEventQuery(device, device->m_WaitForIdleQuery, CommandQueue_Graphics);
+        WaitEventQuery(device, device->m_WaitForIdleQuery);
+        ResetEventQuery(device, device->m_WaitForIdleQuery);
         return true;
     }
 
-    CommandListLifetimeTrackerHandle createCommandListLifetimeTracker(Device* device, CommandQueue executionQueue)
+    CommandListLifetimeTrackerHandle CreateCommandListLifetimeTracker(Device* device, CommandQueue executionQueue)
     {
         (void)executionQueue;
         device->m_Context.error("CommandListLifetimeTracker is not supported by the D3D11 backend.");
         return nullptr;
     }
 
-    SamplerHandle createSampler(Device* device, const SamplerDesc& d)
+    SamplerHandle CreateSampler(Device* device, const SamplerDesc& d)
     {
         D3D11_SAMPLER_DESC desc11;
 
-        UINT reductionType = d3d11::convertSamplerReductionType(d.reductionType);
+        UINT reductionType = D3D11::convertSamplerReductionType(d.reductionType);
 
         if (d.maxAnisotropy > 1.0f)
         {
@@ -388,9 +388,9 @@ namespace nvrhi
                 reductionType);
         }
 
-        desc11.AddressU = d3d11::convertSamplerAddressMode(d.addressU);
-        desc11.AddressV = d3d11::convertSamplerAddressMode(d.addressV);
-        desc11.AddressW = d3d11::convertSamplerAddressMode(d.addressW);
+        desc11.AddressU = D3D11::convertSamplerAddressMode(d.addressU);
+        desc11.AddressV = D3D11::convertSamplerAddressMode(d.addressV);
+        desc11.AddressW = D3D11::convertSamplerAddressMode(d.addressW);
 
         desc11.MipLODBias = d.mipBias;
         desc11.MaxAnisotropy = max((UINT)d.maxAnisotropy, 1U);
@@ -402,7 +402,7 @@ namespace nvrhi
         desc11.MinLOD = 0;
         desc11.MaxLOD = D3D11_FLOAT32_MAX;
 
-        d3d11::ComPtr<ID3D11SamplerState> sState;
+        D3D11::ComPtr<ID3D11SamplerState> sState;
         const HRESULT res = device->m_Context.device->CreateSamplerState(&desc11, &sState);
         if (FAILED(res))
         {
@@ -416,27 +416,27 @@ namespace nvrhi
         return SamplerHandle::Create(sampler);
     }
 
-    coopvec::DeviceFeatures queryCoopVecFeatures(Arena* arena, Device* device)
+    CoopVec::DeviceFeatures QueryCoopVecFeatures(Arena* arena, Device* device)
     {
-        utils::NotSupported();
-        return coopvec::DeviceFeatures();
+        Utils::NotSupported();
+        return CoopVec::DeviceFeatures();
     }
 
-    coopvec::MatMulFormatSupport queryCoopVecMatMulFormatSupport(Device* device, const coopvec::MatMulFormatCombo&)
+    CoopVec::MatMulFormatSupport QueryCoopVecMatMulFormatSupport(Device* device, const CoopVec::MatMulFormatCombo&)
     {
-        utils::NotSupported();
-        return coopvec::MatMulFormatSupport{};
+        Utils::NotSupported();
+        return CoopVec::MatMulFormatSupport{};
     }
 
-    coopvec::TrainingFormatSupport queryCoopVecTrainingFormatSupport(Device* device, coopvec::DataType)
+    CoopVec::TrainingFormatSupport QueryCoopVecTrainingFormatSupport(Device* device, CoopVec::DataType)
     {
-        utils::NotSupported();
-        return coopvec::TrainingFormatSupport{};
+        Utils::NotSupported();
+        return CoopVec::TrainingFormatSupport{};
     }
 
-    size_t getCoopVecMatrixSize(Device* device, coopvec::DataType, coopvec::MatrixLayout, int, int)
+    size_t GetCoopVecMatrixSize(Device* device, CoopVec::DataType, CoopVec::MatrixLayout, int, int)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return 0;
     }
 
@@ -444,41 +444,41 @@ namespace nvrhi
     // Reference counting
     //////////////////////////////////////////////////////////////////////////
 
-    uint32 AddRef(Texture* resource)          { return d3d11::addRefImpl(resource); }
-    uint32 Release(Texture* resource)         { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(StagingTexture* resource)   { return d3d11::addRefImpl(resource); }
-    uint32 Release(StagingTexture* resource)  { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(Buffer* resource)           { return d3d11::addRefImpl(resource); }
-    uint32 Release(Buffer* resource)          { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(Shader* resource)           { return d3d11::addRefImpl(resource); }
-    uint32 Release(Shader* resource)          { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(Sampler* resource)          { return d3d11::addRefImpl(resource); }
-    uint32 Release(Sampler* resource)         { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(EventQuery* resource)       { return d3d11::addRefImpl(resource); }
-    uint32 Release(EventQuery* resource)      { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(TimerQuery* resource)       { return d3d11::addRefImpl(resource); }
-    uint32 Release(TimerQuery* resource)      { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(InputLayout* resource)      { return d3d11::addRefImpl(resource); }
-    uint32 Release(InputLayout* resource)     { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(Framebuffer* resource)      { return d3d11::addRefImpl(resource); }
-    uint32 Release(Framebuffer* resource)     { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(GraphicsPipeline* resource) { return d3d11::addRefImpl(resource); }
-    uint32 Release(GraphicsPipeline* resource){ return d3d11::releaseImpl(resource); }
-    uint32 AddRef(ComputePipeline* resource)  { return d3d11::addRefImpl(resource); }
-    uint32 Release(ComputePipeline* resource) { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(BindingLayout* resource)    { return d3d11::addRefImpl(resource); }
-    uint32 Release(BindingLayout* resource)   { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(BindingSet* resource)       { return d3d11::addRefImpl(resource); }
-    uint32 Release(BindingSet* resource)      { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(CommandList* resource)      { return d3d11::addRefImpl(resource); }
-    uint32 Release(CommandList* resource)     { return d3d11::releaseImpl(resource); }
-    uint32 AddRef(Device* resource)           { return d3d11::addRefImpl(resource); }
-    uint32 Release(Device* resource)          { return d3d11::releaseImpl(resource); }
+    uint32 AddRef(Texture* resource)          { return D3D11::addRefImpl(resource); }
+    uint32 Release(Texture* resource)         { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(StagingTexture* resource)   { return D3D11::addRefImpl(resource); }
+    uint32 Release(StagingTexture* resource)  { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(Buffer* resource)           { return D3D11::addRefImpl(resource); }
+    uint32 Release(Buffer* resource)          { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(Shader* resource)           { return D3D11::addRefImpl(resource); }
+    uint32 Release(Shader* resource)          { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(Sampler* resource)          { return D3D11::addRefImpl(resource); }
+    uint32 Release(Sampler* resource)         { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(EventQuery* resource)       { return D3D11::addRefImpl(resource); }
+    uint32 Release(EventQuery* resource)      { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(TimerQuery* resource)       { return D3D11::addRefImpl(resource); }
+    uint32 Release(TimerQuery* resource)      { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(InputLayout* resource)      { return D3D11::addRefImpl(resource); }
+    uint32 Release(InputLayout* resource)     { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(Framebuffer* resource)      { return D3D11::addRefImpl(resource); }
+    uint32 Release(Framebuffer* resource)     { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(GraphicsPipeline* resource) { return D3D11::addRefImpl(resource); }
+    uint32 Release(GraphicsPipeline* resource){ return D3D11::releaseImpl(resource); }
+    uint32 AddRef(ComputePipeline* resource)  { return D3D11::addRefImpl(resource); }
+    uint32 Release(ComputePipeline* resource) { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(BindingLayout* resource)    { return D3D11::addRefImpl(resource); }
+    uint32 Release(BindingLayout* resource)   { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(BindingSet* resource)       { return D3D11::addRefImpl(resource); }
+    uint32 Release(BindingSet* resource)      { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(CommandList* resource)      { return D3D11::addRefImpl(resource); }
+    uint32 Release(CommandList* resource)     { return D3D11::releaseImpl(resource); }
+    uint32 AddRef(Device* resource)           { return D3D11::addRefImpl(resource); }
+    uint32 Release(Device* resource)          { return D3D11::releaseImpl(resource); }
 
-    uint32 getLiveResourceCount()
+    uint32 GetLiveResourceCount()
     {
 #ifndef NDEBUG
-        return uint32(d3d11::g_LiveResources);
+        return uint32(D3D11::g_LiveResources);
 #else
         return 0;
 #endif
@@ -499,18 +499,18 @@ namespace nvrhi
     uint32 AddRef(CommandListLifetimeTracker*)           { UNREACHABLE(); }
     uint32 Release(CommandListLifetimeTracker*)          { UNREACHABLE(); }
 
-    const HeapDesc& getDesc(Heap*)                              { UNREACHABLE(); }
-    const SamplerFeedbackTextureDesc& getDesc(SamplerFeedbackTexture*) { UNREACHABLE(); }
-    TextureHandle getPairedTexture(SamplerFeedbackTexture*)     { UNREACHABLE(); }
-    void getBytecode(ShaderLibrary*, const void**, size_t*)     { UNREACHABLE(); }
-    ShaderHandle getShader(ShaderLibrary*, const char*, ShaderType) { UNREACHABLE(); }
-    uint32 getCapacity(DescriptorTable*)                        { UNREACHABLE(); }
-    uint32 getFirstDescriptorIndexInHeap(DescriptorTable*)      { UNREACHABLE(); }
-    const MeshletPipelineDesc& getDesc(MeshletPipeline*)        { UNREACHABLE(); }
-    const FramebufferInfo& getFramebufferInfo(MeshletPipeline*) { UNREACHABLE(); }
-    void runGarbageCollection(CommandListLifetimeTracker*)      { UNREACHABLE(); }
+    const HeapDesc& GetDesc(Heap*)                              { UNREACHABLE(); }
+    const SamplerFeedbackTextureDesc& GetDesc(SamplerFeedbackTexture*) { UNREACHABLE(); }
+    TextureHandle GetPairedTexture(SamplerFeedbackTexture*)     { UNREACHABLE(); }
+    void GetBytecode(ShaderLibrary*, const void**, size_t*)     { UNREACHABLE(); }
+    ShaderHandle GetShader(ShaderLibrary*, const char*, ShaderType) { UNREACHABLE(); }
+    uint32 GetCapacity(DescriptorTable*)                        { UNREACHABLE(); }
+    uint32 GetFirstDescriptorIndexInHeap(DescriptorTable*)      { UNREACHABLE(); }
+    const MeshletPipelineDesc& GetDesc(MeshletPipeline*)        { UNREACHABLE(); }
+    const FramebufferInfo& GetFramebufferInfo(MeshletPipeline*) { UNREACHABLE(); }
+    void RunGarbageCollection(CommandListLifetimeTracker*)      { UNREACHABLE(); }
 
-    namespace rt
+    namespace RT
     {
         uint32 AddRef(OpacityMicromap*)                  { UNREACHABLE(); }
         uint32 Release(OpacityMicromap*)                 { UNREACHABLE(); }
@@ -521,35 +521,35 @@ namespace nvrhi
         uint32 AddRef(Pipeline*)                         { UNREACHABLE(); }
         uint32 Release(Pipeline*)                        { UNREACHABLE(); }
 
-        const OpacityMicromapDesc& getDesc(OpacityMicromap*)    { UNREACHABLE(); }
-        bool isCompacted(OpacityMicromap*)                      { UNREACHABLE(); }
-        uint64 getDeviceAddress(OpacityMicromap*)               { UNREACHABLE(); }
+        const OpacityMicromapDesc& GetDesc(OpacityMicromap*)    { UNREACHABLE(); }
+        bool IsCompacted(OpacityMicromap*)                      { UNREACHABLE(); }
+        uint64 GetDeviceAddress(OpacityMicromap*)               { UNREACHABLE(); }
 
-        const AccelStructDesc& getDesc(AccelStruct*)            { UNREACHABLE(); }
-        bool isCompacted(AccelStruct*)                          { UNREACHABLE(); }
-        uint64 getDeviceAddress(AccelStruct*)                   { UNREACHABLE(); }
+        const AccelStructDesc& GetDesc(AccelStruct*)            { UNREACHABLE(); }
+        bool IsCompacted(AccelStruct*)                          { UNREACHABLE(); }
+        uint64 GetDeviceAddress(AccelStruct*)                   { UNREACHABLE(); }
 
-        const ShaderTableDesc& getDesc(ShaderTable*)            { UNREACHABLE(); }
-        uint32 getNumEntries(ShaderTable*)                      { UNREACHABLE(); }
-        Pipeline* getPipeline(ShaderTable*)                     { UNREACHABLE(); }
-        void setRayGenerationShader(ShaderTable*, const char*, BindingSet*) { UNREACHABLE(); }
-        int addMissShader(ShaderTable*, const char*, BindingSet*)           { UNREACHABLE(); }
-        int addHitGroup(ShaderTable*, const char*, BindingSet*)             { UNREACHABLE(); }
-        int addCallableShader(ShaderTable*, const char*, BindingSet*)       { UNREACHABLE(); }
-        void clearMissShaders(ShaderTable*)                     { UNREACHABLE(); }
-        void clearHitShaders(ShaderTable*)                      { UNREACHABLE(); }
-        void clearCallableShaders(ShaderTable*)                 { UNREACHABLE(); }
+        const ShaderTableDesc& GetDesc(ShaderTable*)            { UNREACHABLE(); }
+        uint32 GetNumEntries(ShaderTable*)                      { UNREACHABLE(); }
+        Pipeline* GetPipeline(ShaderTable*)                     { UNREACHABLE(); }
+        void SetRayGenerationShader(ShaderTable*, const char*, BindingSet*) { UNREACHABLE(); }
+        int AddMissShader(ShaderTable*, const char*, BindingSet*)           { UNREACHABLE(); }
+        int AddHitGroup(ShaderTable*, const char*, BindingSet*)             { UNREACHABLE(); }
+        int AddCallableShader(ShaderTable*, const char*, BindingSet*)       { UNREACHABLE(); }
+        void ClearMissShaders(ShaderTable*)                     { UNREACHABLE(); }
+        void ClearHitShaders(ShaderTable*)                      { UNREACHABLE(); }
+        void ClearCallableShaders(ShaderTable*)                 { UNREACHABLE(); }
 
-        const PipelineDesc& getDesc(Pipeline*)                  { UNREACHABLE(); }
-        ShaderTableHandle createShaderTable(Pipeline*, const ShaderTableDesc&) { UNREACHABLE(); }
+        const PipelineDesc& GetDesc(Pipeline*)                  { UNREACHABLE(); }
+        ShaderTableHandle CreateShaderTable(Pipeline*, const ShaderTableDesc&) { UNREACHABLE(); }
     }
 
-    ShaderLibraryHandle createShaderLibrary(Device*, const void*, size_t) { return nullptr; }
-    uint64 executeCommandLists(Device*, CommandList* const*, size_t, CommandQueue) { return 0; }
-    void queueWaitForCommandList(Device*, CommandQueue, CommandQueue, uint64) { }
-    void runGarbageCollection(Device*) { }
-    Object getNativeQueue(Device*, ObjectType, CommandQueue) { return nullptr; }
-    MessageCallback getMessageCallback(Device* device) { return device->m_Context.messageCallback; }
+    ShaderLibraryHandle CreateShaderLibrary(Device*, const void*, size_t) { return nullptr; }
+    uint64 ExecuteCommandLists(Device*, CommandList* const*, size_t, CommandQueue) { return 0; }
+    void QueueWaitForCommandList(Device*, CommandQueue, CommandQueue, uint64) { }
+    void RunGarbageCollection(Device*) { }
+    Object GetNativeQueue(Device*, ObjectType, CommandQueue) { return nullptr; }
+    MessageCallback GetMessageCallback(Device* device) { return device->m_Context.messageCallback; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

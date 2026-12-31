@@ -34,68 +34,68 @@ static void Check(const char* name, bool ok)
     }
 }
 
-static void LogMessage(nvrhi::MessageSeverity severity, const char* text, void* userData)
+static void LogMessage(RHI::MessageSeverity severity, const char* text, void* userData)
 {
-    if (severity >= nvrhi::MessageSeverity_Error) g_Errors++;
-    Core::RHI::LogDeviceMessage(severity, text, userData);
+    if (severity >= RHI::MessageSeverity_Error) g_Errors++;
+    Core::GPU::LogDeviceMessage(severity, text, userData);
 }
 
-static nvrhi::ShaderHandle CreateShaderFromBytecode(nvrhi::Device* dev, const char* name, nvrhi::ShaderType type, const void* bytecode, size_t size)
+static RHI::ShaderHandle CreateShaderFromBytecode(RHI::Device* dev, const char* name, RHI::ShaderType type, const void* bytecode, size_t size)
 {
-    nvrhi::ShaderDesc desc;
+    RHI::ShaderDesc desc;
     desc.shaderType = type;
     desc.debugName = name;
-    return nvrhi::createShader(dev, desc, bytecode, size);
+    return RHI::CreateShader(dev, desc, bytecode, size);
 }
 
 // Copies a GPU buffer to a staging buffer, waits on an event query and maps it
-static bool ReadBuffer(nvrhi::Device* dev, nvrhi::CommandList* cl, nvrhi::Buffer* src, void* out, uint32 size)
+static bool ReadBuffer(RHI::Device* dev, RHI::CommandList* cl, RHI::Buffer* src, void* out, uint32 size)
 {
-    nvrhi::BufferDesc desc;
+    RHI::BufferDesc desc;
     desc.byteSize = size;
-    desc.cpuAccess = nvrhi::CpuAccessMode_Read;
-    desc.initialState = nvrhi::ResourceStates_CopyDest;
+    desc.cpuAccess = RHI::CpuAccessMode_Read;
+    desc.initialState = RHI::ResourceStates_CopyDest;
     desc.keepInitialState = true;
     desc.debugName = "readback";
-    nvrhi::BufferHandle staging = nvrhi::createBuffer(dev, desc);
+    RHI::BufferHandle staging = RHI::CreateBuffer(dev, desc);
 
-    nvrhi::open(cl);
-    nvrhi::copyBuffer(cl, staging.Get(), 0, src, 0, size);
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl);
+    RHI::Open(cl);
+    RHI::CopyBuffer(cl, staging.Get(), 0, src, 0, size);
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl);
 
-    nvrhi::EventQueryHandle query = nvrhi::createEventQuery(dev);
-    nvrhi::setEventQuery(dev, query.Get(), nvrhi::CommandQueue_Graphics);
-    nvrhi::waitEventQuery(dev, query.Get());
+    RHI::EventQueryHandle query = RHI::CreateEventQuery(dev);
+    RHI::SetEventQuery(dev, query.Get(), RHI::CommandQueue_Graphics);
+    RHI::WaitEventQuery(dev, query.Get());
 
-    const void* data = nvrhi::mapBuffer(dev, staging.Get(), nvrhi::CpuAccessMode_Read);
+    const void* data = RHI::MapBuffer(dev, staging.Get(), RHI::CpuAccessMode_Read);
     if (!data) return false;
     memcpy(out, data, size);
-    nvrhi::unmapBuffer(dev, staging.Get());
+    RHI::UnmapBuffer(dev, staging.Get());
     return true;
 }
 
-static uint32 ReadPixel(nvrhi::Device* dev, nvrhi::CommandList* cl, nvrhi::Texture* src, uint32 mip, uint32 x, uint32 y)
+static uint32 ReadPixel(RHI::Device* dev, RHI::CommandList* cl, RHI::Texture* src, uint32 mip, uint32 x, uint32 y)
 {
-    nvrhi::TextureDesc desc = nvrhi::getDesc(src);
+    RHI::TextureDesc desc = RHI::GetDesc(src);
     desc.isRenderTarget = false;
     desc.debugName = "staging";
-    nvrhi::StagingTextureHandle staging = nvrhi::createStagingTexture(dev, desc, nvrhi::CpuAccessMode_Read);
+    RHI::StagingTextureHandle staging = RHI::CreateStagingTexture(dev, desc, RHI::CpuAccessMode_Read);
 
-    nvrhi::TextureSlice slice;
+    RHI::TextureSlice slice;
     slice.mipLevel = mip;
 
-    nvrhi::open(cl);
-    nvrhi::copyTexture(cl, staging.Get(), slice, src, slice);
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl);
-    nvrhi::waitForIdle(dev);
+    RHI::Open(cl);
+    RHI::CopyTexture(cl, staging.Get(), slice, src, slice);
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl);
+    RHI::WaitForIdle(dev);
 
     size_t rowPitch = 0;
-    const uint8* data = (const uint8*)nvrhi::mapStagingTexture(dev, staging.Get(), slice, nvrhi::CpuAccessMode_Read, &rowPitch);
+    const uint8* data = (const uint8*)RHI::MapStagingTexture(dev, staging.Get(), slice, RHI::CpuAccessMode_Read, &rowPitch);
     if (!data) return 0xDEADBEEF;
     const uint32 pixel = *(const uint32*)(data + y * rowPitch + x * 4);
-    nvrhi::unmapStagingTexture(dev, staging.Get());
+    RHI::UnmapStagingTexture(dev, staging.Get());
     return pixel;
 }
 
@@ -110,100 +110,100 @@ static bool Near(uint32 a, uint32 b)
     return true;
 }
 
-static nvrhi::BufferHandle MakeBuffer(nvrhi::Device* dev, uint32 size, bool uav, bool indirect, const char* name)
+static RHI::BufferHandle MakeBuffer(RHI::Device* dev, uint32 size, bool uav, bool indirect, const char* name)
 {
-    nvrhi::BufferDesc desc;
+    RHI::BufferDesc desc;
     desc.byteSize = size;
     desc.structStride = indirect ? 0 : 4;
     desc.canHaveUAVs = uav;
     desc.isDrawIndirectArgs = indirect;
-    desc.initialState = nvrhi::ResourceStates_Common;
+    desc.initialState = RHI::ResourceStates_Common;
     desc.keepInitialState = true;
     desc.debugName = name;
-    return nvrhi::createBuffer(dev, desc);
+    return RHI::CreateBuffer(dev, desc);
 }
 
-static void RunTests(nvrhi::Device* dev)
+static void RunTests(RHI::Device* dev)
 {
     const uint32 c_Count = 64;
-    nvrhi::CommandListHandle cl = nvrhi::createCommandList(dev);
+    RHI::CommandListHandle cl = RHI::CreateCommandList(dev);
 
     uint32 input[c_Count];
     uint32 output[c_Count];
     for (uint32 i = 0; i < c_Count; i++) input[i] = i * 7 + 1;
 
-    nvrhi::BufferHandle in = MakeBuffer(dev, sizeof(input), false, false, "in");
-    nvrhi::BufferHandle out = MakeBuffer(dev, sizeof(input), true, false, "out");
+    RHI::BufferHandle in = MakeBuffer(dev, sizeof(input), false, false, "in");
+    RHI::BufferHandle out = MakeBuffer(dev, sizeof(input), true, false, "out");
 
     // ---- buffer upload and readback ----
-    nvrhi::open(cl);
-    nvrhi::writeBuffer(cl, in.Get(), input, sizeof(input));
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
+    RHI::Open(cl);
+    RHI::WriteBuffer(cl, in.Get(), input, sizeof(input));
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl.Get());
     Check("buffer write + copy + map",
         ReadBuffer(dev, cl.Get(), in.Get(), output, sizeof(output)) && memcmp(input, output, sizeof(input)) == 0);
 
     // ---- UAV clear ----
-    nvrhi::open(cl);
-    nvrhi::clearBufferUInt(cl, out.Get(), 0x1234);
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
+    RHI::Open(cl);
+    RHI::ClearBufferUInt(cl, out.Get(), 0x1234);
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl.Get());
     Check("clear UAV", ReadBuffer(dev, cl.Get(), out.Get(), output, sizeof(output)) && output[0] == 0x1234 && output[63] == 0x1234);
 
     // ---- compute with push constants, direct and indirect ----
-    nvrhi::BindingLayoutItem cldItems[] = {
-        nvrhi::BindingLayoutItem::PushConstants(0, sizeof(Push)),
-        nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0),
-        nvrhi::BindingLayoutItem::StructuredBuffer_UAV(0),
+    RHI::BindingLayoutItem cldItems[] = {
+        RHI::BindingLayoutItem::PushConstants(0, sizeof(Push)),
+        RHI::BindingLayoutItem::StructuredBuffer_SRV(0),
+        RHI::BindingLayoutItem::StructuredBuffer_UAV(0),
     };
-    nvrhi::BindingLayoutDesc cld = {
-        .visibility = nvrhi::ShaderType_Compute,
+    RHI::BindingLayoutDesc cld = {
+        .visibility = RHI::ShaderType_Compute,
         .bindings = cldItems,
     };
-    nvrhi::BindingLayoutHandle computeLayout = nvrhi::createBindingLayout(dev, cld);
+    RHI::BindingLayoutHandle computeLayout = RHI::CreateBindingLayout(dev, cld);
 
-    nvrhi::BindingSetItem csdItems[] = {
-        nvrhi::BindingSetItem::PushConstants(0, sizeof(Push)),
-        nvrhi::BindingSetItem::StructuredBuffer_SRV(0, in.Get()),
-        nvrhi::BindingSetItem::StructuredBuffer_UAV(0, out.Get()),
+    RHI::BindingSetItem csdItems[] = {
+        RHI::BindingSetItem::PushConstants(0, sizeof(Push)),
+        RHI::BindingSetItem::StructuredBuffer_SRV(0, in.Get()),
+        RHI::BindingSetItem::StructuredBuffer_UAV(0, out.Get()),
     };
-    nvrhi::BindingSetDesc csd = {
+    RHI::BindingSetDesc csd = {
         .bindings = csdItems,
     };
     
-    nvrhi::BindingSetHandle computeSet = nvrhi::createBindingSet(dev, csd, computeLayout.Get());
+    RHI::BindingSetHandle computeSet = RHI::CreateBindingSet(dev, csd, computeLayout.Get());
 
-    nvrhi::ComputePipelineDesc cpd = {
-        .CS = CreateShaderFromBytecode(dev, "cs", nvrhi::ShaderType_Compute, g_feature_test_cs_dxbc, sizeof(g_feature_test_cs_dxbc)),
+    RHI::ComputePipelineDesc cpd = {
+        .CS = CreateShaderFromBytecode(dev, "cs", RHI::ShaderType_Compute, g_feature_test_cs_dxbc, sizeof(g_feature_test_cs_dxbc)),
         .bindingLayouts = { computeLayout }
     };
-    nvrhi::ComputePipelineHandle computePso = nvrhi::createComputePipeline(dev, cpd);
+    RHI::ComputePipelineHandle computePso = RHI::CreateComputePipeline(dev, cpd);
 
     const uint32 groups[3] = { c_Count / 4, 1, 1 };
-    nvrhi::BufferHandle dispatchArgs = MakeBuffer(dev, sizeof(groups), false, true, "dispatch args");
-    nvrhi::open(cl);
-    nvrhi::writeBuffer(cl, dispatchArgs.Get(), groups, sizeof(groups));
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
+    RHI::BufferHandle dispatchArgs = MakeBuffer(dev, sizeof(groups), false, true, "dispatch args");
+    RHI::Open(cl);
+    RHI::WriteBuffer(cl, dispatchArgs.Get(), groups, sizeof(groups));
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl.Get());
 
     for (int indirect = 0; indirect < 2; indirect++)
     {
         Push push = {};
         push.factor = indirect ? 5 : 3;
 
-        nvrhi::ComputeState state = {
+        RHI::ComputeState state = {
             .pipeline = computePso.Get(),
             .bindings = { computeSet }
         };
         if (indirect) state.indirectParams = dispatchArgs.Get();
 
-        nvrhi::open(cl);
-        nvrhi::setComputeState(cl, state);
-        nvrhi::setPushConstants(cl, &push, sizeof(push));
-        if (indirect) nvrhi::dispatchIndirect(cl, 0);
-        else nvrhi::dispatch(cl, c_Count / 4);
-        nvrhi::close(cl);
-        nvrhi::executeCommandList(dev, cl.Get());
+        RHI::Open(cl);
+        RHI::SetComputeState(cl, state);
+        RHI::SetPushConstants(cl, &push, sizeof(push));
+        if (indirect) RHI::DispatchIndirect(cl, 0);
+        else RHI::Dispatch(cl, c_Count / 4);
+        RHI::Close(cl);
+        RHI::ExecuteCommandList(dev, cl.Get());
 
         bool ok = ReadBuffer(dev, cl.Get(), out.Get(), output, sizeof(output));
         for (uint32 i = 0; ok && i < c_Count; i++) ok = output[i] == input[i] * push.factor + i;
@@ -213,168 +213,168 @@ static void RunTests(nvrhi::Device* dev)
     // ---- texture mip upload ----
     static uint32 texels[32 * 32];
     for (int i = 0; i < 32 * 32; i++) texels[i] = 0xFF336699;
-    nvrhi::TextureDesc md;
+    RHI::TextureDesc md;
     md.width = 64;
     md.height = 64;
     md.mipLevels = 2;
-    md.format = nvrhi::Format_RGBA8_UNORM;
-    md.initialState = nvrhi::ResourceStates_ShaderResource;
+    md.format = RHI::Format_RGBA8_UNORM;
+    md.initialState = RHI::ResourceStates_ShaderResource;
     md.keepInitialState = true;
     md.debugName = "mips";
-    nvrhi::TextureHandle mips = nvrhi::createTexture(dev, md);
-    nvrhi::open(cl);
-    nvrhi::writeTexture(cl, mips.Get(), 0, 1, texels, 32 * 4);
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
+    RHI::TextureHandle mips = RHI::CreateTexture(dev, md);
+    RHI::Open(cl);
+    RHI::WriteTexture(cl, mips.Get(), 0, 1, texels, 32 * 4);
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl.Get());
     Check("texture mip write + staging map", ReadPixel(dev, cl.Get(), mips.Get(), 1, 31, 31) == 0xFF336699);
 
     // ---- offscreen rendering: depth, blending ----
-    nvrhi::TextureDesc td;
+    RHI::TextureDesc td;
     td.width = 64;
     td.height = 64;
-    td.format = nvrhi::Format_RGBA8_UNORM;
+    td.format = RHI::Format_RGBA8_UNORM;
     td.isRenderTarget = true;
-    td.initialState = nvrhi::ResourceStates_RenderTarget;
+    td.initialState = RHI::ResourceStates_RenderTarget;
     td.keepInitialState = true;
     td.debugName = "color";
-    nvrhi::TextureHandle color = nvrhi::createTexture(dev, td);
+    RHI::TextureHandle color = RHI::CreateTexture(dev, td);
 
-    td.format = nvrhi::Format_D32;
+    td.format = RHI::Format_D32;
     td.isShaderResource = false;
-    td.initialState = nvrhi::ResourceStates_DepthWrite;
+    td.initialState = RHI::ResourceStates_DepthWrite;
     td.debugName = "depth";
-    nvrhi::TextureHandle depth = nvrhi::createTexture(dev, td);
+    RHI::TextureHandle depth = RHI::CreateTexture(dev, td);
 
-    nvrhi::FramebufferDesc fd = {
+    RHI::FramebufferDesc fd = {
        .colorAttachments = { { color } },
        .depthAttachment = depth.Get()
     };
-    nvrhi::FramebufferHandle fb = nvrhi::createFramebuffer(dev, fd);
+    RHI::FramebufferHandle fb = RHI::CreateFramebuffer(dev, fd);
 
-    const nvrhi::FramebufferInfoEx& fbInfo = nvrhi::getFramebufferInfo(fb);
+    const RHI::FramebufferInfoEx& fbInfo = RHI::GetFramebufferInfo(fb);
 
-    nvrhi::BindingLayoutItem gldItems[] = { nvrhi::BindingLayoutItem::PushConstants(0, sizeof(Push)) };
-    nvrhi::BindingLayoutDesc gld = {
-        .visibility = nvrhi::ShaderType_All,
+    RHI::BindingLayoutItem gldItems[] = { RHI::BindingLayoutItem::PushConstants(0, sizeof(Push)) };
+    RHI::BindingLayoutDesc gld = {
+        .visibility = RHI::ShaderType_All,
         .bindings = gldItems
     };
 
-    nvrhi::BindingLayoutHandle drawLayout = nvrhi::createBindingLayout(dev, gld);
-    nvrhi::BindingSetItem gsdItems[] = { nvrhi::BindingSetItem::PushConstants(0, sizeof(Push)) };
-    nvrhi::BindingSetDesc gsd = {
+    RHI::BindingLayoutHandle drawLayout = RHI::CreateBindingLayout(dev, gld);
+    RHI::BindingSetItem gsdItems[] = { RHI::BindingSetItem::PushConstants(0, sizeof(Push)) };
+    RHI::BindingSetDesc gsd = {
         .bindings = gsdItems
     };
-    nvrhi::BindingSetHandle drawSet = nvrhi::createBindingSet(dev, gsd, drawLayout.Get());
+    RHI::BindingSetHandle drawSet = RHI::CreateBindingSet(dev, gsd, drawLayout.Get());
 
-    nvrhi::GraphicsPipelineDesc pd;
-    pd.VS = CreateShaderFromBytecode(dev, "vsFull", nvrhi::ShaderType_Vertex, g_feature_test_vsFull_dxbc, sizeof(g_feature_test_vsFull_dxbc));
-    pd.PS = CreateShaderFromBytecode(dev, "psPush", nvrhi::ShaderType_Pixel, g_feature_test_psPush_dxbc, sizeof(g_feature_test_psPush_dxbc));
+    RHI::GraphicsPipelineDesc pd;
+    pd.VS = CreateShaderFromBytecode(dev, "vsFull", RHI::ShaderType_Vertex, g_feature_test_vsFull_dxbc, sizeof(g_feature_test_vsFull_dxbc));
+    pd.PS = CreateShaderFromBytecode(dev, "psPush", RHI::ShaderType_Pixel, g_feature_test_psPush_dxbc, sizeof(g_feature_test_psPush_dxbc));
     pd.bindingLayouts = { drawLayout };
-    pd.renderState.rasterState.cullMode = nvrhi::RasterCullMode_None;
+    pd.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
     pd.renderState.depthStencilState.depthTestEnable = true;
     pd.renderState.depthStencilState.depthWriteEnable = true;
-    pd.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc_Less;
-    nvrhi::GraphicsPipelineHandle opaque = nvrhi::createGraphicsPipeline(dev, pd, fbInfo);
+    pd.renderState.depthStencilState.depthFunc = RHI::ComparisonFunc_Less;
+    RHI::GraphicsPipelineHandle opaque = RHI::CreateGraphicsPipeline(dev, pd, fbInfo);
 
     pd.renderState.blendState.targets[0].blendEnable = true;
-    pd.renderState.blendState.targets[0].srcBlend = nvrhi::BlendFactor_SrcAlpha;
-    pd.renderState.blendState.targets[0].destBlend = nvrhi::BlendFactor_InvSrcAlpha;
-    nvrhi::GraphicsPipelineHandle blended = nvrhi::createGraphicsPipeline(dev, pd, fbInfo);
+    pd.renderState.blendState.targets[0].srcBlend = RHI::BlendFactor_SrcAlpha;
+    pd.renderState.blendState.targets[0].destBlend = RHI::BlendFactor_InvSrcAlpha;
+    RHI::GraphicsPipelineHandle blended = RHI::CreateGraphicsPipeline(dev, pd, fbInfo);
 
-    nvrhi::GraphicsState gs = {
+    RHI::GraphicsState gs = {
         .framebuffer = fb.Get(),
         .bindings = { drawSet },
     };
     
-    gs.viewport.addViewportAndScissorRect(nvrhi::Viewport(64.f, 64.f));
+    gs.viewport.AddViewportAndScissorRect(RHI::Viewport(64.f, 64.f));
 
-    nvrhi::DrawArguments da;
+    RHI::DrawArguments da;
     da.vertexCount = 3;
 
     const Push red   = { { 1.f, 0.f, 0.f, 1.f }, 0.5f, 0, {} };
     const Push green = { { 0.f, 1.f, 0.f, 1.f }, 0.8f, 0, {} };
     const Push blue  = { { 0.f, 0.f, 1.f, 0.5f }, 0.2f, 0, {} };
 
-    nvrhi::open(cl);
-    nvrhi::clearTextureFloat(cl, color.Get(), nvrhi::AllSubresources, nvrhi::Color(0.f, 0.f, 0.f, 1.f));
-    nvrhi::clearDepthStencilTexture(cl, depth.Get(), nvrhi::AllSubresources, true, 1.f, false, 0);
+    RHI::Open(cl);
+    RHI::ClearTextureFloat(cl, color.Get(), RHI::AllSubresources, RHI::Color(0.f, 0.f, 0.f, 1.f));
+    RHI::ClearDepthStencilTexture(cl, depth.Get(), RHI::AllSubresources, true, 1.f, false, 0);
     gs.pipeline = opaque.Get();
-    nvrhi::setGraphicsState(cl, gs);
-    nvrhi::setPushConstants(cl, &red, sizeof(Push));
-    nvrhi::draw(cl, da);
-    nvrhi::setPushConstants(cl, &green, sizeof(Push)); // behind red, must be rejected
-    nvrhi::draw(cl, da);
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
+    RHI::SetGraphicsState(cl, gs);
+    RHI::SetPushConstants(cl, &red, sizeof(Push));
+    RHI::Draw(cl, da);
+    RHI::SetPushConstants(cl, &green, sizeof(Push)); // behind red, must be rejected
+    RHI::Draw(cl, da);
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl.Get());
     Check("depth test", Near(ReadPixel(dev, cl.Get(), color.Get(), 0, 32, 32), 0xFF0000FF));
 
-    nvrhi::open(cl);
+    RHI::Open(cl);
     gs.pipeline = blended.Get();
-    nvrhi::setGraphicsState(cl, gs);
-    nvrhi::setPushConstants(cl, &blue, sizeof(Push));
-    nvrhi::draw(cl, da);
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
+    RHI::SetGraphicsState(cl, gs);
+    RHI::SetPushConstants(cl, &blue, sizeof(Push));
+    RHI::Draw(cl, da);
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl.Get());
     Check("alpha blending", Near(ReadPixel(dev, cl.Get(), color.Get(), 0, 32, 32) | 0xFF000000, 0xFF80007F));
 
     // ---- instancing through drawIndirect ----
-    nvrhi::GraphicsPipelineDesc ipd;
-    ipd.VS = CreateShaderFromBytecode(dev, "vsInst", nvrhi::ShaderType_Vertex, g_feature_test_vsInst_dxbc, sizeof(g_feature_test_vsInst_dxbc));
-    ipd.PS = CreateShaderFromBytecode(dev, "psInst", nvrhi::ShaderType_Pixel, g_feature_test_psInst_dxbc, sizeof(g_feature_test_psInst_dxbc));
-    ipd.renderState.rasterState.cullMode = nvrhi::RasterCullMode_None;
+    RHI::GraphicsPipelineDesc ipd;
+    ipd.VS = CreateShaderFromBytecode(dev, "vsInst", RHI::ShaderType_Vertex, g_feature_test_vsInst_dxbc, sizeof(g_feature_test_vsInst_dxbc));
+    ipd.PS = CreateShaderFromBytecode(dev, "psInst", RHI::ShaderType_Pixel, g_feature_test_psInst_dxbc, sizeof(g_feature_test_psInst_dxbc));
+    ipd.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
     ipd.renderState.depthStencilState.depthTestEnable = false;
     ipd.renderState.depthStencilState.depthWriteEnable = false;
-    nvrhi::GraphicsPipelineHandle instanced = nvrhi::createGraphicsPipeline(dev, ipd, fbInfo);
+    RHI::GraphicsPipelineHandle instanced = RHI::CreateGraphicsPipeline(dev, ipd, fbInfo);
 
-    nvrhi::DrawIndirectArguments args;
+    RHI::DrawIndirectArguments args;
     args.vertexCount = 6;
     args.instanceCount = 2;
-    nvrhi::BufferHandle drawArgs = MakeBuffer(dev, sizeof(args), false, true, "draw args");
+    RHI::BufferHandle drawArgs = MakeBuffer(dev, sizeof(args), false, true, "draw args");
 
-    nvrhi::GraphicsState is;
+    RHI::GraphicsState is;
     is.pipeline = instanced.Get();
     is.framebuffer = fb.Get();
     is.indirectParams = drawArgs.Get();
-    is.viewport.addViewportAndScissorRect(nvrhi::Viewport(64.f, 64.f));
+    is.viewport.AddViewportAndScissorRect(RHI::Viewport(64.f, 64.f));
 
-    nvrhi::open(cl);
-    nvrhi::writeBuffer(cl, drawArgs.Get(), &args, sizeof(args));
-    nvrhi::setGraphicsState(cl, is);
-    nvrhi::drawIndirect(cl, 0);
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
+    RHI::Open(cl);
+    RHI::WriteBuffer(cl, drawArgs.Get(), &args, sizeof(args));
+    RHI::SetGraphicsState(cl, is);
+    RHI::DrawIndirect(cl, 0);
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl.Get());
     Check("instanced drawIndirect",
         Near(ReadPixel(dev, cl.Get(), color.Get(), 0, 16, 32), 0xFF00FF00) &&
         Near(ReadPixel(dev, cl.Get(), color.Get(), 0, 48, 32), 0xFFFF0000));
 }
 
 // Resources must keep their own copy of the desc strings, so the caller memory is overwritten here
-static void TestDescStrings(nvrhi::Device* dev)
+static void TestDescStrings(RHI::Device* dev)
 {
     char text[] = "keptXXXX";
     const StringView name(text, 4); // no terminator after the view
 
-    nvrhi::BufferDesc bufferDesc;
+    RHI::BufferDesc bufferDesc;
     bufferDesc.byteSize = 16;
     bufferDesc.debugName = name;
-    nvrhi::BufferHandle buffer = nvrhi::createBuffer(dev, bufferDesc);
+    RHI::BufferHandle buffer = RHI::CreateBuffer(dev, bufferDesc);
 
-    nvrhi::TextureDesc textureDesc;
+    RHI::TextureDesc textureDesc;
     textureDesc.debugName = name;
-    textureDesc.format = nvrhi::Format_RGBA8_UNORM;
-    nvrhi::TextureHandle texture = nvrhi::createTexture(dev, textureDesc);
+    textureDesc.format = RHI::Format_RGBA8_UNORM;
+    RHI::TextureHandle texture = RHI::CreateTexture(dev, textureDesc);
 
-    nvrhi::ShaderDesc shaderDesc;
-    shaderDesc.shaderType = nvrhi::ShaderType_Vertex;
+    RHI::ShaderDesc shaderDesc;
+    shaderDesc.shaderType = RHI::ShaderType_Vertex;
     shaderDesc.debugName = name;
-    nvrhi::ShaderHandle shader = nvrhi::createShader(dev, shaderDesc, g_feature_test_vsFull_dxbc, sizeof(g_feature_test_vsFull_dxbc));
+    RHI::ShaderHandle shader = RHI::CreateShader(dev, shaderDesc, g_feature_test_vsFull_dxbc, sizeof(g_feature_test_vsFull_dxbc));
 
     char semantic[] = "POSITION";
-    nvrhi::VertexAttributeDesc attribute;
+    RHI::VertexAttributeDesc attribute;
     attribute.name = semantic;
-    attribute.format = nvrhi::Format_RGB32_FLOAT;
+    attribute.format = RHI::Format_RGB32_FLOAT;
     attribute.elementStride = 12;
-    nvrhi::InputLayoutHandle layout = nvrhi::createInputLayout(dev, &attribute, 1, shader.Get());
+    RHI::InputLayoutHandle layout = RHI::CreateInputLayout(dev, &attribute, 1, shader.Get());
 
     Check("desc string resources are created", buffer && texture && shader && layout);
     if (!buffer || !texture || !shader || !layout)
@@ -383,64 +383,64 @@ static void TestDescStrings(nvrhi::Device* dev)
     memset(text, '?', sizeof(text) - 1);
     memset(semantic, '?', sizeof(semantic) - 1);
 
-    Check("buffer keeps debugName", nvrhi::getDesc(buffer.Get()).debugName == "kept");
-    Check("texture keeps debugName", nvrhi::getDesc(texture.Get()).debugName == "kept");
+    Check("buffer keeps debugName", RHI::GetDesc(buffer.Get()).debugName == "kept");
+    Check("texture keeps debugName", RHI::GetDesc(texture.Get()).debugName == "kept");
     Check("shader keeps debugName and entryName",
-        nvrhi::getDesc(shader.Get()).debugName == "kept" && nvrhi::getDesc(shader.Get()).entryName == "main");
-    Check("input layout keeps attribute name", nvrhi::getAttributeDesc(layout.Get(), 0)->name == "POSITION");
+        RHI::GetDesc(shader.Get()).debugName == "kept" && RHI::GetDesc(shader.Get()).entryName == "main");
+    Check("input layout keeps attribute name", RHI::GetAttributeDesc(layout.Get(), 0)->name == "POSITION");
 
-    nvrhi::BindingLayoutItem layoutItems[] = { nvrhi::BindingLayoutItem::ConstantBuffer(0) };
-    nvrhi::BindingLayoutDesc layoutDesc = { .visibility = nvrhi::ShaderType_All, .bindings = layoutItems };
-    nvrhi::BindingLayoutHandle bindingLayout = nvrhi::createBindingLayout(dev, layoutDesc);
+    RHI::BindingLayoutItem layoutItems[] = { RHI::BindingLayoutItem::ConstantBuffer(0) };
+    RHI::BindingLayoutDesc layoutDesc = { .visibility = RHI::ShaderType_All, .bindings = layoutItems };
+    RHI::BindingLayoutHandle bindingLayout = RHI::CreateBindingLayout(dev, layoutDesc);
     layoutItems[0].slot = 1;
-    Check("binding layout keeps bindings", nvrhi::getDesc(bindingLayout.Get())->bindings[0].slot == 0);
+    Check("binding layout keeps bindings", RHI::GetDesc(bindingLayout.Get())->bindings[0].slot == 0);
 }
 
 // A binding set must keep its resources alive after the handles are gone.
 // The counts are always 0 when NDEBUG is defined.
-static void TestLifetimes(nvrhi::Device* dev)
+static void TestLifetimes(RHI::Device* dev)
 {
-    const uint32 before = nvrhi::getLiveResourceCount();
+    const uint32 before = RHI::GetLiveResourceCount();
     {
-        nvrhi::BindingSetHandle set;
+        RHI::BindingSetHandle set;
         uint32 alive = 0;
         {
-            nvrhi::BufferHandle buffer = MakeBuffer(dev, 64, false, false, "lifetime buffer");
+            RHI::BufferHandle buffer = MakeBuffer(dev, 64, false, false, "lifetime buffer");
 
-            nvrhi::TextureDesc td;
+            RHI::TextureDesc td;
             td.width = 4;
             td.height = 4;
-            td.format = nvrhi::Format_RGBA8_UNORM;
+            td.format = RHI::Format_RGBA8_UNORM;
             td.debugName = "lifetime texture";
-            nvrhi::TextureHandle texture = nvrhi::createTexture(dev, td);
+            RHI::TextureHandle texture = RHI::CreateTexture(dev, td);
 
-            nvrhi::SamplerHandle sampler = nvrhi::createSampler(dev, nvrhi::SamplerDesc());
+            RHI::SamplerHandle sampler = RHI::CreateSampler(dev, RHI::SamplerDesc());
 
-            nvrhi::BindingLayoutItem ldItems[] = {
-                nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0),
-                nvrhi::BindingLayoutItem::Texture_SRV(1),
-                nvrhi::BindingLayoutItem::Sampler(0),
+            RHI::BindingLayoutItem ldItems[] = {
+                RHI::BindingLayoutItem::StructuredBuffer_SRV(0),
+                RHI::BindingLayoutItem::Texture_SRV(1),
+                RHI::BindingLayoutItem::Sampler(0),
             };
-            nvrhi::BindingLayoutDesc ld = {
-                .visibility = nvrhi::ShaderType_Pixel,
+            RHI::BindingLayoutDesc ld = {
+                .visibility = RHI::ShaderType_Pixel,
                 .bindings = ldItems
             };
-            nvrhi::BindingLayoutHandle layout = nvrhi::createBindingLayout(dev, ld);
+            RHI::BindingLayoutHandle layout = RHI::CreateBindingLayout(dev, ld);
 
-            nvrhi::BindingSetItem sdItems[] = {
-                nvrhi::BindingSetItem::StructuredBuffer_SRV(0, buffer),
-                nvrhi::BindingSetItem::Texture_SRV(1, texture),
-                nvrhi::BindingSetItem::Sampler(0, sampler),
+            RHI::BindingSetItem sdItems[] = {
+                RHI::BindingSetItem::StructuredBuffer_SRV(0, buffer),
+                RHI::BindingSetItem::Texture_SRV(1, texture),
+                RHI::BindingSetItem::Sampler(0, sampler),
             };
-            nvrhi::BindingSetDesc sd = {
+            RHI::BindingSetDesc sd = {
                 .bindings = sdItems
             };
-            set = nvrhi::createBindingSet(dev, sd, layout);
-            alive = nvrhi::getLiveResourceCount();
+            set = RHI::CreateBindingSet(dev, sd, layout);
+            alive = RHI::GetLiveResourceCount();
         }
-        Check("binding set keeps resources", set && nvrhi::getLiveResourceCount() == alive);
+        Check("binding set keeps resources", set && RHI::GetLiveResourceCount() == alive);
     }
-    Check("released with the binding set", nvrhi::getLiveResourceCount() == before);
+    Check("released with the binding set", RHI::GetLiveResourceCount() == before);
 }
 
 struct WatchState
@@ -813,12 +813,12 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
     Core::ApplicationDesc desc;
     desc.deviceDesc.headlessDevice = true;
     desc.deviceDesc.messageCallback = { LogMessage };
-    desc.deviceDesc.api = nvrhi::GraphicsAPI_D3D11;
+    desc.deviceDesc.api = RHI::GraphicsAPI_D3D11;
     desc.commandLineArgs = args;
 
     Core::ApplicationContext* app = new Core::ApplicationContext(desc);
     {
-        nvrhi::DeviceHandle dev = Core::RHI::GetDevice();
+        RHI::DeviceHandle dev = Core::GPU::GetDevice();
         RunTests(dev.Get());
         TestLifetimes(dev.Get());
         TestDescStrings(dev.Get());
@@ -830,7 +830,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
 
     // includes the engine's D3D11 leak report from the device teardown
     Check("no NVRHI errors or device leaks", g_Errors == 0);
-    Check("no leaked NVRHI resources", nvrhi::getLiveResourceCount() == 0);
+    Check("no leaked NVRHI resources", RHI::GetLiveResourceCount() == 0);
 
 #if LOG_LEVEL > 0
     Core::Log::Shutdown();

@@ -44,7 +44,7 @@
 #include <nvShaderExtnEnums.h>
 #endif
 
-namespace nvrhi::d3d11
+namespace RHI::D3D11
 {
 #ifndef NDEBUG
     inline volatile uint32 g_LiveResources = 0;
@@ -54,7 +54,7 @@ namespace nvrhi::d3d11
         LiveResource() { atomicIncrement(&g_LiveResources); }
         ~LiveResource() { atomicDecrement(&g_LiveResources); }
     };
-    #define NVRHI_D3D11_LIVE_RESOURCE d3d11::LiveResource liveResource;
+    #define NVRHI_D3D11_LIVE_RESOURCE D3D11::LiveResource liveResource;
 #else
     #define NVRHI_D3D11_LIVE_RESOURCE
 #endif
@@ -214,7 +214,7 @@ namespace nvrhi::d3d11
 
 } // namespace nvrhi::d3d11
 
-namespace nvrhi
+namespace RHI
 {
     struct Texture
     {
@@ -222,21 +222,21 @@ namespace nvrhi
         NVRHI_D3D11_LIVE_RESOURCE
 
         TextureDesc desc;
-        d3d11::ComPtr<ID3D11Resource> resource;
+        D3D11::ComPtr<ID3D11Resource> resource;
         HANDLE sharedHandle = nullptr;
 
-        Texture(const d3d11::Context& context) : m_Context(context) { }
+        Texture(const D3D11::Context& context) : m_Context(context) { }
 
         ID3D11ShaderResourceView* getSRV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
         ID3D11RenderTargetView* getRTV(Format format, TextureSubresourceSet subresources);
         ID3D11DepthStencilView* getDSV(TextureSubresourceSet subresources, bool isReadOnly = false);
         ID3D11UnorderedAccessView* getUAV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
 
-        const d3d11::Context& m_Context;
-        d3d11::ViewCache<TextureBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
-        d3d11::ViewCache<TextureBindingKey, ID3D11RenderTargetView> m_RenderTargetViews;
-        d3d11::ViewCache<TextureBindingKey, ID3D11DepthStencilView> m_DepthStencilViews;
-        d3d11::ViewCache<TextureBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
+        const D3D11::Context& m_Context;
+        D3D11::ViewCache<TextureBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
+        D3D11::ViewCache<TextureBindingKey, ID3D11RenderTargetView> m_RenderTargetViews;
+        D3D11::ViewCache<TextureBindingKey, ID3D11DepthStencilView> m_DepthStencilViews;
+        D3D11::ViewCache<TextureBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
     };
 
     struct StagingTexture
@@ -255,17 +255,17 @@ namespace nvrhi
         NVRHI_D3D11_LIVE_RESOURCE
 
         BufferDesc desc;
-        d3d11::ComPtr<ID3D11Buffer> resource;
+        D3D11::ComPtr<ID3D11Buffer> resource;
         HANDLE sharedHandle = nullptr;
 
-        Buffer(const d3d11::Context& context) : m_Context(context) { }
+        Buffer(const D3D11::Context& context) : m_Context(context) { }
 
         ID3D11ShaderResourceView* getSRV(Format format, BufferRange range, ResourceType type);
         ID3D11UnorderedAccessView* getUAV(Format format, BufferRange range, ResourceType type);
 
-        const d3d11::Context& m_Context;
-        d3d11::ViewCache<BufferBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
-        d3d11::ViewCache<BufferBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
+        const D3D11::Context& m_Context;
+        D3D11::ViewCache<BufferBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
+        D3D11::ViewCache<BufferBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
     };
 
     struct Shader
@@ -274,12 +274,12 @@ namespace nvrhi
         NVRHI_D3D11_LIVE_RESOURCE
 
         ShaderDesc desc;
-        d3d11::ComPtr<ID3D11VertexShader> VS;
-        d3d11::ComPtr<ID3D11HullShader> HS;
-        d3d11::ComPtr<ID3D11DomainShader> DS;
-        d3d11::ComPtr<ID3D11GeometryShader> GS;
-        d3d11::ComPtr<ID3D11PixelShader> PS;
-        d3d11::ComPtr<ID3D11ComputeShader> CS;
+        D3D11::ComPtr<ID3D11VertexShader> VS;
+        D3D11::ComPtr<ID3D11HullShader> HS;
+        D3D11::ComPtr<ID3D11DomainShader> DS;
+        D3D11::ComPtr<ID3D11GeometryShader> GS;
+        D3D11::ComPtr<ID3D11PixelShader> PS;
+        D3D11::ComPtr<ID3D11ComputeShader> CS;
         Slice<char> bytecode; // vertex shaders only, in this heap block
     };
 
@@ -289,7 +289,7 @@ namespace nvrhi
         NVRHI_D3D11_LIVE_RESOURCE
 
         SamplerDesc desc;
-        d3d11::ComPtr<ID3D11SamplerState> sampler;
+        D3D11::ComPtr<ID3D11SamplerState> sampler;
     };
 
     struct EventQuery
@@ -297,7 +297,7 @@ namespace nvrhi
         volatile uint32 refCount = 1; // changed atomically
         NVRHI_D3D11_LIVE_RESOURCE
 
-        d3d11::ComPtr<ID3D11Query> query;
+        D3D11::ComPtr<ID3D11Query> query;
         bool resolved = false;
     };
 
@@ -306,9 +306,9 @@ namespace nvrhi
         volatile uint32 refCount = 1; // changed atomically
         NVRHI_D3D11_LIVE_RESOURCE
 
-        d3d11::ComPtr<ID3D11Query> start;
-        d3d11::ComPtr<ID3D11Query> end;
-        d3d11::ComPtr<ID3D11Query> disjoint;
+        D3D11::ComPtr<ID3D11Query> start;
+        D3D11::ComPtr<ID3D11Query> end;
+        D3D11::ComPtr<ID3D11Query> disjoint;
 
         bool resolved = false;
         float time = 0.f;
@@ -319,7 +319,7 @@ namespace nvrhi
         volatile uint32 refCount = 1; // changed atomically
         NVRHI_D3D11_LIVE_RESOURCE
 
-        d3d11::ComPtr<ID3D11InputLayout> layout;
+        D3D11::ComPtr<ID3D11InputLayout> layout;
         Slice<VertexAttributeDesc> attributes; // in this heap block
         // maps a binding slot number to a stride
         uint32 elementStrides[c_MaxVertexAttributes] = {}; // 0 means unset
@@ -332,8 +332,8 @@ namespace nvrhi
 
         FramebufferDesc desc;
         FramebufferInfoEx framebufferInfo;
-        StaticArray<d3d11::ComPtr<ID3D11RenderTargetView>, c_MaxRenderTargets> RTVs;
-        d3d11::ComPtr<ID3D11DepthStencilView> DSV;
+        StaticArray<D3D11::ComPtr<ID3D11RenderTargetView>, c_MaxRenderTargets> RTVs;
+        D3D11::ComPtr<ID3D11DepthStencilView> DSV;
     };
 
     struct GraphicsPipeline
@@ -355,11 +355,11 @@ namespace nvrhi
         bool requiresBlendFactor = false;
         bool pixelShaderHasUAVs = false;
 
-        d3d11::ComPtr<ID3D11VertexShader> pVS;
-        d3d11::ComPtr<ID3D11HullShader> pHS;
-        d3d11::ComPtr<ID3D11DomainShader> pDS;
-        d3d11::ComPtr<ID3D11GeometryShader> pGS;
-        d3d11::ComPtr<ID3D11PixelShader> pPS;
+        D3D11::ComPtr<ID3D11VertexShader> pVS;
+        D3D11::ComPtr<ID3D11HullShader> pHS;
+        D3D11::ComPtr<ID3D11DomainShader> pDS;
+        D3D11::ComPtr<ID3D11GeometryShader> pGS;
+        D3D11::ComPtr<ID3D11PixelShader> pPS;
     };
 
     struct ComputePipeline
@@ -369,7 +369,7 @@ namespace nvrhi
 
         ComputePipelineDesc desc;
 
-        d3d11::ComPtr<ID3D11ComputeShader> shader;
+        D3D11::ComPtr<ID3D11ComputeShader> shader;
     };
 
     struct BindingLayout
@@ -420,14 +420,14 @@ namespace nvrhi
         volatile uint32 refCount = 1; // changed atomically
         NVRHI_D3D11_LIVE_RESOURCE
 
-        explicit CommandList(const d3d11::Context& context, Device* device, const CommandListParameters& params);
+        explicit CommandList(const D3D11::Context& context, Device* device, const CommandListParameters& params);
         ~CommandList();
 
-        const d3d11::Context& m_Context;
+        const D3D11::Context& m_Context;
         Device* m_Device; // weak reference - to avoid a cyclic reference between Device and its ImmediateCommandList
         CommandListParameters m_Desc;
 
-        d3d11::ComPtr<ID3DUserDefinedAnnotation> m_UserDefinedAnnotation;
+        D3D11::ComPtr<ID3DUserDefinedAnnotation> m_UserDefinedAnnotation;
 
         int m_NumUAVOverlapCommands = 0;
         void enterUAVOverlapSection();
@@ -472,14 +472,14 @@ namespace nvrhi
 
     // A texture or buffer with the debug name of its desc in the same heap block
     template <typename T, typename TDesc>
-    T* NewNamedResource(const d3d11::Context& context, const TDesc& desc)
+    T* NewNamedResource(const D3D11::Context& context, const TDesc& desc)
     {
         const size_t size = sizeof(T) + desc.debugName.size + 1;
         void* memory = operator new(size);
         T* resource = new (PlacementTag{}, memory) T(context);
         char* strings = (char*)(resource + 1);
         resource->desc = desc;
-        resource->desc.debugName = d3d11::CopyString(strings, desc.debugName);
+        resource->desc.debugName = D3D11::CopyString(strings, desc.debugName);
         return resource;
     }
 
@@ -488,10 +488,10 @@ namespace nvrhi
         volatile uint32 refCount = 1; // changed atomically
         NVRHI_D3D11_LIVE_RESOURCE
 
-        explicit Device(const d3d11::DeviceDesc& desc);
+        explicit Device(const D3D11::DeviceDesc& desc);
         ~Device();
 
-        d3d11::Context m_Context;
+        D3D11::Context m_Context;
         EventQueryHandle m_WaitForIdleQuery;
         CommandListHandle m_ImmediateCommandList;
 

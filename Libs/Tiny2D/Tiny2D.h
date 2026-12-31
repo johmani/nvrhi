@@ -53,7 +53,7 @@ namespace Tiny2D {
 		Math::float2 minUV = { 0.0f,0.0f };
 		Math::float2 maxUV = { 1.0f,1.0f };
 		Math::float4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		nvrhi::Texture* texture = nullptr;
+		RHI::Texture* texture = nullptr;
 		uint32 id = (uint32)-1;
 	};
 #endif
@@ -138,19 +138,19 @@ namespace Tiny2D {
 	{
 		Math::float4x4 viewProj;
 		Math::int2 viewSize = { 1920, 1080 };
-		nvrhi::Format renderTargetColorFormat = nvrhi::Format_RGBA8_UNORM;
+		RHI::Format renderTargetColorFormat = RHI::Format_RGBA8_UNORM;
 		uint8 sampleCount = 4;
 	};
 
-	TINY2D_API void Init(nvrhi::Device* device);
+	TINY2D_API void Init(RHI::Device* device);
 	TINY2D_API void Shutdown();
 
-	TINY2D_API void BeginScene(ViewHandle& viewHandle, nvrhi::CommandList* commandList, const ViewDesc& desc);
+	TINY2D_API void BeginScene(ViewHandle& viewHandle, RHI::CommandList* commandList, const ViewDesc& desc);
 	TINY2D_API void EndScene();
 	TINY2D_API void DestroyView(ViewHandle& viewHandle);
-	TINY2D_API nvrhi::Texture* GetColorTarget(ViewHandle viewHandle);
-	TINY2D_API nvrhi::Texture* GetDepthTarget(ViewHandle viewHandle);
-	TINY2D_API nvrhi::Texture* GetEntitiesIDTarget(ViewHandle viewHandle);
+	TINY2D_API RHI::Texture* GetColorTarget(ViewHandle viewHandle);
+	TINY2D_API RHI::Texture* GetDepthTarget(ViewHandle viewHandle);
+	TINY2D_API RHI::Texture* GetEntitiesIDTarget(ViewHandle viewHandle);
 	TINY2D_API const Stats& GetStats(ViewHandle viewHandle);
 
 	TINY2D_API void DrawLine(const LineDesc& desc);
@@ -250,9 +250,9 @@ typedef int DescriptorIndex;
 
 struct DescriptorTableManager
 {
-	nvrhi::DescriptorTableHandle descriptorTable;
+	RHI::DescriptorTableHandle descriptorTable;
 
-	void Init(nvrhi::IDevice* device, nvrhi::IBindingLayout* layout)
+	void Init(RHI::IDevice* device, RHI::IBindingLayout* layout)
 	{
 		m_Device = device;
 
@@ -261,7 +261,7 @@ struct DescriptorTableManager
 		size_t capacity = descriptorTable->getCapacity();
 		m_AllocatedDescriptors.resize(capacity);
 		m_Descriptors.resize(capacity);
-		std::memset(m_Descriptors.data(), 0, sizeof(nvrhi::BindingSetItem) * capacity);
+		std::memset(m_Descriptors.data(), 0, sizeof(RHI::BindingSetItem) * capacity);
 	}
 
 	~DescriptorTableManager()
@@ -276,7 +276,7 @@ struct DescriptorTableManager
 		}
 	}
 
-	DescriptorIndex CreateDescriptor(nvrhi::BindingSetItem item)
+	DescriptorIndex CreateDescriptor(RHI::BindingSetItem item)
 	{
 		const auto& found = m_DescriptorIndexMap.find(item);
 		if (found != m_DescriptorIndexMap.end())
@@ -302,7 +302,7 @@ struct DescriptorTableManager
 			m_Descriptors.resize(newCapacity);
 
 			// zero-fill the new descriptors
-			std::memset(&m_Descriptors[capacity], 0, sizeof(nvrhi::BindingSetItem) * (newCapacity - capacity));
+			std::memset(&m_Descriptors[capacity], 0, sizeof(RHI::BindingSetItem) * (newCapacity - capacity));
 
 			index = capacity;
 			capacity = newCapacity;
@@ -323,7 +323,7 @@ struct DescriptorTableManager
 
 	void ReleaseDescriptor(DescriptorIndex index)
 	{
-		nvrhi::BindingSetItem& descriptor = m_Descriptors[index];
+		RHI::BindingSetItem& descriptor = m_Descriptors[index];
 
 		if (descriptor.resourceHandle)
 			descriptor.resourceHandle->Release();
@@ -333,7 +333,7 @@ struct DescriptorTableManager
 		if (indexMapEntry != m_DescriptorIndexMap.end())
 			m_DescriptorIndexMap.erase(indexMapEntry);
 
-		descriptor = nvrhi::BindingSetItem::None(index);
+		descriptor = RHI::BindingSetItem::None(index);
 
 		m_Device->writeDescriptorTable(descriptorTable, descriptor);
 
@@ -344,22 +344,22 @@ struct DescriptorTableManager
 private:
 	struct BindingSetItemHasher
 	{
-		size_t operator()(const nvrhi::BindingSetItem& item) const
+		size_t operator()(const RHI::BindingSetItem& item) const
 		{
 			size_t hash = 0;
-			nvrhi::hash_combine(hash, item.resourceHandle);
-			nvrhi::hash_combine(hash, item.type);
-			nvrhi::hash_combine(hash, item.format);
-			nvrhi::hash_combine(hash, item.dimension);
-			nvrhi::hash_combine(hash, item.rawData[0]);
-			nvrhi::hash_combine(hash, item.rawData[1]);
+			RHI::hash_combine(hash, item.resourceHandle);
+			RHI::hash_combine(hash, item.type);
+			RHI::hash_combine(hash, item.format);
+			RHI::hash_combine(hash, item.dimension);
+			RHI::hash_combine(hash, item.rawData[0]);
+			RHI::hash_combine(hash, item.rawData[1]);
 			return hash;
 		}
 	};
 
 	struct BindingSetItemsEqual
 	{
-		bool operator()(const nvrhi::BindingSetItem& a, const nvrhi::BindingSetItem& b) const
+		bool operator()(const RHI::BindingSetItem& a, const RHI::BindingSetItem& b) const
 		{
 			return a.resourceHandle == b.resourceHandle
 				&& a.type == b.type
@@ -370,9 +370,9 @@ private:
 	};
 
 private:
-	nvrhi::IDevice* m_Device;
-	std::vector<nvrhi::BindingSetItem> m_Descriptors;
-	std::unordered_map<nvrhi::BindingSetItem, DescriptorIndex, BindingSetItemHasher, BindingSetItemsEqual> m_DescriptorIndexMap;
+	RHI::IDevice* m_Device;
+	std::vector<RHI::BindingSetItem> m_Descriptors;
+	std::unordered_map<RHI::BindingSetItem, DescriptorIndex, BindingSetItemHasher, BindingSetItemsEqual> m_DescriptorIndexMap;
 	std::vector<bool> m_AllocatedDescriptors;
 	int m_SearchStart = 0;
 
@@ -385,14 +385,14 @@ private:
 
 struct Framebuffer
 {
-	nvrhi::FramebufferHandle framebufferHandle;
-	nvrhi::TextureHandle color;
-	nvrhi::TextureHandle depth;
-	nvrhi::TextureHandle resolvedColor;
-	nvrhi::TextureHandle entitiesID;
+	RHI::FramebufferHandle framebufferHandle;
+	RHI::TextureHandle color;
+	RHI::TextureHandle depth;
+	RHI::TextureHandle resolvedColor;
+	RHI::TextureHandle entitiesID;
 	
 	operator bool() const { return framebufferHandle; }
-	operator nvrhi::Framebuffer*() const { return framebufferHandle.Get(); }
+	operator RHI::Framebuffer*() const { return framebufferHandle.Get(); }
 
 	void Reset()
 	{
@@ -403,70 +403,70 @@ struct Framebuffer
 		framebufferHandle.Reset();
 	}
 
-	void Init(nvrhi::Device* device, Math::int2 size, nvrhi::Format colorFormat, uint32 sampleCount)
+	void Init(RHI::Device* device, Math::int2 size, RHI::Format colorFormat, uint32 sampleCount)
 	{
 		Reset();
 
-		nvrhi::TextureDesc desc;
+		RHI::TextureDesc desc;
 
 		{
 			desc.width = size.x;
 			desc.height = size.y;
-			desc.initialState = nvrhi::ResourceStates_RenderTarget;
+			desc.initialState = RHI::ResourceStates_RenderTarget;
 			desc.isRenderTarget = true;
 			desc.useClearValue = true;
-			desc.clearValue = nvrhi::Color(0.f);
+			desc.clearValue = RHI::Color(0.f);
 			desc.sampleCount = sampleCount;
-			desc.dimension = sampleCount > 1 ? nvrhi::TextureDimension_Texture2DMS : nvrhi::TextureDimension_Texture2D;
+			desc.dimension = sampleCount > 1 ? RHI::TextureDimension_Texture2DMS : RHI::TextureDimension_Texture2D;
 			desc.keepInitialState = true;
 			desc.isTypeless = false;
 			desc.mipLevels = 1;
 			desc.isUAV = sampleCount == 1;
 			desc.format = colorFormat;
 			desc.debugName = "color";
-			color = nvrhi::createTexture(device, desc);
+			color = RHI::CreateTexture(device, desc);
 			ASSERT(color);
 		}
 
 		{
-			desc.format = nvrhi::Format_R32_UINT;
+			desc.format = RHI::Format_R32_UINT;
 			desc.debugName = "entitiesID";
-			entitiesID = nvrhi::createTexture(device, desc);
+			entitiesID = RHI::CreateTexture(device, desc);
 			ASSERT(entitiesID);
 		}
 
 		{
-			const nvrhi::FormatSupport depthFeatures =
-				nvrhi::FormatSupport_Texture |
-				nvrhi::FormatSupport_DepthStencil |
-				nvrhi::FormatSupport_ShaderLoad;
+			const RHI::FormatSupport depthFeatures =
+				RHI::FormatSupport_Texture |
+				RHI::FormatSupport_DepthStencil |
+				RHI::FormatSupport_ShaderLoad;
 
-			const nvrhi::Format depthFormats[] = {
-				nvrhi::Format_D24S8,
-				nvrhi::Format_D32S8,
-				nvrhi::Format_D32,
-				nvrhi::Format_D16
+			const RHI::Format depthFormats[] = {
+				RHI::Format_D24S8,
+				RHI::Format_D32S8,
+				RHI::Format_D32,
+				RHI::Format_D16
 			};
 
-			desc.format = nvrhi::utils::ChooseFormat(device, depthFeatures, depthFormats, 4);
+			desc.format = RHI::Utils::ChooseFormat(device, depthFeatures, depthFormats, 4);
 			desc.isTypeless = true;
-			desc.initialState = nvrhi::ResourceStates_DepthWrite;
-			desc.clearValue = nvrhi::Color(1.0f);
+			desc.initialState = RHI::ResourceStates_DepthWrite;
+			desc.clearValue = RHI::Color(1.0f);
 			desc.debugName = "Depth";
-			depth = nvrhi::createTexture(device, desc);
+			depth = RHI::CreateTexture(device, desc);
 			ASSERT(depth);
 		}
 
 		if (sampleCount > 1)
 		{
 			desc.sampleCount = 1;
-			desc.initialState = nvrhi::ResourceStates_RenderTarget;
-			desc.dimension = nvrhi::TextureDimension_Texture2D;
+			desc.initialState = RHI::ResourceStates_RenderTarget;
+			desc.dimension = RHI::TextureDimension_Texture2D;
 			desc.format = colorFormat;
 			desc.isUAV = false;
 			desc.isTypeless = false;
 			desc.debugName = "ResolvedColor";
-			resolvedColor = nvrhi::createTexture(device, desc);
+			resolvedColor = RHI::CreateTexture(device, desc);
 			ASSERT(resolvedColor);
 		}
 		else
@@ -475,23 +475,23 @@ struct Framebuffer
 		}
 
 		{
-			nvrhi::FramebufferDesc fbDesc = {
+			RHI::FramebufferDesc fbDesc = {
 				.colorAttachments = { { .texture = color.Get() }, { .texture = entitiesID.Get() } },
 				.depthAttachment = { .texture = depth.Get() }
 			};
-			framebufferHandle = nvrhi::createFramebuffer(device, fbDesc);
+			framebufferHandle = RHI::CreateFramebuffer(device, fbDesc);
 			ASSERT(framebufferHandle);
 		}
 	}
 
-	void Clear(nvrhi::CommandList* commandList)
+	void Clear(RHI::CommandList* commandList)
 	{
-		const nvrhi::TextureDesc& depthDesc = nvrhi::getDesc(depth.Get());
-		const nvrhi::FormatInfo& depthInfo = nvrhi::getFormatInfo(depthDesc.format);
+		const RHI::TextureDesc& depthDesc = RHI::GetDesc(depth.Get());
+		const RHI::FormatInfo& depthInfo = RHI::GetFormatInfo(depthDesc.format);
 
-		nvrhi::clearDepthStencilTexture(commandList, depth.Get(), nvrhi::AllSubresources, true, 1.0f, depthInfo.hasStencil, 0);
-		nvrhi::clearTextureFloat(commandList, color.Get(), nvrhi::AllSubresources, nvrhi::Color(0.f));
-		nvrhi::clearTextureUInt(commandList, entitiesID.Get(), nvrhi::AllSubresources, ~0u);
+		RHI::ClearDepthStencilTexture(commandList, depth.Get(), RHI::AllSubresources, true, 1.0f, depthInfo.hasStencil, 0);
+		RHI::ClearTextureFloat(commandList, color.Get(), RHI::AllSubresources, RHI::Color(0.f));
+		RHI::ClearTextureUInt(commandList, entitiesID.Get(), RHI::AllSubresources, ~0u);
 	}
 };
 
@@ -507,10 +507,10 @@ struct Font
 {
 	std::vector<msdf_atlas::GlyphGeometry> glyphs;
 	msdf_atlas::FontGeometry fontGeometry;
-	nvrhi::TextureHandle atlasTexture;
+	RHI::TextureHandle atlasTexture;
 };
 
-Ref<Font> CreateFont(nvrhi::IDevice* device, nvrhi::ICommandList* commandList, msdfgen::FontHandle* fontHandle)
+Ref<Font> CreateFont(RHI::IDevice* device, RHI::ICommandList* commandList, msdfgen::FontHandle* fontHandle)
 {
 	Ref<Font> font = CreateRef<Font>();
 
@@ -573,16 +573,16 @@ Ref<Font> CreateFont(nvrhi::IDevice* device, nvrhi::ICommandList* commandList, m
 		rgbaData[i * 4 + 3] = 255;
 	}
 
-	nvrhi::TextureDesc desc;
+	RHI::TextureDesc desc;
 	desc.width = bitmap.width;
 	desc.height = bitmap.height;
-	desc.format = nvrhi::Format_RGBA8_UNORM;
+	desc.format = RHI::Format_RGBA8_UNORM;
 	desc.debugName = "memory";
-	nvrhi::TextureHandle texture = device->createTexture(desc);
+	RHI::TextureHandle texture = device->createTexture(desc);
 
-	commandList->beginTrackingTextureState(texture, nvrhi::AllSubresources, nvrhi::ResourceStates_Common);
+	commandList->beginTrackingTextureState(texture, RHI::AllSubresources, RHI::ResourceStates_Common);
 	commandList->writeTexture(texture, 0, 0, (void*)rgbaData.data(), desc.width * 4);
-	commandList->setPermanentTextureState(texture, nvrhi::ResourceStates_ShaderResource);
+	commandList->setPermanentTextureState(texture, RHI::ResourceStates_ShaderResource);
 	commandList->commitBarriers();
 
 	font->atlasTexture = texture;
@@ -590,7 +590,7 @@ Ref<Font> CreateFont(nvrhi::IDevice* device, nvrhi::ICommandList* commandList, m
 	return font;
 }
 
-Ref<Font> LoadFont(nvrhi::IDevice* device, nvrhi::ICommandList* commandList, std::filesystem::path& filePath)
+Ref<Font> LoadFont(RHI::IDevice* device, RHI::ICommandList* commandList, std::filesystem::path& filePath)
 {
 	msdfgen::FreetypeHandle* ft = msdfgen::initializeFreetype();
 	CORE_ASSERT(ft, "Failed to initialize FreeType");
@@ -605,7 +605,7 @@ Ref<Font> LoadFont(nvrhi::IDevice* device, nvrhi::ICommandList* commandList, std
 	return font;
 }
 
-Ref<Font> LoadFontFromMemory(nvrhi::IDevice* device, nvrhi::ICommandList* commandList, uint8_t* bytes, int size)
+Ref<Font> LoadFontFromMemory(RHI::IDevice* device, RHI::ICommandList* commandList, uint8_t* bytes, int size)
 {
 	msdfgen::FreetypeHandle* ft = msdfgen::initializeFreetype();
 	CORE_ASSERT(ft, "Failed to initialize FreeType");
@@ -634,38 +634,38 @@ struct LinePass
 		float thickness;
 	};
 
-	nvrhi::Device* device = nullptr;
-	nvrhi::BufferHandle vertexBuffer;
-	nvrhi::InputLayoutHandle inputLayout;
-	nvrhi::GraphicsPipelineHandle pso;
+	RHI::Device* device = nullptr;
+	RHI::BufferHandle vertexBuffer;
+	RHI::InputLayoutHandle inputLayout;
+	RHI::GraphicsPipelineHandle pso;
 
 	LineVertex* vertexBufferBase = nullptr;
 	LineVertex* vertexBufferPtr = nullptr;
 	uint32 maxLinesCount = 1024;
 	uint32 vertexCount = 0;
 
-	void Init(nvrhi::Device* pDevice, nvrhi::Shader* vertexShader)
+	void Init(RHI::Device* pDevice, RHI::Shader* vertexShader)
 	{
 		device = pDevice;
 
 		// vertex input
 		{
-			nvrhi::VertexAttributeDesc attributes[] = {
-				{ "POSITION",   nvrhi::Format_RGB32_FLOAT,  1, 0, offsetof(LineVertex, position) , sizeof(LineVertex), false },
-				{ "COLOR",      nvrhi::Format_RGBA32_FLOAT, 1, 0, offsetof(LineVertex, color)    , sizeof(LineVertex), false },
-				{ "THICKNESS",  nvrhi::Format_R32_FLOAT,    1, 0, offsetof(LineVertex, thickness), sizeof(LineVertex), false },
+			RHI::VertexAttributeDesc attributes[] = {
+				{ "POSITION",   RHI::Format_RGB32_FLOAT,  1, 0, offsetof(LineVertex, position) , sizeof(LineVertex), false },
+				{ "COLOR",      RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(LineVertex, color)    , sizeof(LineVertex), false },
+				{ "THICKNESS",  RHI::Format_R32_FLOAT,    1, 0, offsetof(LineVertex, thickness), sizeof(LineVertex), false },
 			};
-			inputLayout = nvrhi::createInputLayout(device, attributes, 3, vertexShader);
+			inputLayout = RHI::CreateInputLayout(device, attributes, 3, vertexShader);
 		}
 
 		const size_t byteSize = sizeof(LineVertex) * maxLinesCount * 2;
-		nvrhi::BufferDesc vertexBufferDesc;
+		RHI::BufferDesc vertexBufferDesc;
 		vertexBufferDesc.byteSize = byteSize;
 		vertexBufferDesc.isVertexBuffer = true;
 		vertexBufferDesc.debugName = "Line-VertexBuffer";
-		vertexBufferDesc.initialState = nvrhi::ResourceStates_VertexBuffer;
+		vertexBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
 		vertexBufferDesc.keepInitialState = true;
-		vertexBuffer = nvrhi::createBuffer(device, vertexBufferDesc);
+		vertexBuffer = RHI::CreateBuffer(device, vertexBufferDesc);
 		ASSERT(vertexBuffer);
 		vertexBufferBase = (LineVertex*)memAlloc(byteSize);
 		ASSERT(vertexBufferBase);
@@ -681,14 +681,14 @@ struct LinePass
 		LOG_INFO("resize MaxLinesCount LinePass %u -> %u", prevMaxLinesCount, maxLinesCount);
 
 		const size_t byteSize = sizeof(LineVertex) * maxLinesCount * 2;
-		nvrhi::BufferDesc vertexBufferDesc;
+		RHI::BufferDesc vertexBufferDesc;
 		vertexBufferDesc.byteSize = byteSize;
 		vertexBufferDesc.isVertexBuffer = true;
 		vertexBufferDesc.debugName = "Line-VertexBuffer";
-		vertexBufferDesc.initialState = nvrhi::ResourceStates_VertexBuffer;
+		vertexBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
 		vertexBufferDesc.keepInitialState = true;
 
-		auto newVertexBuffer = nvrhi::createBuffer(device, vertexBufferDesc);
+		auto newVertexBuffer = RHI::CreateBuffer(device, vertexBufferDesc);
 		ASSERT(newVertexBuffer);
 		auto newBufferBase = (LineVertex*)memAlloc(byteSize);
 		ASSERT(newBufferBase);
@@ -714,13 +714,13 @@ struct LinePass
 	}
 
 	void End(
-		nvrhi::CommandList* commandList,
-		nvrhi::BindingLayout* viewBindingLayout,
-		nvrhi::BindingSet* viewBindingSets,
-		nvrhi::Framebuffer* framebuffer,
-		nvrhi::Shader* vs,
-		nvrhi::Shader* ps,
-		nvrhi::Shader* gs
+		RHI::CommandList* commandList,
+		RHI::BindingLayout* viewBindingLayout,
+		RHI::BindingSet* viewBindingSets,
+		RHI::Framebuffer* framebuffer,
+		RHI::Shader* vs,
+		RHI::Shader* ps,
+		RHI::Shader* gs
 	)
 	{
 		CORE_PROFILE_SCOPE_NC("Tiny2D::LinesPass::End", RENDERING_COLOR);
@@ -732,46 +732,46 @@ struct LinePass
 		if (vertexCount <= 0)
 			return;
 
-		nvrhi::writeBuffer(commandList, vertexBuffer.Get(), vertexBufferBase, sizeof(LineVertex) * vertexCount);
+		RHI::WriteBuffer(commandList, vertexBuffer.Get(), vertexBufferBase, sizeof(LineVertex) * vertexCount);
 
-		const nvrhi::FramebufferInfoEx& fbInfo = nvrhi::getFramebufferInfo(framebuffer);
+		const RHI::FramebufferInfoEx& fbInfo = RHI::GetFramebufferInfo(framebuffer);
 
 		if (!pso)
 		{
-			nvrhi::GraphicsPipelineDesc psoDesc;
+			RHI::GraphicsPipelineDesc psoDesc;
 			psoDesc.VS = vs;
 			psoDesc.PS = ps;
 			psoDesc.GS = gs;
 			psoDesc.inputLayout = inputLayout;
 			psoDesc.bindingLayouts = { viewBindingLayout };
-			psoDesc.primType = nvrhi::PrimitiveType_LineList;
+			psoDesc.primType = RHI::PrimitiveType_LineList;
 			psoDesc.renderState.blendState.alphaToCoverageEnable = true;
 			psoDesc.renderState.depthStencilState.depthTestEnable = true;
-			psoDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode_None;
+			psoDesc.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
 			psoDesc.renderState.rasterState.frontCounterClockwise = true;
 			psoDesc.renderState.rasterState.multisampleEnable = true;
 			psoDesc.renderState.rasterState.antialiasedLineEnable = true;
 
-			pso = nvrhi::createGraphicsPipeline(device, psoDesc, fbInfo);
+			pso = RHI::CreateGraphicsPipeline(device, psoDesc, fbInfo);
 			ASSERT(pso);
 		}
 
-		nvrhi::GraphicsState state;
+		RHI::GraphicsState state;
 		state.pipeline = pso.Get();
 		state.framebuffer = framebuffer;
-		state.viewport.addViewportAndScissorRect(fbInfo.getViewport());
+		state.viewport.AddViewportAndScissorRect(fbInfo.GetViewport());
 
-		nvrhi::beginMarker(commandList, "Lines");
+		RHI::BeginMarker(commandList, "Lines");
 		{
 			state.bindings = { viewBindingSets };
 			state.vertexBuffers = { { .buffer = vertexBuffer.Get(), .slot = 0, .offset = 0 } };
-			nvrhi::setGraphicsState(commandList, state);
+			RHI::SetGraphicsState(commandList, state);
 
-			nvrhi::DrawArguments args;
+			RHI::DrawArguments args;
 			args.vertexCount = vertexCount;
-			nvrhi::draw(commandList, args);
+			RHI::Draw(commandList, args);
 		}
-		nvrhi::endMarker(commandList);
+		RHI::EndMarker(commandList);
 	}
 };
 
@@ -790,22 +790,22 @@ struct spriteAttributes
 	uint32_t textureID;
 	uint32_t id;
 
-	static std::span<nvrhi::VertexAttributeDesc> GetVertexAttributeDesc()
+	static std::span<RHI::VertexAttributeDesc> GetVertexAttributeDesc()
 	{
-		static nvrhi::VertexAttributeDesc attributes[] = {
-			{ "POSITION",  nvrhi::Format_RGB32_FLOAT,	1, 0, offsetof(spriteAttributes, position),	 sizeof(spriteAttributes), true },
-			{ "ROTATION",  nvrhi::Format_RGBA32_FLOAT,	1, 1, offsetof(spriteAttributes, rotation),	 sizeof(spriteAttributes), true },
-			{ "SCALE",	   nvrhi::Format_RGB32_FLOAT,	1, 2, offsetof(spriteAttributes, scale),	 sizeof(spriteAttributes), true },
-			{ "UV",		   nvrhi::Format_RGBA32_FLOAT,	1, 3, offsetof(spriteAttributes, uv),		 sizeof(spriteAttributes), true },
-			{ "COLOR",     nvrhi::Format_RGBA32_FLOAT,	1, 4, offsetof(spriteAttributes, color),	 sizeof(spriteAttributes), true },
-			{ "TEXTUREID", nvrhi::Format_R32_SINT,		1, 5, offsetof(spriteAttributes, textureID), sizeof(spriteAttributes), true },
-			{ "ENTITYID",  nvrhi::Format_R32_SINT,		1, 6, offsetof(spriteAttributes, id)       , sizeof(spriteAttributes), true },
+		static RHI::VertexAttributeDesc attributes[] = {
+			{ "POSITION",  RHI::Format_RGB32_FLOAT,	1, 0, offsetof(spriteAttributes, position),	 sizeof(spriteAttributes), true },
+			{ "ROTATION",  RHI::Format_RGBA32_FLOAT,	1, 1, offsetof(spriteAttributes, rotation),	 sizeof(spriteAttributes), true },
+			{ "SCALE",	   RHI::Format_RGB32_FLOAT,	1, 2, offsetof(spriteAttributes, scale),	 sizeof(spriteAttributes), true },
+			{ "UV",		   RHI::Format_RGBA32_FLOAT,	1, 3, offsetof(spriteAttributes, uv),		 sizeof(spriteAttributes), true },
+			{ "COLOR",     RHI::Format_RGBA32_FLOAT,	1, 4, offsetof(spriteAttributes, color),	 sizeof(spriteAttributes), true },
+			{ "TEXTUREID", RHI::Format_R32_SINT,		1, 5, offsetof(spriteAttributes, textureID), sizeof(spriteAttributes), true },
+			{ "ENTITYID",  RHI::Format_R32_SINT,		1, 6, offsetof(spriteAttributes, id)       , sizeof(spriteAttributes), true },
 		};
 
 		return attributes;
 	}
 
-	static nvrhi::static_vector<nvrhi::VertexBufferBinding, nvrhi::c_MaxVertexAttributes> GetVertexBuffers(nvrhi::BufferHandle instanceBuffer)
+	static RHI::static_vector<RHI::VertexBufferBinding, RHI::c_MaxVertexAttributes> GetVertexBuffers(RHI::BufferHandle instanceBuffer)
 	{
 		return {
 			{ instanceBuffer, 0, 0 },
@@ -830,17 +830,17 @@ struct CircleAttributes
 
 	static const char* GetName() { return "Circles"; }
 
-	static nvrhi::InputLayoutHandle CreateInputLayout(nvrhi::Device* device, nvrhi::Shader* vertexShader)
+	static RHI::InputLayoutHandle CreateInputLayout(RHI::Device* device, RHI::Shader* vertexShader)
 	{
-		const nvrhi::VertexAttributeDesc attributes[] = {
-			{ "POSITION",	 nvrhi::Format_RGB32_FLOAT,   1, 0, offsetof(CircleAttributes, position),	sizeof(CircleAttributes), true },
-			{ "RADIUS",		 nvrhi::Format_R32_FLOAT,     1, 0, offsetof(CircleAttributes, radius),	sizeof(CircleAttributes), true },
-			{ "ROTATION",	 nvrhi::Format_RGBA32_FLOAT,  1, 0, offsetof(CircleAttributes, rotation),	sizeof(CircleAttributes), true },
-			{ "COLOR",       nvrhi::Format_RGBA32_FLOAT,  1, 0, offsetof(CircleAttributes, color),		sizeof(CircleAttributes), true },
-			{ "THICKNESS",   nvrhi::Format_R32_FLOAT,     1, 0, offsetof(CircleAttributes, thickness), sizeof(CircleAttributes), true },
+		const RHI::VertexAttributeDesc attributes[] = {
+			{ "POSITION",	 RHI::Format_RGB32_FLOAT,   1, 0, offsetof(CircleAttributes, position),	sizeof(CircleAttributes), true },
+			{ "RADIUS",		 RHI::Format_R32_FLOAT,     1, 0, offsetof(CircleAttributes, radius),	sizeof(CircleAttributes), true },
+			{ "ROTATION",	 RHI::Format_RGBA32_FLOAT,  1, 0, offsetof(CircleAttributes, rotation),	sizeof(CircleAttributes), true },
+			{ "COLOR",       RHI::Format_RGBA32_FLOAT,  1, 0, offsetof(CircleAttributes, color),		sizeof(CircleAttributes), true },
+			{ "THICKNESS",   RHI::Format_R32_FLOAT,     1, 0, offsetof(CircleAttributes, thickness), sizeof(CircleAttributes), true },
 		};
 
-		return nvrhi::createInputLayout(device, attributes, 5, vertexShader);
+		return RHI::CreateInputLayout(device, attributes, 5, vertexShader);
 	}
 };
 
@@ -854,21 +854,21 @@ struct TextAttributes
 	glm::vec4 color;
 	uint32_t textureID;
 
-	static std::span<nvrhi::VertexAttributeDesc> GetVertexAttributeDesc()
+	static std::span<RHI::VertexAttributeDesc> GetVertexAttributeDesc()
 	{
-		static nvrhi::VertexAttributeDesc attributes[] = {
-			{ "POSITION",  nvrhi::Format_RGB32_FLOAT,   1, 0, offsetof(TextAttributes, position),  sizeof(TextAttributes), true },
-			{ "ROTATION",  nvrhi::Format_RGBA32_FLOAT,	 1, 1, offsetof(TextAttributes, rotation),  sizeof(TextAttributes), true },
-			{ "SCALE",	   nvrhi::Format_RGB32_FLOAT,	 1, 2, offsetof(TextAttributes, scale),	    sizeof(TextAttributes), true },
-			{ "UV",		   nvrhi::Format_RGBA32_FLOAT,  1, 3, offsetof(TextAttributes, uv),		sizeof(TextAttributes), true },
-			{ "COLOR",     nvrhi::Format_RGBA32_FLOAT,  1, 4, offsetof(TextAttributes, color),	    sizeof(TextAttributes), true },
-			{ "TEXTUREID", nvrhi::Format_R32_UINT,      1, 5, offsetof(TextAttributes, textureID), sizeof(TextAttributes), true },
+		static RHI::VertexAttributeDesc attributes[] = {
+			{ "POSITION",  RHI::Format_RGB32_FLOAT,   1, 0, offsetof(TextAttributes, position),  sizeof(TextAttributes), true },
+			{ "ROTATION",  RHI::Format_RGBA32_FLOAT,	 1, 1, offsetof(TextAttributes, rotation),  sizeof(TextAttributes), true },
+			{ "SCALE",	   RHI::Format_RGB32_FLOAT,	 1, 2, offsetof(TextAttributes, scale),	    sizeof(TextAttributes), true },
+			{ "UV",		   RHI::Format_RGBA32_FLOAT,  1, 3, offsetof(TextAttributes, uv),		sizeof(TextAttributes), true },
+			{ "COLOR",     RHI::Format_RGBA32_FLOAT,  1, 4, offsetof(TextAttributes, color),	    sizeof(TextAttributes), true },
+			{ "TEXTUREID", RHI::Format_R32_UINT,      1, 5, offsetof(TextAttributes, textureID), sizeof(TextAttributes), true },
 		};
 
 		return attributes;
 	}
 
-	static nvrhi::static_vector<nvrhi::VertexBufferBinding, nvrhi::c_MaxVertexAttributes> GetVertexBuffers(nvrhi::BufferHandle instanceBuffer)
+	static RHI::static_vector<RHI::VertexBufferBinding, RHI::c_MaxVertexAttributes> GetVertexBuffers(RHI::BufferHandle instanceBuffer)
 	{
 		return {
 			{ instanceBuffer, 0, 0 },
@@ -891,34 +891,34 @@ struct BoxAttributes
 
 	static const char* GetName() { return "Boxes"; }
 
-	static nvrhi::InputLayoutHandle CreateInputLayout(nvrhi::Device* device, nvrhi::Shader* vertexShader)
+	static RHI::InputLayoutHandle CreateInputLayout(RHI::Device* device, RHI::Shader* vertexShader)
 	{
-		const nvrhi::VertexAttributeDesc attributes[] = {
-			{ "POSITION", nvrhi::Format_RGB32_FLOAT,  1, 0, offsetof(BoxAttributes, position), sizeof(BoxAttributes), true  },
-			{ "ROTATION", nvrhi::Format_RGBA32_FLOAT, 1, 0, offsetof(BoxAttributes, rotation), sizeof(BoxAttributes), true  },
-			{ "SCALE",	  nvrhi::Format_RGB32_FLOAT,  1, 0, offsetof(BoxAttributes, scale),    sizeof(BoxAttributes), true  },
-			{ "COLOR",    nvrhi::Format_RGBA32_FLOAT, 1, 0, offsetof(BoxAttributes, color),    sizeof(BoxAttributes), true  },
+		const RHI::VertexAttributeDesc attributes[] = {
+			{ "POSITION", RHI::Format_RGB32_FLOAT,  1, 0, offsetof(BoxAttributes, position), sizeof(BoxAttributes), true  },
+			{ "ROTATION", RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(BoxAttributes, rotation), sizeof(BoxAttributes), true  },
+			{ "SCALE",	  RHI::Format_RGB32_FLOAT,  1, 0, offsetof(BoxAttributes, scale),    sizeof(BoxAttributes), true  },
+			{ "COLOR",    RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(BoxAttributes, color),    sizeof(BoxAttributes), true  },
 		};
 
-		return nvrhi::createInputLayout(device, attributes, 4, vertexShader);
+		return RHI::CreateInputLayout(device, attributes, 4, vertexShader);
 	}
 };
 
 template<typename T>
 struct InstancedPass
 {
-	nvrhi::Device* device = nullptr;
-	nvrhi::BufferHandle instanceBuffer;
-	nvrhi::InputLayoutHandle inputLayout;
+	RHI::Device* device = nullptr;
+	RHI::BufferHandle instanceBuffer;
+	RHI::InputLayoutHandle inputLayout;
 	T* instanceDataBase = nullptr;
 	T* instanceDataPtr = nullptr;
 	uint32 maxInstanceCount = 5000;
 	uint32 instanceCount = 0;
-	nvrhi::GraphicsPipelineHandle pso;
+	RHI::GraphicsPipelineHandle pso;
 
 	uint32 vertexCount = 6;
 
-	void Init(nvrhi::Device* pDevice, nvrhi::Shader* vertexShader)
+	void Init(RHI::Device* pDevice, RHI::Shader* vertexShader)
 	{
 		CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::init", RENDERING_COLOR);
 
@@ -932,13 +932,13 @@ struct InstancedPass
 		// vertex buffer
 		{
 			const size_t byteSize = sizeof(T) * maxInstanceCount;
-			nvrhi::BufferDesc instanceBufferDesc;
+			RHI::BufferDesc instanceBufferDesc;
 			instanceBufferDesc.byteSize = byteSize;
 			instanceBufferDesc.isVertexBuffer = true;
 			instanceBufferDesc.debugName = T::GetName();
-			instanceBufferDesc.initialState = nvrhi::ResourceStates_VertexBuffer;
+			instanceBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
 			instanceBufferDesc.keepInitialState = true;
-			instanceBuffer = nvrhi::createBuffer(device, instanceBufferDesc);
+			instanceBuffer = RHI::CreateBuffer(device, instanceBufferDesc);
 			ASSERT(instanceBuffer);
 
 			instanceDataBase = (T*)memAlloc(byteSize);
@@ -956,14 +956,14 @@ struct InstancedPass
 		LOG_INFO("resize maxInstanceCount %s %u -> %u", T::GetName(), prevMaxQuadCount, maxInstanceCount);
 
 		const size_t byteSize = sizeof(T) * maxInstanceCount;
-		nvrhi::BufferDesc instanceBufferDesc;
+		RHI::BufferDesc instanceBufferDesc;
 		instanceBufferDesc.byteSize = byteSize;
 		instanceBufferDesc.isVertexBuffer = true;
 		instanceBufferDesc.debugName = T::GetName();
-		instanceBufferDesc.initialState = nvrhi::ResourceStates_VertexBuffer;
+		instanceBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
 		instanceBufferDesc.keepInitialState = true;
 
-		auto newBuffer = nvrhi::createBuffer(device, instanceBufferDesc);
+		auto newBuffer = RHI::CreateBuffer(device, instanceBufferDesc);
 		ASSERT(newBuffer);
 
 		auto newBufferBase = (T*)memAlloc(byteSize);
@@ -990,15 +990,15 @@ struct InstancedPass
 	}
 
 	void End(
-		nvrhi::CommandList* commandList,
-		nvrhi::BindingLayout* bindingLayout,
-		nvrhi::BindingSet* bindings,
-		nvrhi::Framebuffer* fb,
-		nvrhi::Shader* vs,
-		nvrhi::Shader* ps,
-		nvrhi::Shader* gs = nullptr,
+		RHI::CommandList* commandList,
+		RHI::BindingLayout* bindingLayout,
+		RHI::BindingSet* bindings,
+		RHI::Framebuffer* fb,
+		RHI::Shader* vs,
+		RHI::Shader* ps,
+		RHI::Shader* gs = nullptr,
 		uint32 vertexCount = 6,
-		nvrhi::PrimitiveType primType = nvrhi::PrimitiveType_TriangleList
+		RHI::PrimitiveType primType = RHI::PrimitiveType_TriangleList
 	)
 	{
 		CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::Render", RENDERING_COLOR);
@@ -1006,14 +1006,14 @@ struct InstancedPass
 		if (instanceCount <= 0)
 			return;
 
-		nvrhi::writeBuffer(commandList, instanceBuffer.Get(), instanceDataBase, sizeof(T) * instanceCount);
+		RHI::WriteBuffer(commandList, instanceBuffer.Get(), instanceDataBase, sizeof(T) * instanceCount);
 
-		const nvrhi::FramebufferInfoEx& fbInfo = nvrhi::getFramebufferInfo(fb);
+		const RHI::FramebufferInfoEx& fbInfo = RHI::GetFramebufferInfo(fb);
 
 		if (!pso)
 		{
 			CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::CreatePipeline", RENDERING_COLOR);
-			nvrhi::GraphicsPipelineDesc psoDesc;
+			RHI::GraphicsPipelineDesc psoDesc;
 
 			psoDesc.VS = vs;
 			psoDesc.PS = ps;
@@ -1023,32 +1023,32 @@ struct InstancedPass
 			psoDesc.primType = primType;
 			psoDesc.renderState.blendState.alphaToCoverageEnable = true;
 			psoDesc.renderState.depthStencilState.depthTestEnable = true;
-			psoDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode_None;
+			psoDesc.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
 			psoDesc.renderState.rasterState.frontCounterClockwise = true;
 			psoDesc.renderState.rasterState.multisampleEnable = true;
 			psoDesc.renderState.rasterState.antialiasedLineEnable = true;
 
-			const nvrhi::FramebufferDesc& fbDesc = nvrhi::getDesc(fb);
+			const RHI::FramebufferDesc& fbDesc = RHI::GetDesc(fb);
 			for (uint32 i = 0; i < fbDesc.colorAttachments.size; i++)
 			{
-				const nvrhi::TextureDesc& texDesc = nvrhi::getDesc(fbDesc.colorAttachments[i].texture);
-				const nvrhi::FormatInfo& formatInfo = nvrhi::getFormatInfo(texDesc.format);
+				const RHI::TextureDesc& texDesc = RHI::GetDesc(fbDesc.colorAttachments[i].texture);
+				const RHI::FormatInfo& formatInfo = RHI::GetFormatInfo(texDesc.format);
 
 				if (formatInfo.hasAlpha)
 				{
-					nvrhi::BlendState::RenderTarget& target = psoDesc.renderState.blendState.targets[i];
+					RHI::BlendState::RenderTarget& target = psoDesc.renderState.blendState.targets[i];
 					target.blendEnable = true;
-					target.srcBlend = nvrhi::BlendFactor_SrcAlpha;
-					target.destBlend = nvrhi::BlendFactor_InvSrcAlpha;
-					target.blendOp = nvrhi::BlendOp_Add;
-					target.srcBlendAlpha = nvrhi::BlendFactor_One;
-					target.destBlendAlpha = nvrhi::BlendFactor_One;
-					target.blendOpAlpha = nvrhi::BlendOp_Add;
-					target.colorWriteMask = nvrhi::ColorMask_All;
+					target.srcBlend = RHI::BlendFactor_SrcAlpha;
+					target.destBlend = RHI::BlendFactor_InvSrcAlpha;
+					target.blendOp = RHI::BlendOp_Add;
+					target.srcBlendAlpha = RHI::BlendFactor_One;
+					target.destBlendAlpha = RHI::BlendFactor_One;
+					target.blendOpAlpha = RHI::BlendOp_Add;
+					target.colorWriteMask = RHI::ColorMask_All;
 				}
 			}
 
-			pso = nvrhi::createGraphicsPipeline(device, psoDesc, fbInfo);
+			pso = RHI::CreateGraphicsPipeline(device, psoDesc, fbInfo);
 			ASSERT(pso);
 		}
 
@@ -1056,22 +1056,22 @@ struct InstancedPass
 		{
 			CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::draw", RENDERING_COLOR);
 
-			nvrhi::GraphicsState state;
+			RHI::GraphicsState state;
 			state.pipeline = pso.Get();
 			state.framebuffer = fb;
-			state.viewport.addViewportAndScissorRect(fbInfo.getViewport());
+			state.viewport.AddViewportAndScissorRect(fbInfo.GetViewport());
 
-			nvrhi::beginMarker(commandList, T::GetName());
+			RHI::BeginMarker(commandList, T::GetName());
 			{
 				state.bindings = { bindings };
 				state.vertexBuffers = { { .buffer = instanceBuffer.Get(), .slot = 0, .offset = 0 } };
-				nvrhi::setGraphicsState(commandList, state);
-				nvrhi::DrawArguments args;
+				RHI::SetGraphicsState(commandList, state);
+				RHI::DrawArguments args;
 				args.vertexCount = vertexCount;
 				args.instanceCount = instanceCount;
-				nvrhi::draw(commandList, args);
+				RHI::Draw(commandList, args);
 			}
-			nvrhi::endMarker(commandList);
+			RHI::EndMarker(commandList);
 		}
 	}
 };
@@ -1090,8 +1090,8 @@ struct ViewBuffer
 struct ViewData
 {
 	Framebuffer framebuffer;
-	nvrhi::BindingSetHandle bindingSet;
-	nvrhi::BufferHandle viewBuffer;
+	RHI::BindingSetHandle bindingSet;
+	RHI::BufferHandle viewBuffer;
 
 	LinePass line;
 #if defined(ENABLE_TINY2D_SPRITE)
@@ -1107,39 +1107,39 @@ struct ViewData
 
 struct RendererData
 {
-	nvrhi::Device* device = nullptr;
-	nvrhi::CommandList* commandList = nullptr;
+	RHI::Device* device = nullptr;
+	RHI::CommandList* commandList = nullptr;
 	
-	nvrhi::BindingLayoutHandle bindingLayout;
+	RHI::BindingLayoutHandle bindingLayout;
 #if defined(ENABLE_TINY2D_SPRITE) || defined(ENABLE_TINY2D_TEXT)
-	nvrhi::BindingLayoutHandle bindlessLayout;
-	nvrhi::SamplerHandle sampler;
+	RHI::BindingLayoutHandle bindlessLayout;
+	RHI::SamplerHandle sampler;
 	DescriptorTableManager descriptorTableManager;
 #endif
 	
 #if defined(ENABLE_TINY2D_SPRITE)
-	nvrhi::TextureHandle whiteTexture;
+	RHI::TextureHandle whiteTexture;
 #endif
 
-	nvrhi::ShaderHandle lineVertexShader;
-	nvrhi::ShaderHandle linePixelShader;
-	nvrhi::ShaderHandle lineGeoShader;
+	RHI::ShaderHandle lineVertexShader;
+	RHI::ShaderHandle linePixelShader;
+	RHI::ShaderHandle lineGeoShader;
 
 #if defined(ENABLE_TINY2D_SPRITE)
-	nvrhi::ShaderHandle spriteVertexShader;
-	nvrhi::ShaderHandle spritePixelShader;
+	RHI::ShaderHandle spriteVertexShader;
+	RHI::ShaderHandle spritePixelShader;
 #endif
 
-	nvrhi::ShaderHandle circleVertexShader;
-	nvrhi::ShaderHandle circlePixelShader;
+	RHI::ShaderHandle circleVertexShader;
+	RHI::ShaderHandle circlePixelShader;
 
 #if defined(ENABLE_TINY2D_TEXT)
-	nvrhi::ShaderHandle textVertexShader;
-	nvrhi::ShaderHandle textPixelShader;
+	RHI::ShaderHandle textVertexShader;
+	RHI::ShaderHandle textPixelShader;
 #endif
 
-	nvrhi::ShaderHandle boxVertexShader;
-	nvrhi::ShaderHandle boxPixelShader;
+	RHI::ShaderHandle boxVertexShader;
+	RHI::ShaderHandle boxPixelShader;
 
 #if defined(ENABLE_TINY2D_TEXT)
 	Ref<Font> defaultFont;
@@ -1149,7 +1149,7 @@ struct RendererData
 
 static RendererData* s_Data = nullptr;
 
-void Tiny2D::Init(nvrhi::Device* device)
+void Tiny2D::Init(RHI::Device* device)
 {
 	CORE_PROFILE_SCOPE_NC("Tiny2D::Init", RENDERING_COLOR);
 
@@ -1158,25 +1158,25 @@ void Tiny2D::Init(nvrhi::Device* device)
 	s_Data->device = device;
 
 	{
-		nvrhi::ShaderDesc vsDesc;
-		vsDesc.shaderType = nvrhi::ShaderType_Vertex;
+		RHI::ShaderDesc vsDesc;
+		vsDesc.shaderType = RHI::ShaderType_Vertex;
 		vsDesc.entryName = "main_vs";
 
-		nvrhi::ShaderDesc psDesc;
-		psDesc.shaderType = nvrhi::ShaderType_Pixel;
+		RHI::ShaderDesc psDesc;
+		psDesc.shaderType = RHI::ShaderType_Pixel;
 		psDesc.entryName = "main_ps";
 
-		nvrhi::ShaderDesc gsDesc;
+		RHI::ShaderDesc gsDesc;
 		gsDesc.entryName = "main_gs";
-		gsDesc.shaderType = nvrhi::ShaderType_Geometry;
+		gsDesc.shaderType = RHI::ShaderType_Geometry;
 
 		{
 			vsDesc.debugName = "line_vs";
 			psDesc.debugName = "line_ps";
 			gsDesc.debugName = "line_gs";
-			s_Data->lineVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_vs), {}, vsDesc);
-			s_Data->linePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_ps), {}, psDesc);
-			s_Data->lineGeoShader = RHI::CreateStaticShader(device, STATIC_SHADER(line_main_gs), {}, gsDesc);
+			s_Data->lineVertexShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(line_main_vs), {}, vsDesc);
+			s_Data->linePixelShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(line_main_ps), {}, psDesc);
+			s_Data->lineGeoShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(line_main_gs), {}, gsDesc);
 			ASSERT(s_Data->lineVertexShader);
 			ASSERT(s_Data->linePixelShader);
 			ASSERT(s_Data->lineGeoShader);
@@ -1186,8 +1186,8 @@ void Tiny2D::Init(nvrhi::Device* device)
 		{
 			vsDesc.debugName = "sprite_vs";
 			psDesc.debugName = "sprite_ps";
-			s_Data->spriteVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(sprite_main_vs), {}, vsDesc);
-			s_Data->spritePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(sprite_main_ps), {}, psDesc);
+			s_Data->spriteVertexShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(sprite_main_vs), {}, vsDesc);
+			s_Data->spritePixelShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(sprite_main_ps), {}, psDesc);
 			CORE_ASSERT(s_Data->spriteVertexShader);
 			CORE_ASSERT(s_Data->spritePixelShader);
 		}
@@ -1196,8 +1196,8 @@ void Tiny2D::Init(nvrhi::Device* device)
 		{
 			vsDesc.debugName = "circle_vs";
 			psDesc.debugName = "circle_ps";
-			s_Data->circleVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(circle_main_vs), {}, vsDesc);
-			s_Data->circlePixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(circle_main_ps), {}, psDesc);
+			s_Data->circleVertexShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(circle_main_vs), {}, vsDesc);
+			s_Data->circlePixelShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(circle_main_ps), {}, psDesc);
 			ASSERT(s_Data->circleVertexShader);
 			ASSERT(s_Data->circlePixelShader);
 		}
@@ -1206,8 +1206,8 @@ void Tiny2D::Init(nvrhi::Device* device)
 		{
 			vsDesc.debugName = "text_vs";
 			psDesc.debugName = "text_ps";
-			s_Data->textVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(text_main_vs), {}, vsDesc);
-			s_Data->textPixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(text_main_ps), {}, psDesc);
+			s_Data->textVertexShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(text_main_vs), {}, vsDesc);
+			s_Data->textPixelShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(text_main_ps), {}, psDesc);
 			CORE_ASSERT(s_Data->textVertexShader);
 			CORE_ASSERT(s_Data->textPixelShader);
 		}
@@ -1216,8 +1216,8 @@ void Tiny2D::Init(nvrhi::Device* device)
 		{
 			vsDesc.debugName = "box_vs";
 			psDesc.debugName = "box_ps";
-			s_Data->boxVertexShader = RHI::CreateStaticShader(device, STATIC_SHADER(box_main_vs), {}, vsDesc);
-			s_Data->boxPixelShader = RHI::CreateStaticShader(device, STATIC_SHADER(box_main_ps), {}, psDesc);
+			s_Data->boxVertexShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(box_main_vs), {}, vsDesc);
+			s_Data->boxPixelShader = Core::GPU::CreateStaticShader(device, STATIC_SHADER(box_main_ps), {}, psDesc);
 			ASSERT(s_Data->boxVertexShader);
 			ASSERT(s_Data->boxPixelShader);
 		}
@@ -1225,23 +1225,23 @@ void Tiny2D::Init(nvrhi::Device* device)
 
 #if defined(ENABLE_TINY2D_SPRITE) || defined(ENABLE_TINY2D_TEXT)
 	{
-		nvrhi::BindlessLayoutDesc bindlessLayoutDesc;
-		bindlessLayoutDesc.visibility = nvrhi::ShaderType_Pixel;
+		RHI::BindlessLayoutDesc bindlessLayoutDesc;
+		bindlessLayoutDesc.visibility = RHI::ShaderType_Pixel;
 		bindlessLayoutDesc.firstSlot = 0;
 		bindlessLayoutDesc.maxCapacity = 1024;
 		bindlessLayoutDesc.registerSpaces = {
-			nvrhi::BindingLayoutItem::Texture_SRV(1)
+			RHI::BindingLayoutItem::Texture_SRV(1)
 		};
 		s_Data->bindlessLayout = device->createBindlessLayout(bindlessLayoutDesc);
 		s_Data->descriptorTableManager.Init(device, s_Data->bindlessLayout);
 	}
 
 	{
-		auto desc = nvrhi::SamplerDesc()
+		auto desc = RHI::SamplerDesc()
 			.setAllFilters(false)
-			.setAllAddressModes(nvrhi::SamplerAddressMode_Clamp)
+			.setAllAddressModes(RHI::SamplerAddressMode_Clamp)
 			.setAllFilters(true)
-			.setAllAddressModes(nvrhi::SamplerAddressMode_Wrap)
+			.setAllAddressModes(RHI::SamplerAddressMode_Wrap)
 			.setMaxAnisotropy(16);
 		s_Data->sampler = device->createSampler(desc);
 		CORE_VERIFY(s_Data->sampler);
@@ -1249,24 +1249,24 @@ void Tiny2D::Init(nvrhi::Device* device)
 #endif
 
 	{
-		nvrhi::BindingLayoutItem descItems[] = { nvrhi::BindingLayoutItem::VolatileConstantBuffer(0) };
-		nvrhi::BindingLayoutDesc desc = {
-			.visibility = nvrhi::ShaderType_All,
+		RHI::BindingLayoutItem descItems[] = { RHI::BindingLayoutItem::VolatileConstantBuffer(0) };
+		RHI::BindingLayoutDesc desc = {
+			.visibility = RHI::ShaderType_All,
 			.bindings = descItems
 		};
-		s_Data->bindingLayout = nvrhi::createBindingLayout(s_Data->device, desc);
+		s_Data->bindingLayout = RHI::CreateBindingLayout(s_Data->device, desc);
 		ASSERT(s_Data->bindingLayout);
 	}
 
 #if defined(ENABLE_TINY2D_SPRITE) || defined(ENABLE_TINY2D_TEXT)
 	{
-		nvrhi::CommandListHandle cl = device->createCommandList();
+		RHI::CommandListHandle cl = device->createCommandList();
 		cl->open();
 
 		{
 			uint32_t whiteImage = 0xffffffff;
-			nvrhi::TextureDesc textureDesc;
-			textureDesc.format = nvrhi::Format_RGBA8_UNORM;
+			RHI::TextureDesc textureDesc;
+			textureDesc.format = RHI::Format_RGBA8_UNORM;
 			textureDesc.width = 1;
 			textureDesc.height = 1;
 			textureDesc.mipLevels = 1;
@@ -1274,12 +1274,12 @@ void Tiny2D::Init(nvrhi::Device* device)
 			textureDesc.debugName = "whiteTexture";
 			s_Data->whiteTexture = device->createTexture(textureDesc);
 
-			cl->beginTrackingTextureState(s_Data->whiteTexture, nvrhi::AllSubresources, nvrhi::ResourceStates_Common);
+			cl->beginTrackingTextureState(s_Data->whiteTexture, RHI::AllSubresources, RHI::ResourceStates_Common);
 			cl->writeTexture(s_Data->whiteTexture, 0, 0, &whiteImage, 4);
-			cl->setPermanentTextureState(s_Data->whiteTexture, nvrhi::ResourceStates_ShaderResource);
+			cl->setPermanentTextureState(s_Data->whiteTexture, RHI::ResourceStates_ShaderResource);
 			cl->commitBarriers();
 
-			auto ind = s_Data->descriptorTableManager.CreateDescriptor(nvrhi::BindingSetItem::Texture_SRV(0, s_Data->whiteTexture));
+			auto ind = s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItem::Texture_SRV(0, s_Data->whiteTexture));
 		}
 
 		s_Data->defaultFont = LoadFontFromMemory(device, cl, OpenSans_Regular_ttf, OpenSans_Regular_ttf_len);
@@ -1294,12 +1294,12 @@ void Tiny2D::Shutdown()
 {
 	CORE_PROFILE_SCOPE_NC("Tiny2D::Shutdown", RENDERING_COLOR);
 
-	nvrhi::waitForIdle(s_Data->device);
+	RHI::WaitForIdle(s_Data->device);
 	delete s_Data;
 	s_Data = nullptr;
 }
 
-void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, nvrhi::CommandList* commandList, const ViewDesc& desc)
+void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, RHI::CommandList* commandList, const ViewDesc& desc)
 {
 	CORE_PROFILE_SCOPE_NC("Tiny2D::BeginScene", RENDERING_COLOR);
 
@@ -1320,7 +1320,7 @@ void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, nvrhi::CommandList* comm
 
 	if (!viewData->viewBuffer)
 	{
-		viewData->viewBuffer = nvrhi::createBuffer(s_Data->device, nvrhi::utils::CreateVolatileConstantBufferDesc(sizeof(ViewBuffer), "ViewBuffer", 16));
+		viewData->viewBuffer = RHI::CreateBuffer(s_Data->device, RHI::Utils::CreateVolatileConstantBufferDesc(sizeof(ViewBuffer), "ViewBuffer", 16));
 		ASSERT(viewData->viewBuffer);
 	}
 
@@ -1330,7 +1330,7 @@ void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, nvrhi::CommandList* comm
 	}
 
 	// resize
-	const nvrhi::TextureDesc& rt = nvrhi::getDesc(viewData->framebuffer.color.Get());
+	const RHI::TextureDesc& rt = RHI::GetDesc(viewData->framebuffer.color.Get());
 	if (rt.width != (uint32)desc.viewSize.x || rt.height != (uint32)desc.viewSize.y
 		|| rt.format != desc.renderTargetColorFormat || rt.sampleCount != desc.sampleCount)
 	{
@@ -1347,7 +1347,7 @@ void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, nvrhi::CommandList* comm
 		ViewBuffer viewBuffer = {};
 		viewBuffer.ViewProjMatrix = desc.viewProj;
 		viewBuffer.viewSize = { (float)desc.viewSize.x, (float)desc.viewSize.y };
-		nvrhi::writeBuffer(commandList, viewData->viewBuffer.Get(), &viewBuffer, sizeof(ViewBuffer));
+		RHI::WriteBuffer(commandList, viewData->viewBuffer.Get(), &viewBuffer, sizeof(ViewBuffer));
 	}
 
 	{
@@ -1370,12 +1370,12 @@ void Tiny2D::EndScene()
 
 	if (!viewData->bindingSet)
 	{
-		nvrhi::BindingSetItem descItems[] = { nvrhi::BindingSetItem::ConstantBuffer(0, viewData->viewBuffer.Get()) };
-		nvrhi::BindingSetDesc desc = {
+		RHI::BindingSetItem descItems[] = { RHI::BindingSetItem::ConstantBuffer(0, viewData->viewBuffer.Get()) };
+		RHI::BindingSetDesc desc = {
 			.bindings = descItems
 		};
 
-		viewData->bindingSet = nvrhi::createBindingSet(s_Data->device, desc, s_Data->bindingLayout.Get());
+		viewData->bindingSet = RHI::CreateBindingSet(s_Data->device, desc, s_Data->bindingLayout.Get());
 		ASSERT(viewData->bindingSet);
 	}
 
@@ -1429,11 +1429,11 @@ void Tiny2D::EndScene()
 		36
 	);
 
-	const nvrhi::TextureDesc& colorDesc = nvrhi::getDesc(viewData->framebuffer.color.Get());
+	const RHI::TextureDesc& colorDesc = RHI::GetDesc(viewData->framebuffer.color.Get());
 	if (colorDesc.sampleCount > 1)
 	{
-		const nvrhi::TextureSubresourceSet subresources(0, 1, 0, 1);
-		nvrhi::resolveTexture(s_Data->commandList, viewData->framebuffer.resolvedColor.Get(), subresources, viewData->framebuffer.color.Get(), subresources);
+		const RHI::TextureSubresourceSet subresources(0, 1, 0, 1);
+		RHI::ResolveTexture(s_Data->commandList, viewData->framebuffer.resolvedColor.Get(), subresources, viewData->framebuffer.color.Get(), subresources);
 	}
 
 	s_Data->fd = nullptr;
@@ -1446,9 +1446,9 @@ void Tiny2D::DestroyView(ViewHandle& viewHandle)
 	viewHandle = nullptr;
 }
 
-nvrhi::Texture* Tiny2D::GetColorTarget(ViewHandle viewHandle) { return viewHandle->framebuffer.resolvedColor.Get(); }
-nvrhi::Texture* Tiny2D::GetDepthTarget(ViewHandle viewHandle) { return viewHandle->framebuffer.depth.Get(); }
-nvrhi::Texture* Tiny2D::GetEntitiesIDTarget(ViewHandle viewHandle) { return viewHandle->framebuffer.entitiesID.Get(); }
+RHI::Texture* Tiny2D::GetColorTarget(ViewHandle viewHandle) { return viewHandle->framebuffer.resolvedColor.Get(); }
+RHI::Texture* Tiny2D::GetDepthTarget(ViewHandle viewHandle) { return viewHandle->framebuffer.depth.Get(); }
+RHI::Texture* Tiny2D::GetEntitiesIDTarget(ViewHandle viewHandle) { return viewHandle->framebuffer.entitiesID.Get(); }
 const Tiny2D::Stats& Tiny2D::GetStats(ViewHandle viewHandle) { return viewHandle->stats; }
 
 //////////////////////////////////////////////////////////////////////////
@@ -1815,7 +1815,7 @@ void Tiny2D::DrawCircle(const Tiny2D::CircleDesc& desc)
 #if defined(ENABLE_TINY2D_SPRITE)
 void Tiny2D::DrawQuad(const Tiny2D::QuadDesc& desc)
 {
-	int textureID = desc.texture ? s_Data->descriptorTableManager.CreateDescriptor(nvrhi::BindingSetItem::Texture_SRV(0, desc.texture)) : 0;
+	int textureID = desc.texture ? s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItem::Texture_SRV(0, desc.texture)) : 0;
 
 	auto& sprite = s_Data->fd->sprite;
 
@@ -1849,7 +1849,7 @@ void Tiny2D::DrawText(const TextDesc& desc)
 	if (requiredSize >= text.maxInstanceCount)
 		text.ResizeBuffer(requiredSize * 2);
 
-	int textureID = s_Data->descriptorTableManager.CreateDescriptor(nvrhi::BindingSetItem::Texture_SRV(0, font->atlasTexture));
+	int textureID = s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItem::Texture_SRV(0, font->atlasTexture));
 
 	const auto& fontGeometry = font->fontGeometry;
 	const auto& metrics = fontGeometry.getMetrics();

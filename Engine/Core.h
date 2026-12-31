@@ -349,7 +349,7 @@ namespace Core {
 
     struct SwapChainDesc
     {
-        nvrhi::Format swapChainFormat = nvrhi::Format_RGBA8_UNORM;
+        RHI::Format swapChainFormat = RHI::Format_RGBA8_UNORM;
         uint32 refreshRate = 0;
         uint32 swapChainBufferCount = 3;
         uint32 swapChainSampleCount = 1;
@@ -440,21 +440,21 @@ namespace Core {
     {
         SwapChainDesc desc;
         void* windowHandle = nullptr;
-        StaticArray<nvrhi::FramebufferHandle, c_MaxBackBuffers> swapChainFramebuffers;
-        nvrhi::DeviceHandle nvrhiDevice;
+        StaticArray<RHI::FramebufferHandle, c_MaxBackBuffers> swapChainFramebuffers;
+        RHI::DeviceHandle nvrhiDevice;
         bool isVSync = false;
 
         virtual ~SwapChain() = default;
 
-        CORE_API nvrhi::Framebuffer* GetCurrentFramebuffer();
-        CORE_API nvrhi::Framebuffer* GetFramebuffer(uint32 index);
+        CORE_API RHI::Framebuffer* GetCurrentFramebuffer();
+        CORE_API RHI::Framebuffer* GetFramebuffer(uint32 index);
         CORE_API void UpdateSize();
 
         CORE_API void ResetBackBuffers();
         CORE_API void ResizeBackBuffers();
 
-        virtual nvrhi::Texture* GetCurrentBackBuffer() = 0;
-        virtual nvrhi::Texture* GetBackBuffer(uint32 index) = 0;
+        virtual RHI::Texture* GetCurrentBackBuffer() = 0;
+        virtual RHI::Texture* GetBackBuffer(uint32 index) = 0;
         virtual uint32 GetCurrentBackBufferIndex() = 0;
         virtual uint32 GetBackBufferCount() = 0;
         virtual void ResizeSwapChain(uint32 width, uint32 height) = 0;
@@ -474,7 +474,7 @@ namespace Core {
         // Owned by the engine. Reading is fine, don't write. A window the app creates sets its own event callback
         void* handle = nullptr;
         WindowDesc desc;
-        nvrhi::Framebuffer* framebuffer = nullptr; // back buffer of the frame, only set while the layers run
+        RHI::Framebuffer* framebuffer = nullptr; // back buffer of the frame, only set while the layers run
         SwapChain* swapChain = nullptr;
         void* platform = nullptr; // owned by the platform layer
         InputState inputData;
@@ -512,7 +512,7 @@ namespace Core {
     // RHI
     //////////////////////////////////////////////////////////////////////////
 
-    namespace RHI {
+    namespace GPU {
 
         constexpr uint32 c_MaxDeviceManagers = 8;
 
@@ -525,7 +525,7 @@ namespace Core {
             bool logBufferLifetime = false;
             bool enableHeapDirectlyIndexed = false; // Allows ResourceDescriptorHeap on DX12
 
-            nvrhi::MessageCallback messageCallback; // D3D11 only. Without a function the engine logs the messages
+            RHI::MessageCallback messageCallback; // D3D11 only. Without a function the engine logs the messages
 
 #if NVRHI_HAS_VULKAN
             String vulkanLibraryName;
@@ -539,11 +539,11 @@ namespace Core {
         struct DeviceDesc : public DeviceInstanceDesc
         {
 #if NVRHI_HAS_D3D11
-            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI_D3D11;
+            RHI::GraphicsAPI api = RHI::GraphicsAPI_D3D11;
 #elif NVRHI_HAS_D3D12
-            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI_D3D12;
+            RHI::GraphicsAPI api = RHI::GraphicsAPI_D3D12;
 #else
-            nvrhi::GraphicsAPI api = nvrhi::GraphicsAPI_VULKAN;
+            RHI::GraphicsAPI api = RHI::GraphicsAPI_VULKAN;
 #endif
 
             bool enableNvrhiValidationLayer = false;
@@ -582,7 +582,7 @@ namespace Core {
             //void* adapter = nullptr;
         };
 
-        CORE_API void LogDeviceMessage(nvrhi::MessageSeverity severity, const char* messageText, void* userData);
+        CORE_API void LogDeviceMessage(RHI::MessageSeverity severity, const char* messageText, void* userData);
 
         struct DeviceManager
         {
@@ -595,7 +595,7 @@ namespace Core {
             CORE_API bool CreateInstance(const DeviceInstanceDesc& desc);
             virtual SwapChain* CreateSwapChain(const SwapChainDesc& swapChainDesc, void* windowHandle) = 0;
             virtual bool EnumerateAdapters(Arena* arena, Slice<AdapterInfo>& outAdapters) = 0; // the adapters and names go in arena
-            virtual nvrhi::Device* GetDevice() const = 0;
+            virtual RHI::Device* GetDevice() const = 0;
             virtual StringView GetRendererString() const = 0;
             virtual bool CreateInstanceInternal() = 0;
             virtual bool CreateDevice() = 0;
@@ -613,7 +613,7 @@ namespace Core {
 
         CORE_API DeviceManager* CreateDeviceManager(const DeviceDesc& desc);
         CORE_API DeviceManager* GetDeviceManager(uint32 index = 0);
-        CORE_API nvrhi::DeviceHandle GetDevice(uint32 index = 0);
+        CORE_API RHI::DeviceHandle GetDevice(uint32 index = 0);
         CORE_API void TryCreateDefaultDevice();
 
 #if NVRHI_HAS_D3D11
@@ -640,8 +640,8 @@ namespace Core {
             const char* definition;
         };
 
-        CORE_API nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines, const nvrhi::ShaderDesc& desc);
-        CORE_API nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines);
+        CORE_API RHI::ShaderHandle CreateStaticShader(RHI::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines, const RHI::ShaderDesc& desc);
+        CORE_API RHI::ShaderLibraryHandle CreateShaderLibrary(RHI::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines);
     }
 
 
@@ -770,7 +770,7 @@ namespace Core {
             StringView name;
             float lastWrite = 0.0f;
             int depth = 0;
-            nvrhi::TimerQuery* tq[2] = {}; // one reference each
+            RHI::TimerQuery* tq[2] = {}; // one reference each
             int tqIndex = 0;
 
             float delta = 0.0f;
@@ -789,8 +789,8 @@ namespace Core {
 #ifdef ENABLE_GPU_PROFILER
         struct GPUMarker
         {
-            nvrhi::Device* device = nullptr;
-            nvrhi::CommandList* commandList = nullptr;
+            RHI::Device* device = nullptr;
+            RHI::CommandList* commandList = nullptr;
             int index = 0;
         };
 #endif // ENABLE_GPU_PROFILER
@@ -808,12 +808,12 @@ namespace Core {
 #ifdef ENABLE_GPU_PROFILER
         struct GPUScope
         {
-            nvrhi::Device* device;
-            nvrhi::CommandList* commandList;
+            RHI::Device* device;
+            RHI::CommandList* commandList;
             StringView name;
             int index = 0;
 
-            CORE_API GPUScope(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName);
+            CORE_API GPUScope(RHI::Device* pDevice, RHI::CommandList* pCommandList, StringView pName);
             CORE_API ~GPUScope();
         };
 #endif // ENABLE_GPU_PROFILER
@@ -823,7 +823,7 @@ namespace Core {
         CORE_API void CPUBegin(StringView pName);
         CORE_API void CPUEnd();
 #ifdef ENABLE_GPU_PROFILER
-        CORE_API void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName);
+        CORE_API void GPUBegin(RHI::Device* pDevice, RHI::CommandList* pCommandList, StringView pName);
         CORE_API void GPUEnd();
 #endif // ENABLE_GPU_PROFILER
     }
@@ -879,7 +879,7 @@ namespace Core {
     struct ApplicationDesc
     {
         WindowDesc windowDesc;
-        RHI::DeviceDesc deviceDesc;
+        GPU::DeviceDesc deviceDesc;
         ApplicationCommandLineArgs commandLineArgs;
         StringView workingDirectory = ""; // the application copies the strings of its desc
         bool createDefaultDevice = true;
@@ -915,7 +915,7 @@ namespace Core {
         Arena* permanentArena = nullptr; // lives as long as the application
         Arena* jobArena = nullptr;       // main thread queue, only touched with mainThreadQueueMutex held
         Arena* frameArena = nullptr;     // cleared at the start of each frame, main thread only
-        StaticArray<RHI::DeviceManager*, RHI::c_MaxDeviceManagers> managers;
+        StaticArray<GPU::DeviceManager*, GPU::c_MaxDeviceManagers> managers;
         Window mainWindow;
         ArenaArray<Window*> windows; // every open window, not owned
         Window* inputWindow = &mainWindow; // last focused window, read by Input

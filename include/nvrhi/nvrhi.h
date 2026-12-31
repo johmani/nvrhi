@@ -51,7 +51,7 @@
 #   define NVRHI_API
 #endif
 
-namespace nvrhi
+namespace RHI
 {
     // Version of the public API provided by NVRHI.
     // Increment this when any changes to the API are made.
@@ -59,7 +59,7 @@ namespace nvrhi
 
     // Verifies that the version of the implementation matches the version of the header.
     // Returns true if they match. Use this when initializing apps using NVRHI as a shared library.
-    NVRHI_API bool verifyHeaderVersion(uint32 version = c_HeaderVersion);
+    NVRHI_API bool VerifyHeaderVersion(uint32 version = c_HeaderVersion);
 
     static constexpr uint32 c_MaxRenderTargets = 8;
     static constexpr uint32 c_MaxViewports = 16;
@@ -112,8 +112,8 @@ namespace nvrhi
         }
         bool operator!=(const Viewport& b) const { return !(*this == b); }
 
-        [[nodiscard]] float width() const { return maxX - minX; }
-        [[nodiscard]] float height() const { return maxY - minY; }
+        [[nodiscard]] float Width() const { return maxX - minX; }
+        [[nodiscard]] float Height() const { return maxY - minY; }
     };
 
     struct Rect
@@ -137,8 +137,8 @@ namespace nvrhi
         }
         bool operator!=(const Rect& b) const { return !(*this == b); }
 
-        [[nodiscard]] int width() const { return maxX - minX; }
-        [[nodiscard]] int height() const { return maxY - minY; }
+        [[nodiscard]] int Width() const { return maxX - minX; }
+        [[nodiscard]] int Height() const { return maxY - minY; }
     };
 
     enum GraphicsAPI : uint8
@@ -252,7 +252,7 @@ namespace nvrhi
         bool isSRGB : 1;
     };
 
-    NVRHI_API const FormatInfo& getFormatInfo(Format format);
+    NVRHI_API const FormatInfo& GetFormatInfo(Format format);
 
     enum FormatSupport : uint32
     {
@@ -298,7 +298,7 @@ namespace nvrhi
     uint32 AddRef(Heap* resource);
     uint32 Release(Heap* resource);
 
-    const HeapDesc& getDesc(Heap* heap);
+    const HeapDesc& GetDesc(Heap* heap);
 
     using HeapHandle = RefCountPtr<Heap>;
 
@@ -417,7 +417,7 @@ namespace nvrhi
         ComponentSwizzle b = ComponentSwizzle_B;
         ComponentSwizzle a = ComponentSwizzle_A;
 
-        constexpr bool isIdentity() const
+        constexpr bool IsIdentity() const
         {
             return r == ComponentSwizzle_R && g == ComponentSwizzle_G
                 && b == ComponentSwizzle_B && a == ComponentSwizzle_A;
@@ -429,11 +429,11 @@ namespace nvrhi
         constexpr bool operator!=(const ComponentMapping& o) const { return !(*this == o); }
 
         // Pack into 16 bits (3 bits per channel) for compact storage in BindingSetItem.
-        constexpr uint16 pack() const
+        constexpr uint16 Pack() const
         {
             return uint16(uint32(r) | (uint32(g) << 3) | (uint32(b) << 6) | (uint32(a) << 9));
         }
-        static constexpr ComponentMapping unpack(uint16 v)
+        static constexpr ComponentMapping Unpack(uint16 v)
         {
             return ComponentMapping{
                 ComponentSwizzle(v & 0x7),
@@ -451,17 +451,17 @@ namespace nvrhi
     constexpr uint16 c_ComponentMappingInherit = 0;
 
     // Encodes a BindingSetItem override.
-    constexpr uint16 packComponentMapping(const ComponentMapping& mapping)
+    constexpr uint16 PackComponentMapping(const ComponentMapping& mapping)
     {
-        return uint16(mapping.pack() | c_ComponentMappingExplicit);
+        return uint16(mapping.Pack() | c_ComponentMappingExplicit);
     }
 
     // An explicit binding-level mapping replaces the texture's default, which lets a
     // binding request identity even when the texture carries a non-identity default.
-    constexpr ComponentMapping resolveComponentMapping(uint16 overrideMapping, const ComponentMapping& textureDefault)
+    constexpr ComponentMapping ResolveComponentMapping(uint16 overrideMapping, const ComponentMapping& textureDefault)
     {
         return (overrideMapping & c_ComponentMappingExplicit)
-            ? ComponentMapping::unpack(overrideMapping)
+            ? ComponentMapping::Unpack(overrideMapping)
             : textureDefault;
     }
 
@@ -508,10 +508,10 @@ namespace nvrhi
         // on command list close.
         bool keepInitialState = false;
 
-        constexpr void setClearValue(const Color& value) { clearValue = value; useClearValue = true; }
+        constexpr void SetClearValue(const Color& value) { clearValue = value; useClearValue = true; }
         
         // Sets both initialState and keepInitialState
-        constexpr void enableAutomaticStateTracking(ResourceStates _initialState)
+        constexpr void EnableAutomaticStateTracking(ResourceStates _initialState)
         {
             initialState = _initialState;
             keepInitialState = true;
@@ -533,7 +533,7 @@ namespace nvrhi
         MipLevel mipLevel = 0;
         ArraySlice arraySlice = 0;
 
-        [[nodiscard]] NVRHI_API TextureSlice resolve(const TextureDesc& desc) const;
+        [[nodiscard]] NVRHI_API TextureSlice Resolve(const TextureDesc& desc) const;
     };
 
     struct TextureSubresourceSet
@@ -556,8 +556,8 @@ namespace nvrhi
         {
         }
 
-        [[nodiscard]] NVRHI_API TextureSubresourceSet resolve(const TextureDesc& desc, bool singleMipLevel) const;
-        [[nodiscard]] NVRHI_API bool isEntireTexture(const TextureDesc& desc) const;
+        [[nodiscard]] NVRHI_API TextureSubresourceSet Resolve(const TextureDesc& desc, bool singleMipLevel) const;
+        [[nodiscard]] NVRHI_API bool IsEntireTexture(const TextureDesc& desc) const;
 
         bool operator==(const TextureSubresourceSet& other) const
         {
@@ -577,18 +577,18 @@ namespace nvrhi
     uint32 AddRef(Texture* resource);
     uint32 Release(Texture* resource);
 
-    [[nodiscard]] const TextureDesc& getDesc(Texture* texture);
+    [[nodiscard]] const TextureDesc& GetDesc(Texture* texture);
     // Similar to getNativeObject, returns a native view for a specified set of subresources. Returns nullptr if unavailable.
     // TODO: on D3D12, the views might become invalid later if the view heap is grown/reallocated, we should do something about that.
     // 'overrideComponentMapping' is a packed mapping (see packComponentMapping) and applies to SRV object types only; 0 uses the texture's defaultComponentMapping.
-    Object getNativeView(Texture* texture, ObjectType objectType, Format format = Format_UNKNOWN, TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension_Unknown, bool isReadOnlyDSV = false, uint16 overrideComponentMapping = c_ComponentMappingInherit);
+    Object GetNativeView(Texture* texture, ObjectType objectType, Format format = Format_UNKNOWN, TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension_Unknown, bool isReadOnlyDSV = false, uint16 overrideComponentMapping = c_ComponentMappingInherit);
     using TextureHandle = RefCountPtr<Texture>;
 
     struct StagingTexture;
     uint32 AddRef(StagingTexture* resource);
     uint32 Release(StagingTexture* resource);
 
-    [[nodiscard]] const TextureDesc& getDesc(StagingTexture* stagingTexture);
+    [[nodiscard]] const TextureDesc& GetDesc(StagingTexture* stagingTexture);
     using StagingTextureHandle = RefCountPtr<StagingTexture>;
 
     struct TiledTextureCoordinate
@@ -660,8 +660,8 @@ namespace nvrhi
     uint32 AddRef(SamplerFeedbackTexture* resource);
     uint32 Release(SamplerFeedbackTexture* resource);
 
-    [[nodiscard]] const SamplerFeedbackTextureDesc& getDesc(SamplerFeedbackTexture* samplerFeedbackTexture);
-    TextureHandle getPairedTexture(SamplerFeedbackTexture* samplerFeedbackTexture);
+    [[nodiscard]] const SamplerFeedbackTextureDesc& GetDesc(SamplerFeedbackTexture* samplerFeedbackTexture);
+    TextureHandle GetPairedTexture(SamplerFeedbackTexture* samplerFeedbackTexture);
     using SamplerFeedbackTextureHandle = RefCountPtr<SamplerFeedbackTexture>;
 
     //////////////////////////////////////////////////////////////////////////
@@ -684,8 +684,8 @@ namespace nvrhi
     uint32 AddRef(InputLayout* resource);
     uint32 Release(InputLayout* resource);
 
-    [[nodiscard]] uint32 getNumAttributes(InputLayout* inputLayout);
-    [[nodiscard]] const VertexAttributeDesc* getAttributeDesc(InputLayout* inputLayout, uint32 index);
+    [[nodiscard]] uint32 GetNumAttributes(InputLayout* inputLayout);
+    [[nodiscard]] const VertexAttributeDesc* GetAttributeDesc(InputLayout* inputLayout, uint32 index);
 
     using InputLayoutHandle = RefCountPtr<InputLayout>;
 
@@ -729,7 +729,7 @@ namespace nvrhi
         SharedResourceFlags sharedResourceFlags = SharedResourceFlags_None;
 
         // Sets both initialState and keepInitialState
-        constexpr void enableAutomaticStateTracking(ResourceStates _initialState)
+        constexpr void EnableAutomaticStateTracking(ResourceStates _initialState)
         {
             initialState = _initialState;
             keepInitialState = true;
@@ -748,8 +748,8 @@ namespace nvrhi
             , byteSize(_byteSize)
         { }
 
-        [[nodiscard]] NVRHI_API BufferRange resolve(const BufferDesc& desc) const;
-        [[nodiscard]] constexpr bool isEntireBuffer(const BufferDesc& desc) const { return (byteOffset == 0) && (byteSize == ~0ull || byteSize == desc.byteSize); }
+        [[nodiscard]] NVRHI_API BufferRange Resolve(const BufferDesc& desc) const;
+        [[nodiscard]] constexpr bool IsEntireBuffer(const BufferDesc& desc) const { return (byteOffset == 0) && (byteSize == ~0ull || byteSize == desc.byteSize); }
         constexpr bool operator==(const BufferRange& other) const { return byteOffset == other.byteOffset && byteSize == other.byteSize; }
     };
 
@@ -759,8 +759,8 @@ namespace nvrhi
     uint32 AddRef(Buffer* resource);
     uint32 Release(Buffer* resource);
 
-    [[nodiscard]] const BufferDesc& getDesc(Buffer* buffer);
-    [[nodiscard]] GpuVirtualAddress getGpuVirtualAddress(Buffer* buffer);
+    [[nodiscard]] const BufferDesc& GetDesc(Buffer* buffer);
+    [[nodiscard]] GpuVirtualAddress GetGpuVirtualAddress(Buffer* buffer);
 
     using BufferHandle = RefCountPtr<Buffer>;
 
@@ -875,8 +875,8 @@ namespace nvrhi
     uint32 AddRef(Shader* resource);
     uint32 Release(Shader* resource);
 
-    [[nodiscard]] const ShaderDesc& getDesc(Shader* shader);
-    void getBytecode(Shader* shader, const void** ppBytecode, size_t* pSize);
+    [[nodiscard]] const ShaderDesc& GetDesc(Shader* shader);
+    void GetBytecode(Shader* shader, const void** ppBytecode, size_t* pSize);
 
     using ShaderHandle = RefCountPtr<Shader>;
 
@@ -888,8 +888,8 @@ namespace nvrhi
     uint32 AddRef(ShaderLibrary* resource);
     uint32 Release(ShaderLibrary* resource);
 
-    void getBytecode(ShaderLibrary* shaderLibrary, const void** ppBytecode, size_t* pSize);
-    ShaderHandle getShader(ShaderLibrary* shaderLibrary, const char* entryName, ShaderType shaderType);
+    void GetBytecode(ShaderLibrary* shaderLibrary, const void** ppBytecode, size_t* pSize);
+    ShaderHandle GetShader(ShaderLibrary* shaderLibrary, const char* entryName, ShaderType shaderType);
 
     using ShaderLibraryHandle = RefCountPtr<ShaderLibrary>;
 
@@ -961,7 +961,7 @@ namespace nvrhi
             BlendOp     blendOpAlpha = BlendOp_Add;
             ColorMask   colorWriteMask = ColorMask_All;
 
-            [[nodiscard]] NVRHI_API bool usesConstantColor() const;
+            [[nodiscard]] NVRHI_API bool UsesConstantColor() const;
 
             constexpr bool operator==(const RenderTarget& other) const
             {
@@ -984,7 +984,7 @@ namespace nvrhi
         RenderTarget targets[c_MaxRenderTargets];
         bool alphaToCoverageEnable = false;
 
-        [[nodiscard]] bool usesConstantColor(uint32 numTargets) const;
+        [[nodiscard]] bool UsesConstantColor(uint32 numTargets) const;
 
         constexpr bool operator==(const BlendState& other) const
         {
@@ -1049,7 +1049,7 @@ namespace nvrhi
         char samplePositionsX[16]{};
         char samplePositionsY[16]{};
         
-        constexpr void setSamplePositions(const char* x, const char* y, int count) { for (int i = 0; i < count; i++) { samplePositionsX[i] = x[i]; samplePositionsY[i] = y[i]; } }
+        constexpr void SetSamplePositions(const char* x, const char* y, int count) { for (int i = 0; i < count; i++) { samplePositionsX[i] = x[i]; samplePositionsY[i] = y[i]; } }
     };
 
     //////////////////////////////////////////////////////////////////////////
@@ -1115,7 +1115,7 @@ namespace nvrhi
         StaticArray<Viewport, c_MaxViewports> viewports;
         StaticArray<Rect, c_MaxViewports> scissorRects;
 
-        void addViewportAndScissorRect(const Viewport& v) { viewports.push_back(v); scissorRects.push_back(Rect(v)); }
+        void AddViewportAndScissorRect(const Viewport& v) { viewports.push_back(v); scissorRects.push_back(Rect(v)); }
     };
 
     //////////////////////////////////////////////////////////////////////////
@@ -1166,7 +1166,7 @@ namespace nvrhi
     uint32 AddRef(Sampler* resource);
     uint32 Release(Sampler* resource);
 
-    [[nodiscard]] const SamplerDesc& getDesc(Sampler* sampler);
+    [[nodiscard]] const SamplerDesc& GetDesc(Sampler* sampler);
 
     using SamplerHandle = RefCountPtr<Sampler>;
     
@@ -1181,10 +1181,10 @@ namespace nvrhi
         Format format = Format_UNKNOWN;
         bool isReadOnly = false;
         
-        constexpr void setArraySlice(ArraySlice index) { subresources.baseArraySlice = index; subresources.numArraySlices = 1; }
-        constexpr void setMipLevel(MipLevel level) { subresources.baseMipLevel = level; subresources.numMipLevels = 1; }
+        constexpr void SetArraySlice(ArraySlice index) { subresources.baseArraySlice = index; subresources.numArraySlices = 1; }
+        constexpr void SetMipLevel(MipLevel level) { subresources.baseMipLevel = level; subresources.numMipLevels = 1; }
 
-        [[nodiscard]] bool valid() const { return texture != nullptr; }
+        [[nodiscard]] bool Valid() const { return texture != nullptr; }
     };
 
     struct FramebufferDesc
@@ -1209,14 +1209,14 @@ namespace nvrhi
         
         bool operator==(const FramebufferInfo& other) const
         {
-            return formatsEqual(colorFormats, other.colorFormats)
+            return FormatsEqual(colorFormats, other.colorFormats)
                 && depthFormat == other.depthFormat
                 && sampleCount == other.sampleCount
                 && sampleQuality == other.sampleQuality;
         }
         bool operator!=(const FramebufferInfo& other) const { return !(*this == other); }
 
-        static bool formatsEqual(const StaticArray<Format, c_MaxRenderTargets>& a, const StaticArray<Format, c_MaxRenderTargets>& b)
+        static bool FormatsEqual(const StaticArray<Format, c_MaxRenderTargets>& a, const StaticArray<Format, c_MaxRenderTargets>& b)
         {
             if (a.size != b.size) return false;
             for (size_t i = 0; i < a.size; i++) if (a[i] != b[i]) return false;
@@ -1234,7 +1234,7 @@ namespace nvrhi
         FramebufferInfoEx() = default;
         NVRHI_API FramebufferInfoEx(const FramebufferDesc& desc);
 
-        [[nodiscard]] Viewport getViewport(float minZ = 0.f, float maxZ = 1.f) const
+        [[nodiscard]] Viewport GetViewport(float minZ = 0.f, float maxZ = 1.f) const
         {
             return Viewport(0.f, float(width), 0.f, float(height), minZ, maxZ);
         }
@@ -1244,12 +1244,12 @@ namespace nvrhi
     uint32 AddRef(Framebuffer* resource);
     uint32 Release(Framebuffer* resource);
 
-    [[nodiscard]] const FramebufferDesc& getDesc(Framebuffer* framebuffer);
-    [[nodiscard]] const FramebufferInfoEx& getFramebufferInfo(Framebuffer* framebuffer);
+    [[nodiscard]] const FramebufferDesc& GetDesc(Framebuffer* framebuffer);
+    [[nodiscard]] const FramebufferInfoEx& GetFramebufferInfo(Framebuffer* framebuffer);
 
     using FramebufferHandle = RefCountPtr<Framebuffer>;
 
-    namespace rt
+    namespace RT
     {
         //////////////////////////////////////////////////////////////////////////
         // rt::OpacityMicromap
@@ -1306,9 +1306,9 @@ namespace nvrhi
         uint32 AddRef(OpacityMicromap* resource);
         uint32 Release(OpacityMicromap* resource);
 
-        [[nodiscard]] const OpacityMicromapDesc& getDesc(OpacityMicromap* opacityMicromap);
-        [[nodiscard]] bool isCompacted(OpacityMicromap* opacityMicromap);
-        [[nodiscard]] uint64 getDeviceAddress(OpacityMicromap* opacityMicromap);
+        [[nodiscard]] const OpacityMicromapDesc& GetDesc(OpacityMicromap* opacityMicromap);
+        [[nodiscard]] bool IsCompacted(OpacityMicromap* opacityMicromap);
+        [[nodiscard]] uint64 GetDeviceAddress(OpacityMicromap* opacityMicromap);
 
         using OpacityMicromapHandle = RefCountPtr<OpacityMicromap>;
 
@@ -1452,11 +1452,11 @@ namespace nvrhi
 
             GeometryDesc() : geometryData{} { }
 
-            void setTransform(const AffineTransform& value) { memcpy(&transform, &value, sizeof(AffineTransform)); useTransform = true; }
-            void setTriangles(const GeometryTriangles& value) { geometryData.triangles = value; geometryType = GeometryType_Triangles; }
-            void setAABBs(const GeometryAABBs& value) { geometryData.aabbs = value; geometryType = GeometryType_AABBs; }
-            void setSpheres(const GeometrySpheres& value) { geometryData.spheres = value; geometryType = GeometryType_Spheres; }
-            void setLss(const GeometryLss& value) { geometryData.lss = value; geometryType = GeometryType_Lss; }
+            void SetTransform(const AffineTransform& value) { memcpy(&transform, &value, sizeof(AffineTransform)); useTransform = true; }
+            void SetTriangles(const GeometryTriangles& value) { geometryData.triangles = value; geometryType = GeometryType_Triangles; }
+            void SetAABBs(const GeometryAABBs& value) { geometryData.aabbs = value; geometryType = GeometryType_AABBs; }
+            void SetSpheres(const GeometrySpheres& value) { geometryData.spheres = value; geometryType = GeometryType_Spheres; }
+            void SetLss(const GeometryLss& value) { geometryData.lss = value; geometryType = GeometryType_Lss; }
         };
         
         enum InstanceFlags : unsigned
@@ -1492,10 +1492,10 @@ namespace nvrhi
                 , flags(InstanceFlags_None)
                 , bottomLevelAS(nullptr)
             {
-                setTransform(c_IdentityTransform);
+                SetTransform(c_IdentityTransform);
             }
 
-            void setTransform(const AffineTransform& value) { memcpy(&transform, &value, sizeof(AffineTransform)); }
+            void SetTransform(const AffineTransform& value) { memcpy(&transform, &value, sizeof(AffineTransform)); }
         };
 
         static_assert(sizeof(InstanceDesc) == 64, "sizeof(InstanceDesc) is supposed to be 64 bytes");
@@ -1536,7 +1536,7 @@ namespace nvrhi
             bool isTopLevel = false;
             bool isVirtual = false;
 
-            void setTopLevelMaxInstances(size_t value) { topLevelMaxInstances = value; isTopLevel = true; }
+            void SetTopLevelMaxInstances(size_t value) { topLevelMaxInstances = value; isTopLevel = true; }
         };
 
         //////////////////////////////////////////////////////////////////////////
@@ -1547,16 +1547,16 @@ namespace nvrhi
         uint32 AddRef(AccelStruct* resource);
         uint32 Release(AccelStruct* resource);
 
-        [[nodiscard]] const AccelStructDesc& getDesc(AccelStruct* accelStruct);
-        [[nodiscard]] bool isCompacted(AccelStruct* accelStruct);
-        [[nodiscard]] uint64 getDeviceAddress(AccelStruct* accelStruct);
+        [[nodiscard]] const AccelStructDesc& GetDesc(AccelStruct* accelStruct);
+        [[nodiscard]] bool IsCompacted(AccelStruct* accelStruct);
+        [[nodiscard]] uint64 GetDeviceAddress(AccelStruct* accelStruct);
 
         using AccelStructHandle = RefCountPtr<AccelStruct>;
 
         //////////////////////////////////////////////////////////////////////////
         // Clusters
         //////////////////////////////////////////////////////////////////////////
-        namespace cluster
+        namespace Cluster
         {
             enum OperationType : uint8
             {
@@ -1741,7 +1741,7 @@ namespace nvrhi
         }
         bool operator!=(const BindingLayoutItem& b) const { return !(*this == b); }
 
-        uint32 getArraySize() const { return (type == ResourceType_PushConstants) ? 1 : size; }
+        uint32 GetArraySize() const { return (type == ResourceType_PushConstants) ? 1 : size; }
 
         // Helper functions for strongly typed initialization
 #define NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(TYPE) /* NOLINT(cppcoreguidelines-macro-usage) */ \
@@ -1816,7 +1816,7 @@ namespace nvrhi
         VulkanBindingOffsets bindingOffsets;
 
         // Sets both registerSpace and registerSpaceIsDescriptorSet
-        void setRegisterSpaceAndDescriptorSet(uint32 value) { registerSpace = value; registerSpaceIsDescriptorSet = true; }
+        void SetRegisterSpaceAndDescriptorSet(uint32 value) { registerSpace = value; registerSpaceIsDescriptorSet = true; }
     };
 
     // Bindless layouts allow applications to attach a descriptor table to an unbounded
@@ -1863,8 +1863,8 @@ namespace nvrhi
     uint32 AddRef(BindingLayout* resource);
     uint32 Release(BindingLayout* resource);
 
-    [[nodiscard]] const BindingLayoutDesc* getDesc(BindingLayout* bindingLayout);           // returns nullptr for bindless layouts
-    [[nodiscard]] const BindlessLayoutDesc* getBindlessDesc(BindingLayout* bindingLayout);  // returns nullptr for regular layouts
+    [[nodiscard]] const BindingLayoutDesc* GetDesc(BindingLayout* bindingLayout);           // returns nullptr for bindless layouts
+    [[nodiscard]] const BindlessLayoutDesc* GetBindlessDesc(BindingLayout* bindingLayout);  // returns nullptr for regular layouts
 
     using BindingLayoutHandle = RefCountPtr<BindingLayout>;
 
@@ -2016,7 +2016,7 @@ namespace nvrhi
 
         static BindingSetItem ConstantBuffer(uint32 slot, Buffer* buffer, BufferRange range = EntireBuffer)
         {
-            bool isVolatile = buffer && getDesc(buffer).isVolatile;
+            bool isVolatile = buffer && GetDesc(buffer).isVolatile;
 
             BindingSetItem result;
             result.slot = slot;
@@ -2032,7 +2032,7 @@ namespace nvrhi
             return result;
         }
 
-        static BindingSetItem Sampler(uint32 slot, nvrhi::Sampler* sampler)
+        static BindingSetItem Sampler(uint32 slot, RHI::Sampler* sampler)
         {
             BindingSetItem result;
             result.slot = slot;
@@ -2049,7 +2049,7 @@ namespace nvrhi
             return result;
         }
 
-        static BindingSetItem RayTracingAccelStruct(uint32 slot, rt::AccelStruct* as)
+        static BindingSetItem RayTracingAccelStruct(uint32 slot, RT::AccelStruct* as)
         {
             BindingSetItem result;
             result.slot = slot;
@@ -2166,9 +2166,9 @@ namespace nvrhi
         // Overrides the texture's defaultComponentMapping for this binding, including
         // when 'value' is identity -- pass ComponentMapping() to force identity and
         // c_ComponentMappingInherit to inherit. Only valid on Texture_SRV.
-        void setOverrideComponentMapping(const ComponentMapping& value)
+        void SetOverrideComponentMapping(const ComponentMapping& value)
         {
-            overrideComponentMapping = packComponentMapping(value);
+            overrideComponentMapping = PackComponentMapping(value);
         }
     };
 
@@ -2197,8 +2197,8 @@ namespace nvrhi
     uint32 AddRef(BindingSet* resource);
     uint32 Release(BindingSet* resource);
 
-    [[nodiscard]] const BindingSetDesc* getDesc(BindingSet* bindingSet);  // returns nullptr for descriptor tables
-    [[nodiscard]] BindingLayout* getLayout(BindingSet* bindingSet);
+    [[nodiscard]] const BindingSetDesc* GetDesc(BindingSet* bindingSet);  // returns nullptr for descriptor tables
+    [[nodiscard]] BindingLayout* GetLayout(BindingSet* bindingSet);
 
     using BindingSetHandle = RefCountPtr<BindingSet>;
 
@@ -2209,8 +2209,8 @@ namespace nvrhi
     // A descriptor table is a kind of binding set, so both can be mixed in the binding arrays.
     using DescriptorTable = BindingSet;
 
-    [[nodiscard]] uint32 getCapacity(DescriptorTable* descriptorTable);
-    [[nodiscard]] uint32 getFirstDescriptorIndexInHeap(DescriptorTable* descriptorTable);
+    [[nodiscard]] uint32 GetCapacity(DescriptorTable* descriptorTable);
+    [[nodiscard]] uint32 GetFirstDescriptorIndexInHeap(DescriptorTable* descriptorTable);
 
     using DescriptorTableHandle = RefCountPtr<DescriptorTable>;
 
@@ -2317,8 +2317,8 @@ namespace nvrhi
     uint32 AddRef(GraphicsPipeline* resource);
     uint32 Release(GraphicsPipeline* resource);
 
-    [[nodiscard]] const GraphicsPipelineDesc& getDesc(GraphicsPipeline* graphicsPipeline);
-    [[nodiscard]] const FramebufferInfo& getFramebufferInfo(GraphicsPipeline* graphicsPipeline);
+    [[nodiscard]] const GraphicsPipelineDesc& GetDesc(GraphicsPipeline* graphicsPipeline);
+    [[nodiscard]] const FramebufferInfo& GetFramebufferInfo(GraphicsPipeline* graphicsPipeline);
 
     using GraphicsPipelineHandle = RefCountPtr<GraphicsPipeline>;
 
@@ -2333,7 +2333,7 @@ namespace nvrhi
     uint32 AddRef(ComputePipeline* resource);
     uint32 Release(ComputePipeline* resource);
 
-    [[nodiscard]] const ComputePipelineDesc& getDesc(ComputePipeline* computePipeline);
+    [[nodiscard]] const ComputePipelineDesc& GetDesc(ComputePipeline* computePipeline);
 
     using ComputePipelineHandle = RefCountPtr<ComputePipeline>;
 
@@ -2354,8 +2354,8 @@ namespace nvrhi
     uint32 AddRef(MeshletPipeline* resource);
     uint32 Release(MeshletPipeline* resource);
 
-    [[nodiscard]] const MeshletPipelineDesc& getDesc(MeshletPipeline* pipeline);
-    [[nodiscard]] const FramebufferInfo& getFramebufferInfo(MeshletPipeline* pipeline);
+    [[nodiscard]] const MeshletPipelineDesc& GetDesc(MeshletPipeline* pipeline);
+    [[nodiscard]] const FramebufferInfo& GetFramebufferInfo(MeshletPipeline* pipeline);
 
     using MeshletPipelineHandle = RefCountPtr<MeshletPipeline>;
 
@@ -2483,7 +2483,7 @@ namespace nvrhi
     // Ray Tracing
     //////////////////////////////////////////////////////////////////////////
 
-    namespace rt
+    namespace RT
     {
         struct PipelineShaderDesc
         {
@@ -2539,23 +2539,23 @@ namespace nvrhi
 
             StringView debugName;
 
-            void enableCaching(uint32 _maxEntries) { isCached = true; maxEntries = _maxEntries; }
+            void EnableCaching(uint32 _maxEntries) { isCached = true; maxEntries = _maxEntries; }
         };
 
         struct ShaderTable;
         uint32 AddRef(ShaderTable* resource);
         uint32 Release(ShaderTable* resource);
 
-        const ShaderTableDesc& getDesc(ShaderTable* shaderTable);
-        uint32 getNumEntries(ShaderTable* shaderTable);
-        Pipeline* getPipeline(ShaderTable* shaderTable);
-        void setRayGenerationShader(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
-        int addMissShader(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
-        int addHitGroup(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
-        int addCallableShader(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
-        void clearMissShaders(ShaderTable* shaderTable);
-        void clearHitShaders(ShaderTable* shaderTable);
-        void clearCallableShaders(ShaderTable* shaderTable);
+        const ShaderTableDesc& GetDesc(ShaderTable* shaderTable);
+        uint32 GetNumEntries(ShaderTable* shaderTable);
+        Pipeline* GetPipeline(ShaderTable* shaderTable);
+        void SetRayGenerationShader(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
+        int AddMissShader(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
+        int AddHitGroup(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
+        int AddCallableShader(ShaderTable* shaderTable, const char* exportName, BindingSet* bindings = nullptr);
+        void ClearMissShaders(ShaderTable* shaderTable);
+        void ClearHitShaders(ShaderTable* shaderTable);
+        void ClearCallableShaders(ShaderTable* shaderTable);
 
         using ShaderTableHandle = RefCountPtr<ShaderTable>;
 
@@ -2563,8 +2563,8 @@ namespace nvrhi
         uint32 AddRef(Pipeline* resource);
         uint32 Release(Pipeline* resource);
 
-        [[nodiscard]] const rt::PipelineDesc& getDesc(Pipeline* pipeline);
-        ShaderTableHandle createShaderTable(Pipeline* pipeline, const ShaderTableDesc& desc = ShaderTableDesc());
+        [[nodiscard]] const RT::PipelineDesc& GetDesc(Pipeline* pipeline);
+        ShaderTableHandle CreateShaderTable(Pipeline* pipeline, const ShaderTableDesc& desc = ShaderTableDesc());
 
         using PipelineHandle = RefCountPtr<Pipeline>;
 
@@ -2587,7 +2587,7 @@ namespace nvrhi
     // Linear Algebra / Cooperative Vectors
     //////////////////////////////////////////////////////////////////////////
 
-    namespace coopvec
+    namespace CoopVec
     {
         enum DataType
         {
@@ -2666,7 +2666,7 @@ namespace nvrhi
         struct MatrixLayoutDesc
         {
             // Buffer where the matrix is stored.
-            nvrhi::Buffer* buffer = nullptr;
+            RHI::Buffer* buffer = nullptr;
 
             // Offset in bytes from the start of the buffer where the matrix starts.
             uint64 offset = 0;
@@ -2698,11 +2698,11 @@ namespace nvrhi
         };
 
         // Returns the size in bytes of a given data type.
-        NVRHI_API size_t getDataTypeSize(DataType type);
+        NVRHI_API size_t GetDataTypeSize(DataType type);
 
         // Returns the stride for a given matrix if it's stored in a RowMajor or ColumnMajor layout.
         // For other layouts, returns 0.
-        NVRHI_API size_t getOptimalMatrixStride(DataType type, MatrixLayout layout, uint32 rows, uint32 columns);
+        NVRHI_API size_t GetOptimalMatrixStride(DataType type, MatrixLayout layout, uint32 rows, uint32 columns);
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -2793,7 +2793,7 @@ namespace nvrhi
         void* userData = nullptr;
     };
 
-    inline void sendMessage(const MessageCallback& callback, MessageSeverity severity, const char* messageText)
+    inline void ReportMessage(const MessageCallback& callback, MessageSeverity severity, const char* messageText)
     {
         if (callback.function)
             callback.function(severity, messageText, callback.userData);
@@ -2844,7 +2844,7 @@ namespace nvrhi
 
     // Releases any command lists that have finished executing on the GPU.
     // This should be called frequently, e.g. once per frame, once per simulation step, etc.
-    void runGarbageCollection(CommandListLifetimeTracker* tracker);
+    void RunGarbageCollection(CommandListLifetimeTracker* tracker);
 
     using CommandListLifetimeTrackerHandle = RefCountPtr<CommandListLifetimeTracker>;
 
@@ -2884,17 +2884,17 @@ namespace nvrhi
     //   command lists from opening.
     // - DX12, Vulkan: Creates or reuses the command list or buffer object and the command allocator (DX12),
     //   starts tracking the resources being referenced in the command list.
-    void open(CommandList* commandList);
+    void Open(CommandList* commandList);
 
     // Finalizes the command list and prepares it for execution.
     // Use Device::executeCommandLists(...) to execute it.
     // Re-opening the command list without execution is allowed but not well-tested.
-    void close(CommandList* commandList);
+    void Close(CommandList* commandList);
 
     // Resets the NVRHI state cache associated with the command list, clears some of the underlying API state.
     // This method is mostly useful when switching from recording commands to the open command list using
     // non-NVRHI code - see getNativeObject(...) - to recording further commands using NVRHI.
-    void clearState(CommandList* commandList);
+    void ClearState(CommandList* commandList);
 
     // Clears some or all subresources of the given color texture using the provided color.
     // - DX11/12: The clear operation uses either an RTV or a UAV, depending on the texture usage flags
@@ -2902,31 +2902,31 @@ namespace nvrhi
     // - Vulkan: vkCmdClearColorImage is always used with the Float32 color fields set.
     // At least one of the 'isRenderTarget' and 'isUAV' flags must be set, and the format of the texture
     // must be of a color type.
-    void clearTextureFloat(CommandList* commandList, Texture* t, TextureSubresourceSet subresources, const Color& clearColor);
+    void ClearTextureFloat(CommandList* commandList, Texture* t, TextureSubresourceSet subresources, const Color& clearColor);
 
     // Clears some or all subresources of the given depth-stencil texture using the provided depth and/or stencil
     // values. The texture must have the isRenderTarget flag set, and its format must be of a depth-stencil type.
-    void clearDepthStencilTexture(CommandList* commandList, Texture* t, TextureSubresourceSet subresources, bool clearDepth, float depth, bool clearStencil, uint8 stencil);
+    void ClearDepthStencilTexture(CommandList* commandList, Texture* t, TextureSubresourceSet subresources, bool clearDepth, float depth, bool clearStencil, uint8 stencil);
 
     // Clears some or all subresources of the given color texture using the provided integer value.
     // - DX11/12: If the texture has the isUAV flag set, the clear is performed using ClearUnorderedAccessViewUint.
     //   Otherwise, the clear value is converted to a float, and the texture is cleared as an RTV with all 4
     //   color components using the same value.
     // - Vulkan: vkCmdClearColorImage is always used with the UInt32 and Int32 color fields set.
-    void clearTextureUInt(CommandList* commandList, Texture* t, TextureSubresourceSet subresources, uint32 clearColor);
+    void ClearTextureUInt(CommandList* commandList, Texture* t, TextureSubresourceSet subresources, uint32 clearColor);
 
     // Copies a single 2D or 3D region of texture data from texture 'src' into texture 'dst'.
     // The region's dimensions must be compatible between the two textures, meaning that for simple color textures
     // they must be equal, and for reinterpret copies between compressed and uncompressed textures, they must differ
     // by a factor equal to the block size. The function does not resize textures, only 1:1 pixel copies are
     // supported.
-    void copyTexture(CommandList* commandList, Texture* dest, const TextureSlice& destSlice, Texture* src, const TextureSlice& srcSlice);
+    void CopyTexture(CommandList* commandList, Texture* dest, const TextureSlice& destSlice, Texture* src, const TextureSlice& srcSlice);
 
     // Copies a single 2D or 3D region of texture data from regular texture 'src' into staging texture 'dst'.
-    void copyTexture(CommandList* commandList, StagingTexture* dest, const TextureSlice& destSlice, Texture* src, const TextureSlice& srcSlice);
+    void CopyTexture(CommandList* commandList, StagingTexture* dest, const TextureSlice& destSlice, Texture* src, const TextureSlice& srcSlice);
 
     // Copies a single 2D or 3D region of texture data from staging texture 'src' into regular texture 'dst'.
-    void copyTexture(CommandList* commandList, Texture* dest, const TextureSlice& destSlice, StagingTexture* src, const TextureSlice& srcSlice);
+    void CopyTexture(CommandList* commandList, Texture* dest, const TextureSlice& destSlice, StagingTexture* src, const TextureSlice& srcSlice);
 
     // Uploads the contents of an entire 2D or 3D mip level of a single array slice of the texture from CPU memory.
     // The data in CPU memory must be in the same pixel format as the texture. Pixels in every row must be tightly
@@ -2938,13 +2938,13 @@ namespace nvrhi
     //   The upload buffer region can only be reused when this command list instance finishes executing on the GPU.
     // For more advanced uploading operations, such as updating only a region in the texture, use staging texture
     // objects and copyTexture(...).
-    void writeTexture(CommandList* commandList, Texture* dest, uint32 arraySlice, uint32 mipLevel, const void* data, size_t rowPitch, size_t depthPitch = 0);
+    void WriteTexture(CommandList* commandList, Texture* dest, uint32 arraySlice, uint32 mipLevel, const void* data, size_t rowPitch, size_t depthPitch = 0);
 
     // Performs a resolve operation to combine samples from some or all subresources of a multisample texture 'src'
     // into matching subresources of a non-multisample texture 'dest'. Both textures' formats must be of color type.
     // - DX11/12: Maps to a sequence of ResolveSubresource calls, one per subresource.
     // - Vulkan: Maps to a single vkCmdResolveImage call.
-    void resolveTexture(CommandList* commandList, Texture* dest, const TextureSubresourceSet& dstSubresources, Texture* src, const TextureSubresourceSet& srcSubresources);
+    void ResolveTexture(CommandList* commandList, Texture* dest, const TextureSubresourceSet& dstSubresources, Texture* src, const TextureSubresourceSet& srcSubresources);
 
     // Uploads 'dataSize' bytes of data from CPU memory into the GPU buffer 'b' at offset 'destOffsetBytes'.
     // - DX11: If the buffer's 'cpuAccess' mode is set to Write, maps the buffer and uploads the data that way.
@@ -2962,38 +2962,38 @@ namespace nvrhi
     //   For non-volatile buffers, writes of 64 kB or smaller use vkCmdUpdateBuffer. Larger writes suballocate
     //   a portion of the automatic upload buffer and copy the data to the real GPU buffer through that and
     //   vkCmdCopyBuffer.
-    void writeBuffer(CommandList* commandList, Buffer* b, const void* data, size_t dataSize, uint64 destOffsetBytes = 0);
+    void WriteBuffer(CommandList* commandList, Buffer* b, const void* data, size_t dataSize, uint64 destOffsetBytes = 0);
 
     // Fills the entire buffer using the provided uint32 value.
     // - DX11/12: Maps to ClearUnorderedAccessViewUint.
     // - Vulkan: Maps to vkCmdFillBuffer.
-    void clearBufferUInt(CommandList* commandList, Buffer* b, uint32 clearValue);
+    void ClearBufferUInt(CommandList* commandList, Buffer* b, uint32 clearValue);
 
     // Copies 'dataSizeBytes' of data from buffer 'src' at offset 'srcOffsetBytes' into buffer 'dest' at offset
     // 'destOffsetBytes'. The source and destination regions must be within the sizes of the respective buffers.
     // - DX11: Maps to CopySubresourceRegion.
     // - DX12: Maps to CopyBufferRegion.
     // - Vulkan: Maps to vkCmdCopyBuffer.
-    void copyBuffer(CommandList* commandList, Buffer* dest, uint64 destOffsetBytes, Buffer* src, uint64 srcOffsetBytes, uint64 dataSizeBytes);
+    void CopyBuffer(CommandList* commandList, Buffer* dest, uint64 destOffsetBytes, Buffer* src, uint64 srcOffsetBytes, uint64 dataSizeBytes);
 
     // Clears the entire sampler feedback texture.
     // - DX12: Maps to ClearUnorderedAccessViewUint.
     // - DX11, Vulkan: Unsupported.
-    void clearSamplerFeedbackTexture(CommandList* commandList, SamplerFeedbackTexture* texture);
+    void ClearSamplerFeedbackTexture(CommandList* commandList, SamplerFeedbackTexture* texture);
 
     // Decodes the sampler feedback texture into an application-usable format, storing data into the provided buffer.
     // The 'format' parameter should be Format::R8_UINT.
     // - DX12: Maps to ResolveSubresourceRegion.
     //   See https://microsoft.github.io/DirectX-Specs/d3d/SamplerFeedback.html
     // - DX11, Vulkan: Unsupported.
-    void decodeSamplerFeedbackTexture(CommandList* commandList, Buffer* buffer, SamplerFeedbackTexture* texture, nvrhi::Format format);
+    void DecodeSamplerFeedbackTexture(CommandList* commandList, Buffer* buffer, SamplerFeedbackTexture* texture, RHI::Format format);
 
     // Transitions the sampler feedback texture into the requested state, placing a barrier if necessary.
     // The barrier is appended into the pending barrier list and not issued immediately,
     // instead waiting for any rendering, compute or transfer operation.
     // Use commitBarriers() to issue the barriers explicitly.
     // Like the other sampler feedback functions, only supported on DX12.
-    void setSamplerFeedbackTextureState(CommandList* commandList, SamplerFeedbackTexture* texture, ResourceStates stateBits);
+    void SetSamplerFeedbackTextureState(CommandList* commandList, SamplerFeedbackTexture* texture, ResourceStates stateBits);
 
     // Writes the provided data into the push constants block for the currently set pipeline.
     // A graphics, compute, ray tracing or meshlet state must be set using the corresponding call
@@ -3005,7 +3005,7 @@ namespace nvrhi
     //   compute or ray tracing pipelines.
     // - Vulkan: Push constants are just Vulkan push constants. This function maps to vkCmdPushConstants.
     // Note that NVRHI only supports one push constants binding in all layouts used in a pipeline.
-    void setPushConstants(CommandList* commandList, const void* data, size_t byteSize);
+    void SetPushConstants(CommandList* commandList, const void* data, size_t byteSize);
 
     // Sets the specified graphics state on the command list.
     // The state includes the pipeline (or individual shaders on DX11) and all resources bound to it,
@@ -3015,7 +3015,7 @@ namespace nvrhi
     // operations made through NVRHI and through direct access to the command list, state caching may lead to
     // incomplete or incorrect state being set on the underlying API because of cache mismatch with the actual
     // state. To avoid these issues, call clearState() when switching from direct command list access to NVRHI.
-    void setGraphicsState(CommandList* commandList, const GraphicsState& state);
+    void SetGraphicsState(CommandList* commandList, const GraphicsState& state);
 
     // Draws non-indexed primitives using the current graphics state.
     // setGraphicsState(...) must be called between opening the command list or using other types of pipelines
@@ -3025,13 +3025,13 @@ namespace nvrhi
     // which may be before or after setGraphicsState(...).
     // - DX11/12: Maps to DrawInstanced.
     // - Vulkan: Maps to vkCmdDraw.
-    void draw(CommandList* commandList, const DrawArguments& args);
+    void Draw(CommandList* commandList, const DrawArguments& args);
 
     // Draws indexed primitives using the current graphics state.
     // See the comment to draw(...) for state information.
     // - DX11/12: Maps to DrawIndexedInstanced.
     // - Vulkan: Maps to vkCmdDrawIndexed.
-    void drawIndexed(CommandList* commandList, const DrawArguments& args);
+    void DrawIndexed(CommandList* commandList, const DrawArguments& args);
 
     // Draws one or multiple sets of non-indexed primitives using the parameters provided in the indirect buffer
     // specified in the prior call to setGraphicsState(...). The memory layout in the buffer is the same for all
@@ -3042,7 +3042,7 @@ namespace nvrhi
     // - DX11: Maps to multiple calls to DrawInstancedIndirect.
     // - DX12: Maps to ExecuteIndirect with a predefined signature.
     // - Vulkan: Maps to vkCmdDrawIndirect.
-    void drawIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount = 1);
+    void DrawIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount = 1);
 
     // Draws one or multiple sets of indexed primitives using the parameters provided in the indirect buffer
     // specified in the prior call to setGraphicsState(...). The memory layout in the buffer is the same for all
@@ -3053,7 +3053,7 @@ namespace nvrhi
     // - DX11: Maps to multiple calls to DrawIndexedInstancedIndirect.
     // - DX12: Maps to ExecuteIndirect with a predefined signature.
     // - Vulkan: Maps to vkCmdDrawIndexedIndirect.
-    void drawIndexedIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount = 1);
+    void DrawIndexedIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount = 1);
 
     // Draws primitives with indexed vertices using the parameters provided in the indirect arguments buffer
     //   at offset 'paramOffsetBytes'.
@@ -3062,20 +3062,20 @@ namespace nvrhi
     // - DX11: Falls back to drawIndexedIndirect(paramOffsetBytes, maxDrawCount)
     // - DX12: Maps to ExecuteIndirect with pCountBuffer parameter.
     // - Vulkan: Maps to vkCmdDrawIndexedIndirectCount.
-    void drawIndexedIndirectCount(CommandList* commandList, uint32 paramOffsetBytes, uint32 countOffsetBytes, uint32 maxDrawCount);
+    void DrawIndexedIndirectCount(CommandList* commandList, uint32 paramOffsetBytes, uint32 countOffsetBytes, uint32 maxDrawCount);
 
     // Sets the specified compute state on the command list.
     // The state includes the pipeline (or individual shaders on DX11) and all resources bound to it.
     // See the members of ComputeState for more information.
     // See the comment to setGraphicsState(...) for information on state caching.
-    void setComputeState(CommandList* commandList, const ComputeState& state);
+    void SetComputeState(CommandList* commandList, const ComputeState& state);
 
     // Launches a compute kernel using the current compute state.
     // See the comment to draw(...) for information on state setting, push constants, and volatile constant buffers,
     // replacing graphics with compute.
     // - DX11/12: Maps to Dispatch.
     // - Vulkan: Maps to vkCmdDispatch.
-    void dispatch(CommandList* commandList, uint32 groupsX, uint32 groupsY = 1, uint32 groupsZ = 1);
+    void Dispatch(CommandList* commandList, uint32 groupsX, uint32 groupsY = 1, uint32 groupsZ = 1);
 
     // Launches a compute kernel using the parameters provided in the indirect buffer specified in the prior
     // call to setComputeState(...). The memory layout in the buffer is the same for all graphics APIs and is
@@ -3084,7 +3084,7 @@ namespace nvrhi
     // - DX11: Maps to DispatchIndirect.
     // - DX12: Maps to ExecuteIndirect with a predefined signature.
     // - Vulkan: Maps to vkCmdDispatchIndirect.
-    void dispatchIndirect(CommandList* commandList, uint32 offsetBytes);
+    void DispatchIndirect(CommandList* commandList, uint32 offsetBytes);
 
     // Sets the specified meshlet rendering state on the command list.
     // The state includes the pipeline and all resources bound to it.
@@ -3092,7 +3092,7 @@ namespace nvrhi
     // Meshlet support on DX12 and Vulkan can be queried using Device::queryFeatureSupport(Feature::Meshlets).
     // See the members of MeshletState for more information.
     // See the comment to setGraphicsState(...) for information on state caching.
-    void setMeshletState(CommandList* commandList, const MeshletState& state);
+    void SetMeshletState(CommandList* commandList, const MeshletState& state);
 
     // Draws meshlet primitives using the current meshlet state.
     // See the comment to draw(...) for information on state setting, push constants, and volatile constant buffers,
@@ -3100,7 +3100,7 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to DispatchMesh.
     // - Vulkan: Maps to vkCmdDispatchMesh.
-    void dispatchMesh(CommandList* commandList, uint32 groupsX, uint32 groupsY = 1, uint32 groupsZ = 1);
+    void DispatchMesh(CommandList* commandList, uint32 groupsX, uint32 groupsY = 1, uint32 groupsZ = 1);
 
     // Draws meshlet primitives using the parameters provided in the indirect buffer specified in the prior
     // call to setMeshletState(...). The memory layout in the buffer is the same for all graphics APIs and is
@@ -3109,7 +3109,7 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to ExecuteIndirect with a predefined signature.
     // - Vulkan: Maps to vkCmdDrawMeshTasksIndirectEXT.
-    void dispatchMeshIndirect(CommandList* commandList, uint32 offsetBytes, uint32 maxDrawCount);
+    void DispatchMeshIndirect(CommandList* commandList, uint32 offsetBytes, uint32 maxDrawCount);
 
     // Draws meshlet primitives using the parameters provided in the indirect buffer specified in the prior
     // call to setMeshletState(...).
@@ -3118,14 +3118,14 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Not supported.
     // - Vulkan: Maps to vkCmdDrawMeshTasksIndirectCountEXT.
-    void dispatchMeshIndirectCount(CommandList* commandList, uint32 paramOffsetBytes, uint32 countOffsetBytes, uint32 maxDrawCount);
+    void DispatchMeshIndirectCount(CommandList* commandList, uint32 paramOffsetBytes, uint32 countOffsetBytes, uint32 maxDrawCount);
 
     // Sets the specified ray tracing state on the command list.
     // The state includes the shader table, which references the pipeline, and all bound resources.
     // Not supported on DX11.
     // See the members of rt::State for more information.
     // See the comment to setGraphicsState(...) for information on state caching.
-    void setRayTracingState(CommandList* commandList, const rt::State& state);
+    void SetRayTracingState(CommandList* commandList, const RT::State& state);
 
     // Launches a grid of ray generation shader threads using the current ray tracing state.
     // The ray generation shader to use is specified by the shader table, which currently supports only one
@@ -3135,7 +3135,7 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to DispatchRays.
     // - Vulkan: Maps to vkCmdTraceRaysKHR.
-    void dispatchRays(CommandList* commandList, const rt::DispatchRaysArguments& args);
+    void DispatchRays(CommandList* commandList, const RT::DispatchRaysArguments& args);
 
     // Launches an opacity micromap (OMM) build kernel.
     // A temporary memory region for the build is suballocated using the scratch buffer manager attached to the
@@ -3143,7 +3143,7 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to NvAPI_D3D12_BuildRaytracingOpacityMicromapArray and requires NVAPI.
     // - Vulkan: Maps to vkCmdBuildMicromapsEXT.
-    void buildOpacityMicromap(CommandList* commandList, rt::OpacityMicromap* omm, const rt::OpacityMicromapDesc& desc);
+    void BuildOpacityMicromap(CommandList* commandList, RT::OpacityMicromap* omm, const RT::OpacityMicromapDesc& desc);
 
     // Builds or updates a bottom-level ray tracing acceleration structure (BLAS).
     // A temporary memory region for the build is suballocated using the scratch buffer manager attached to the
@@ -3162,12 +3162,12 @@ namespace nvrhi
     // - Vulkan: Maps to vkCmdBuildAccelerationStructuresKHR.
     // If NVRHI is built with RTXMU enabled, all BLAS builds, updates and compactions are handled by RTXMU.
     // Note that RTXMU currently doesn't support OMM or LSS.
-    void buildBottomLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::GeometryDesc* pGeometries, size_t numGeometries, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags_None);
+    void BuildBottomLevelAccelStruct(CommandList* commandList, RT::AccelStruct* as, const RT::GeometryDesc* pGeometries, size_t numGeometries, RT::AccelStructBuildFlags buildFlags = RT::AccelStructBuildFlags_None);
 
     // Compacts all bottom-level ray tracing acceleration structures (BLASes) that are currently available
     // for compaction. This process is handled by the RTXMU library. If NVRHI is built without RTXMU,
     // this function has no effect.
-    void compactBottomLevelAccelStructs(CommandList* commandList);
+    void CompactBottomLevelAccelStructs(CommandList* commandList);
 
     // Copies a ray tracing acceleration structure to another memory location.
     // This function clones the acceleration structure, creating a copy that can be used independently.
@@ -3175,7 +3175,7 @@ namespace nvrhi
     // - DX12: Maps to ID3D12GraphicsCommandList4::CopyRaytracingAccelerationStructure with
     //   D3D12_RAYTRACING_ACCELERATION_STRUCTURE_COPY_MODE_CLONE.
     // - Vulkan: Maps to vkCmdCopyAccelerationStructureKHR or vkCmdCopyAccelerationStructureToMemoryKHR.
-    void copyRaytracingAccelerationStructure(CommandList* commandList, rt::AccelStruct* destination, rt::AccelStruct* source);
+    void CopyRaytracingAccelerationStructure(CommandList* commandList, RT::AccelStruct* destination, RT::AccelStruct* source);
 
     // Builds or updates a top-level ray tracing acceleration structure (TLAS).
     // A temporary memory region for the build is suballocated using the scratch buffer manager attached to the
@@ -3189,14 +3189,14 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to BuildRaytracingAccelerationStructure.
     // - Vulkan: Maps to vkCmdBuildAccelerationStructuresKHR.
-    void buildTopLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::InstanceDesc* pInstances, size_t numInstances, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags_None);
+    void BuildTopLevelAccelStruct(CommandList* commandList, RT::AccelStruct* as, const RT::InstanceDesc* pInstances, size_t numInstances, RT::AccelStructBuildFlags buildFlags = RT::AccelStructBuildFlags_None);
 
     // Performs one of the supported operations on clustered ray tracing acceleration structures (CLAS).
     // See the comments to rt::cluster::OperationDesc for more information.
     // - DX11: Not supported.
     // - DX12: Maps to NvAPI_D3D12_RaytracingExecuteMultiIndirectClusterOperation and requires NVAPI.
     // - Vulkan: Not supported.
-    void executeMultiIndirectClusterOperation(CommandList* commandList, const rt::cluster::OperationDesc& desc);
+    void ExecuteMultiIndirectClusterOperation(CommandList* commandList, const RT::Cluster::OperationDesc& desc);
 
     // Builds or updates a top-level ray tracing acceleration structure (TLAS) using instance data provided
     // through a buffer on the GPU. The buffer must be pre-filled with rt::InstanceDesc structures using a
@@ -3206,14 +3206,14 @@ namespace nvrhi
     // - DX11: Not supported.
     // - DX12: Maps to BuildRaytracingAccelerationStructure.
     // - Vulkan: Maps to vkCmdBuildAccelerationStructuresKHR.
-    void buildTopLevelAccelStructFromBuffer(CommandList* commandList, rt::AccelStruct* as, nvrhi::Buffer* instanceBuffer, uint64 instanceBufferOffset, size_t numInstances, rt::AccelStructBuildFlags buildFlags = rt::AccelStructBuildFlags_None);
+    void BuildTopLevelAccelStructFromBuffer(CommandList* commandList, RT::AccelStruct* as, RHI::Buffer* instanceBuffer, uint64 instanceBufferOffset, size_t numInstances, RT::AccelStructBuildFlags buildFlags = RT::AccelStructBuildFlags_None);
 
     // Converts one or several CoopVec compatible matrices between layouts in GPU memory.
     // Source and destination buffers must be different.
     // - DX11: Not supported.
     // - DX12: Maps to ConvertLinearAlgebraMatrix.
     // - Vulkan: Maps to vkCmdConvertCooperativeVectorMatrixNV.
-    void convertCoopVecMatrices(CommandList* commandList, const coopvec::ConvertMatrixLayoutDesc* convertDescs, size_t numDescs);
+    void ConvertCoopVecMatrices(CommandList* commandList, const CoopVec::ConvertMatrixLayoutDesc* convertDescs, size_t numDescs);
 
     // Starts measuring GPU execution time using the provided timer query at this point in the command list.
     // Use endTimerQuery(...) to stop measuring time, and Device::getTimerQueryTime(...) to get the results later.
@@ -3222,14 +3222,14 @@ namespace nvrhi
     // - DX11: Maps to Begin and End calls on two ID3D11Query objects.
     // - DX12: Maps to EndQuery.
     // - Vulkan: Maps to vkCmdResetQueryPool and vkCmdWriteTimestamp.
-    void beginTimerQuery(CommandList* commandList, TimerQuery* query);
+    void BeginTimerQuery(CommandList* commandList, TimerQuery* query);
 
     // Stops measuring GPU execution time using the provided timer query at this point in the command list.
     // beginTimerQuery(...) must have been used on the same timer query in this command list previously.
     // - DX11: Maps to End calls on two ID3D11Query objects.
     // - DX12: Maps to EndQuery and ResolveQueryData.
     // - Vulkan: Maps to vkCmdWriteTimestamp.
-    void endTimerQuery(CommandList* commandList, TimerQuery* query);
+    void EndTimerQuery(CommandList* commandList, TimerQuery* query);
 
     // Places a debug marker denoting the beginning of a range of commands in the command list.
     // Use endMarker() to denote the end of the range. Ranges may be nested, i.e. calling beginMarker(...)
@@ -3237,25 +3237,25 @@ namespace nvrhi
     // - DX11: Maps to ID3DUserDefinedAnnotation::BeginEvent.
     // - DX12: Maps to PIXBeginEvent.
     // - Vulkan: Maps to cmdBeginDebugUtilsLabelEXT or cmdDebugMarkerBeginEXT.
-    void beginMarker(CommandList* commandList, const char* name);
+    void BeginMarker(CommandList* commandList, const char* name);
 
     // Places a debug marker denoting the end of a range of commands in the command list.
     // - DX11: Maps to ID3DUserDefinedAnnotation::EndEvent.
     // - DX12: Maps to PIXEndEvent.
     // - Vulkan: Maps to cmdEndDebugUtilsLabelEXT or cmdDebugMarkerEndEXT.
-    void endMarker(CommandList* commandList);
+    void EndMarker(CommandList* commandList);
 
     // Enables or disables the automatic barrier placement on set[...]State, copy, write, and clear operations.
     // By default, automatic barriers are enabled, but can be optionally disabled to improve CPU performance
     // and/or specific barrier placement. When automatic barriers are disabled, it is application's responsibility
     // to set correct states for all used resources.
-    void setEnableAutomaticBarriers(CommandList* commandList, bool enable);
+    void SetEnableAutomaticBarriers(CommandList* commandList, bool enable);
 
     // Sets the necessary resource states for all non-permanent resources used in the binding set.
-    void setResourceStatesForBindingSet(CommandList* commandList, BindingSet* bindingSet);
+    void SetResourceStatesForBindingSet(CommandList* commandList, BindingSet* bindingSet);
 
     // Sets the necessary resource states for all targets of the framebuffer.
-    NVRHI_API void setResourceStatesForFramebuffer(CommandList* commandList, Framebuffer* framebuffer);
+    NVRHI_API void SetResourceStatesForFramebuffer(CommandList* commandList, Framebuffer* framebuffer);
 
     // Enables or disables the placement of UAV barriers for the given texture (DX12/VK) or all resources (DX11)
     // between draw or dispatch calls. Disabling UAV barriers may improve performance in cases when the same
@@ -3264,22 +3264,22 @@ namespace nvrhi
     // transition barrier when the texture is first used as a UAV will still be placed.
     // - DX11: Maps to NvAPI_D3D11_BeginUAVOverlap (once - see source code) and requires NVAPI.
     // - DX12, Vulkan: Does not map to any specific API calls, affects NVRHI automatic barriers.
-    void setEnableUavBarriersForTexture(CommandList* commandList, Texture* texture, bool enableBarriers);
+    void SetEnableUavBarriersForTexture(CommandList* commandList, Texture* texture, bool enableBarriers);
 
     // Enables or disables the placement of UAV barriers for the given buffer (DX12/VK) or all resources (DX11)
     // between draw or dispatch calls.
     // See the comment to setEnableUavBarriersForTexture(...) for more information.
-    void setEnableUavBarriersForBuffer(CommandList* commandList, Buffer* buffer, bool enableBarriers);
+    void SetEnableUavBarriersForBuffer(CommandList* commandList, Buffer* buffer, bool enableBarriers);
 
     // Informs the command list state tracker of the current state of a texture or some of its subresources.
     // This function must be called after opening the command list and before the first use of any textures
     // that do not have the keepInitialState flag set, and that were not transitioned to a permanent state
     // previously using setPermanentTextureState(...).
-    void beginTrackingTextureState(CommandList* commandList, Texture* texture, TextureSubresourceSet subresources, ResourceStates stateBits);
+    void BeginTrackingTextureState(CommandList* commandList, Texture* texture, TextureSubresourceSet subresources, ResourceStates stateBits);
 
     // Informs the command list state tracker of the current state of a buffer.
     // See the comment to beginTrackingTextureState(...) for more information.
-    void beginTrackingBufferState(CommandList* commandList, Buffer* buffer, ResourceStates stateBits);
+    void BeginTrackingBufferState(CommandList* commandList, Buffer* buffer, ResourceStates stateBits);
 
     // Places the necessary barriers to make sure that the texture or some of its subresources are in the given
     // state. If the texture or subresources are already in that state, no action is performed.
@@ -3289,17 +3289,17 @@ namespace nvrhi
     // list instead. Call commitBarriers() to submit them to the graphics API explicitly or set graphics
     // or other type of state.
     // Has no effect on DX11.
-    void setTextureState(CommandList* commandList, Texture* texture, TextureSubresourceSet subresources, ResourceStates stateBits);
+    void SetTextureState(CommandList* commandList, Texture* texture, TextureSubresourceSet subresources, ResourceStates stateBits);
 
     // Places the necessary barriers to make sure that the buffer is in the given state.
     // See the comment to setTextureState(...) for more information.
     // Has no effect on DX11.
-    void setBufferState(CommandList* commandList, Buffer* buffer, ResourceStates stateBits);
+    void SetBufferState(CommandList* commandList, Buffer* buffer, ResourceStates stateBits);
 
     // Places the necessary barriers to make sure that the underlying buffer for the acceleration structure is
     // in the given state. See the comment to setTextureState(...) for more information.
     // Has no effect on DX11.
-    void setAccelStructState(CommandList* commandList, rt::AccelStruct* as, ResourceStates stateBits);
+    void SetAccelStructState(CommandList* commandList, RT::AccelStruct* as, ResourceStates stateBits);
 
     // Places the necessary barriers to make sure that the entire texture is in the given state, and marks that
     // state as the texture's permanent state. Once a texture is transitioned into a permanent state, its state
@@ -3312,38 +3312,38 @@ namespace nvrhi
     // list that sets them is executed. If the command list is closed but not executed, the permanent states
     // will be abandoned.
     // Has no effect on DX11.
-    void setPermanentTextureState(CommandList* commandList, Texture* texture, ResourceStates stateBits);
+    void SetPermanentTextureState(CommandList* commandList, Texture* texture, ResourceStates stateBits);
 
     // Places the necessary barriers to make sure that the buffer is in the given state, and marks that state
     // as the buffer's permanent state. See the comment to setPermanentTextureState(...) for more information.
     // Has no effect on DX11.
-    void setPermanentBufferState(CommandList* commandList, Buffer* buffer, ResourceStates stateBits);
+    void SetPermanentBufferState(CommandList* commandList, Buffer* buffer, ResourceStates stateBits);
 
     // Flushes the barriers from the pending list into the graphics API command list.
     // Has no effect on DX11.
-    void commitBarriers(CommandList* commandList);
+    void CommitBarriers(CommandList* commandList);
 
     // Returns the current tracked state of a texture subresource.
     // If the state is not known to the command list, returns ResourceStates::Unknown. Using the texture in this
     // state is not allowed.
     // On DX11, always returns ResourceStates::Common.
-    ResourceStates getTextureSubresourceState(CommandList* commandList, Texture* texture, ArraySlice arraySlice, MipLevel mipLevel);
+    ResourceStates GetTextureSubresourceState(CommandList* commandList, Texture* texture, ArraySlice arraySlice, MipLevel mipLevel);
 
     // Returns the current tracked state of a buffer.
     // See the comment to getTextureSubresourceState(...) for more information.
-    ResourceStates getBufferState(CommandList* commandList, Buffer* buffer);
+    ResourceStates GetBufferState(CommandList* commandList, Buffer* buffer);
 
     // Returns the owning device, does NOT call AddRef on it.
-    Device* getDevice(CommandList* commandList);
+    Device* GetDevice(CommandList* commandList);
 
     // Returns the CommandListParameters structure that was used to create the command list.
-    const CommandListParameters& getDesc(CommandList* commandList);
+    const CommandListParameters& GetDesc(CommandList* commandList);
 
     // Returns the total size of the chunks created by the upload and scratch managers. The chunks are only
     // freed when the command list is destroyed, so this never decreases. Not safe to call while another thread
     // is recording into this command list.
     // - DX11: Always returns zeros.
-    [[nodiscard]] CommandListMemoryUsage getInternalMemoryUsage(CommandList* commandList);
+    [[nodiscard]] CommandListMemoryUsage GetInternalMemoryUsage(CommandList* commandList);
 
     using CommandListHandle = RefCountPtr<CommandList>;
 
@@ -3355,154 +3355,154 @@ namespace nvrhi
     uint32 AddRef(Device* resource);
     uint32 Release(Device* resource);
 
-    HeapHandle createHeap(Device* device, const HeapDesc& d);
+    HeapHandle CreateHeap(Device* device, const HeapDesc& d);
 
     // Optional TLAS prebuild query. See doc/memory-queries.md for the contract
     // and backend limitations.
-    bool queryTopLevelAccelStructPrebuildInfo(Device* device, const rt::AccelStructDesc& desc, uint32 instanceCount, rt::AccelStructPrebuildInfo& outInfo);
+    bool QueryTopLevelAccelStructPrebuildInfo(Device* device, const RT::AccelStructDesc& desc, uint32 instanceCount, RT::AccelStructPrebuildInfo& outInfo);
 
-    TextureHandle createTexture(Device* device, const TextureDesc& d);
-    MemoryRequirements getTextureMemoryRequirements(Device* device, Texture* texture);
-    bool bindTextureMemory(Device* device, Texture* texture, Heap* heap, uint64 offset);
+    TextureHandle CreateTexture(Device* device, const TextureDesc& d);
+    MemoryRequirements GetTextureMemoryRequirements(Device* device, Texture* texture);
+    bool BindTextureMemory(Device* device, Texture* texture, Heap* heap, uint64 offset);
 
-    TextureHandle createHandleForNativeTexture(Device* device, ObjectType objectType, Object texture, const TextureDesc& desc);
+    TextureHandle CreateHandleForNativeTexture(Device* device, ObjectType objectType, Object texture, const TextureDesc& desc);
 
-    StagingTextureHandle createStagingTexture(Device* device, const TextureDesc& d, CpuAccessMode cpuAccess);
-    void* mapStagingTexture(Device* device, StagingTexture* tex, const TextureSlice& slice, CpuAccessMode cpuAccess, size_t* outRowPitch);
-    void unmapStagingTexture(Device* device, StagingTexture* tex);
+    StagingTextureHandle CreateStagingTexture(Device* device, const TextureDesc& d, CpuAccessMode cpuAccess);
+    void* MapStagingTexture(Device* device, StagingTexture* tex, const TextureSlice& slice, CpuAccessMode cpuAccess, size_t* outRowPitch);
+    void UnmapStagingTexture(Device* device, StagingTexture* tex);
 
-    void getTextureTiling(Device* device, Texture* texture, uint32* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32* subresourceTilingsNum, SubresourceTiling* subresourceTilings);
-    void updateTextureTileMappings(Device* device, Texture* texture, const TextureTilesMapping* tileMappings, uint32 numTileMappings, CommandQueue executionQueue = CommandQueue_Graphics);
+    void GetTextureTiling(Device* device, Texture* texture, uint32* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32* subresourceTilingsNum, SubresourceTiling* subresourceTilings);
+    void UpdateTextureTileMappings(Device* device, Texture* texture, const TextureTilesMapping* tileMappings, uint32 numTileMappings, CommandQueue executionQueue = CommandQueue_Graphics);
 
-    SamplerFeedbackTextureHandle createSamplerFeedbackTexture(Device* device, Texture* pairedTexture, const SamplerFeedbackTextureDesc& desc);
-    SamplerFeedbackTextureHandle createSamplerFeedbackForNativeTexture(Device* device, ObjectType objectType, Object texture, Texture* pairedTexture);
+    SamplerFeedbackTextureHandle CreateSamplerFeedbackTexture(Device* device, Texture* pairedTexture, const SamplerFeedbackTextureDesc& desc);
+    SamplerFeedbackTextureHandle CreateSamplerFeedbackForNativeTexture(Device* device, ObjectType objectType, Object texture, Texture* pairedTexture);
 
-    BufferHandle createBuffer(Device* device, const BufferDesc& d);
-    void* mapBuffer(Device* device, Buffer* buffer, CpuAccessMode cpuAccess);
-    void unmapBuffer(Device* device, Buffer* buffer);
-    MemoryRequirements getBufferMemoryRequirements(Device* device, Buffer* buffer);
-    bool bindBufferMemory(Device* device, Buffer* buffer, Heap* heap, uint64 offset);
+    BufferHandle CreateBuffer(Device* device, const BufferDesc& d);
+    void* MapBuffer(Device* device, Buffer* buffer, CpuAccessMode cpuAccess);
+    void UnmapBuffer(Device* device, Buffer* buffer);
+    MemoryRequirements GetBufferMemoryRequirements(Device* device, Buffer* buffer);
+    bool BindBufferMemory(Device* device, Buffer* buffer, Heap* heap, uint64 offset);
 
-    BufferHandle createHandleForNativeBuffer(Device* device, ObjectType objectType, Object buffer, const BufferDesc& desc);
+    BufferHandle CreateHandleForNativeBuffer(Device* device, ObjectType objectType, Object buffer, const BufferDesc& desc);
 
-    ShaderHandle createShader(Device* device, const ShaderDesc& d, const void* binary, size_t binarySize);
-    ShaderHandle createShaderSpecialization(Device* device, Shader* baseShader, const ShaderSpecialization* constants, uint32 numConstants);
-    ShaderLibraryHandle createShaderLibrary(Device* device, const void* binary, size_t binarySize);
+    ShaderHandle CreateShader(Device* device, const ShaderDesc& d, const void* binary, size_t binarySize);
+    ShaderHandle CreateShaderSpecialization(Device* device, Shader* baseShader, const ShaderSpecialization* constants, uint32 numConstants);
+    ShaderLibraryHandle CreateShaderLibrary(Device* device, const void* binary, size_t binarySize);
 
-    SamplerHandle createSampler(Device* device, const SamplerDesc& d);
+    SamplerHandle CreateSampler(Device* device, const SamplerDesc& d);
 
     // Note: vertexShader is only necessary on D3D11, otherwise it may be null
-    InputLayoutHandle createInputLayout(Device* device, const VertexAttributeDesc* d, uint32 attributeCount, Shader* vertexShader);
+    InputLayoutHandle CreateInputLayout(Device* device, const VertexAttributeDesc* d, uint32 attributeCount, Shader* vertexShader);
 
     // Event queries
-    EventQueryHandle createEventQuery(Device* device);
-    void setEventQuery(Device* device, EventQuery* query, CommandQueue queue);
-    bool pollEventQuery(Device* device, EventQuery* query);
-    void waitEventQuery(Device* device, EventQuery* query);
-    void resetEventQuery(Device* device, EventQuery* query);
+    EventQueryHandle CreateEventQuery(Device* device);
+    void SetEventQuery(Device* device, EventQuery* query, CommandQueue queue);
+    bool PollEventQuery(Device* device, EventQuery* query);
+    void WaitEventQuery(Device* device, EventQuery* query);
+    void ResetEventQuery(Device* device, EventQuery* query);
 
     // Timer queries - see also begin/endTimerQuery in CommandList
-    TimerQueryHandle createTimerQuery(Device* device);
-    bool pollTimerQuery(Device* device, TimerQuery* query);
+    TimerQueryHandle CreateTimerQuery(Device* device);
+    bool PollTimerQuery(Device* device, TimerQuery* query);
     // returns time in seconds
-    float getTimerQueryTime(Device* device, TimerQuery* query);
-    void resetTimerQuery(Device* device, TimerQuery* query);
+    float GetTimerQueryTime(Device* device, TimerQuery* query);
+    void ResetTimerQuery(Device* device, TimerQuery* query);
 
     // Returns the API kind that the RHI backend is running on top of.
-    GraphicsAPI getGraphicsAPI(Device* device);
+    GraphicsAPI GetGraphicsAPI(Device* device);
 
-    FramebufferHandle createFramebuffer(Device* device, const FramebufferDesc& desc);
+    FramebufferHandle CreateFramebuffer(Device* device, const FramebufferDesc& desc);
 
-    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, const FramebufferInfo& fbinfo);
+    GraphicsPipelineHandle CreateGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, const FramebufferInfo& fbinfo);
 
     [[deprecated("Use createGraphicsPipeline with FramebufferInfo instead")]]
-    GraphicsPipelineHandle createGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, Framebuffer* fb);
+    GraphicsPipelineHandle CreateGraphicsPipeline(Device* device, const GraphicsPipelineDesc& desc, Framebuffer* fb);
 
-    ComputePipelineHandle createComputePipeline(Device* device, const ComputePipelineDesc& desc);
+    ComputePipelineHandle CreateComputePipeline(Device* device, const ComputePipelineDesc& desc);
 
-    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, const FramebufferInfo& fbinfo);
+    MeshletPipelineHandle CreateMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, const FramebufferInfo& fbinfo);
 
     [[deprecated("Use createMeshletPipeline with FramebufferInfo instead")]]
-    MeshletPipelineHandle createMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, Framebuffer* fb);
+    MeshletPipelineHandle CreateMeshletPipeline(Device* device, const MeshletPipelineDesc& desc, Framebuffer* fb);
 
-    rt::PipelineHandle createRayTracingPipeline(Device* device, const rt::PipelineDesc& desc);
+    RT::PipelineHandle CreateRayTracingPipeline(Device* device, const RT::PipelineDesc& desc);
 
-    BindingLayoutHandle createBindingLayout(Device* device, const BindingLayoutDesc& desc);
-    BindingLayoutHandle createBindlessLayout(Device* device, const BindlessLayoutDesc& desc);
+    BindingLayoutHandle CreateBindingLayout(Device* device, const BindingLayoutDesc& desc);
+    BindingLayoutHandle CreateBindlessLayout(Device* device, const BindlessLayoutDesc& desc);
 
-    BindingSetHandle createBindingSet(Device* device, const BindingSetDesc& desc, BindingLayout* layout);
-    DescriptorTableHandle createDescriptorTable(Device* device, BindingLayout* layout);
+    BindingSetHandle CreateBindingSet(Device* device, const BindingSetDesc& desc, BindingLayout* layout);
+    DescriptorTableHandle CreateDescriptorTable(Device* device, BindingLayout* layout);
 
-    void resizeDescriptorTable(Device* device, DescriptorTable* descriptorTable, uint32 newSize, bool keepContents = true);
-    bool writeDescriptorTable(Device* device, DescriptorTable* descriptorTable, const BindingSetItem& item);
+    void ResizeDescriptorTable(Device* device, DescriptorTable* descriptorTable, uint32 newSize, bool keepContents = true);
+    bool WriteDescriptorTable(Device* device, DescriptorTable* descriptorTable, const BindingSetItem& item);
 
-    rt::OpacityMicromapHandle createOpacityMicromap(Device* device, const rt::OpacityMicromapDesc& desc);
-    rt::AccelStructHandle createAccelStruct(Device* device, const rt::AccelStructDesc& desc);
-    MemoryRequirements getAccelStructMemoryRequirements(Device* device, rt::AccelStruct* as);
-    rt::cluster::OperationSizeInfo getClusterOperationSizeInfo(Device* device, const rt::cluster::OperationParams& params);
-    bool bindAccelStructMemory(Device* device, rt::AccelStruct* as, Heap* heap, uint64 offset);
+    RT::OpacityMicromapHandle CreateOpacityMicromap(Device* device, const RT::OpacityMicromapDesc& desc);
+    RT::AccelStructHandle CreateAccelStruct(Device* device, const RT::AccelStructDesc& desc);
+    MemoryRequirements GetAccelStructMemoryRequirements(Device* device, RT::AccelStruct* as);
+    RT::Cluster::OperationSizeInfo GetClusterOperationSizeInfo(Device* device, const RT::Cluster::OperationParams& params);
+    bool BindAccelStructMemory(Device* device, RT::AccelStruct* as, Heap* heap, uint64 offset);
 
-    CommandListHandle createCommandList(Device* device, const CommandListParameters& params = CommandListParameters());
-    uint64 executeCommandLists(Device* device, CommandList* const* pCommandLists, size_t numCommandLists, CommandQueue executionQueue = CommandQueue_Graphics);
-    void queueWaitForCommandList(Device* device, CommandQueue waitQueue, CommandQueue executionQueue, uint64 instance);
+    CommandListHandle CreateCommandList(Device* device, const CommandListParameters& params = CommandListParameters());
+    uint64 ExecuteCommandLists(Device* device, CommandList* const* pCommandLists, size_t numCommandLists, CommandQueue executionQueue = CommandQueue_Graphics);
+    void QueueWaitForCommandList(Device* device, CommandQueue waitQueue, CommandQueue executionQueue, uint64 instance);
     // returns true if the wait completes successfully, false if detecting a problem (e.g. device removal)
-    bool waitForIdle(Device* device);
+    bool WaitForIdle(Device* device);
 
-    CommandListLifetimeTrackerHandle createCommandListLifetimeTracker(Device* device, CommandQueue executionQueue);
+    CommandListLifetimeTrackerHandle CreateCommandListLifetimeTracker(Device* device, CommandQueue executionQueue);
 
     // Releases the resources that were referenced in the command lists that have finished executing.
     // IMPORTANT: Call this method at least once per frame.
-    void runGarbageCollection(Device* device);
+    void RunGarbageCollection(Device* device);
 
-    bool queryFeatureSupport(Device* device, Feature feature, void* pInfo = nullptr, size_t infoSize = 0);
+    bool QueryFeatureSupport(Device* device, Feature feature, void* pInfo = nullptr, size_t infoSize = 0);
 
-    FormatSupport queryFormatSupport(Device* device, Format format);
+    FormatSupport QueryFormatSupport(Device* device, Format format);
 
     // Returns aggregate CoopVec support information.
     // Deprecated for new code: use queryCoopVecMatMulFormatSupport(...) and
     // queryCoopVecTrainingFormatSupport(...) instead.
     // Some backends may not populate matMulFormats; use queryCoopVecMatMulFormatSupport(...)
     // to query specific matrix multiplication combinations.
-    coopvec::DeviceFeatures queryCoopVecFeatures(Arena* arena, Device* device);
+    CoopVec::DeviceFeatures QueryCoopVecFeatures(Arena* arena, Device* device);
 
     // Queries support for CoopVec matrix multiplication with the given type combination.
     // combination.transposeSupported is ignored; transpose capability is reported in MatMulFormatSupport.
-    coopvec::MatMulFormatSupport queryCoopVecMatMulFormatSupport(Device* device, const coopvec::MatMulFormatCombo& combination);
+    CoopVec::MatMulFormatSupport QueryCoopVecMatMulFormatSupport(Device* device, const CoopVec::MatMulFormatCombo& combination);
 
     // Queries training support for the given accumulation component type (typically Float16 or Float32).
     // See TrainingFormatSupport for details on what each flag means.
-    coopvec::TrainingFormatSupport queryCoopVecTrainingFormatSupport(Device* device, coopvec::DataType componentType);
+    CoopVec::TrainingFormatSupport QueryCoopVecTrainingFormatSupport(Device* device, CoopVec::DataType componentType);
 
     // Calculates and returns the on-device size for a CoopVec matrix of the given dimensions, type and layout.
-    size_t getCoopVecMatrixSize(Device* device, coopvec::DataType type, coopvec::MatrixLayout layout, int rows, int columns);
+    size_t GetCoopVecMatrixSize(Device* device, CoopVec::DataType type, CoopVec::MatrixLayout layout, int rows, int columns);
 
-    Object getNativeQueue(Device* device, ObjectType objectType, CommandQueue queue);
+    Object GetNativeQueue(Device* device, ObjectType objectType, CommandQueue queue);
 
-    MessageCallback getMessageCallback(Device* device);
+    MessageCallback GetMessageCallback(Device* device);
 
     // Front-end for executeCommandLists(..., 1) for compatibility and convenience
-    inline uint64 executeCommandList(Device* device, CommandList* commandList, CommandQueue executionQueue = CommandQueue_Graphics)
-    { return executeCommandLists(device, &commandList, 1, executionQueue); }
+    inline uint64 ExecuteCommandList(Device* device, CommandList* commandList, CommandQueue executionQueue = CommandQueue_Graphics)
+    { return ExecuteCommandLists(device, &commandList, 1, executionQueue); }
 
     // Returns a native object or interface, for example ID3D11Device*, or nullptr if unavailable. Does *not* AddRef it.
-    Object getNativeObject(Texture* texture, ObjectType objectType);
-    Object getNativeObject(Buffer* buffer, ObjectType objectType);
-    Object getNativeObject(CommandList* commandList, ObjectType objectType);
-    Object getNativeObject(Device* device, ObjectType objectType);
+    Object GetNativeObject(Texture* texture, ObjectType objectType);
+    Object GetNativeObject(Buffer* buffer, ObjectType objectType);
+    Object GetNativeObject(CommandList* commandList, ObjectType objectType);
+    Object GetNativeObject(Device* device, ObjectType objectType);
 
     // Returns false without changing the output when unavailable
-    bool queryMemoryRequirements(Texture* texture, MemoryRequirements& outRequirements);
-    bool queryMemoryRequirements(Buffer* buffer, MemoryRequirements& outRequirements);
+    bool QueryMemoryRequirements(Texture* texture, MemoryRequirements& outRequirements);
+    bool QueryMemoryRequirements(Buffer* buffer, MemoryRequirements& outRequirements);
 
     // Number of resources that are still alive, for leak checks. Always 0 when NDEBUG is defined.
-    uint32 getLiveResourceCount();
+    uint32 GetLiveResourceCount();
 
     using DeviceHandle = RefCountPtr<Device>;
 }
 
 #undef NVRHI_ENUM_CLASS_FLAG_OPERATORS
 
-namespace nvrhi
+namespace RHI
 {
     using ::hashValue;
 

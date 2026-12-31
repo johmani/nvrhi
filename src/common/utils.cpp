@@ -22,7 +22,7 @@
 
 #include <nvrhi/utils.h>
 
-namespace nvrhi::utils
+namespace RHI::Utils
 {
     BlendState::RenderTarget CreateAddBlendState(
         BlendFactor srcBlend,
@@ -65,17 +65,17 @@ namespace nvrhi::utils
     }
 
     bool CreateBindingSetAndLayout(
-        nvrhi::Device* device,
-        nvrhi::ShaderType visibility,
+        RHI::Device* device,
+        RHI::ShaderType visibility,
         uint32 registerSpace,
-        const nvrhi::BindingSetDesc& bindingSetDesc,
-        nvrhi::BindingLayoutHandle& bindingLayout,
-        nvrhi::BindingSetHandle& bindingSet,
+        const RHI::BindingSetDesc& bindingSetDesc,
+        RHI::BindingLayoutHandle& bindingLayout,
+        RHI::BindingSetHandle& bindingSet,
         bool registerSpaceIsDescriptorSet)
     {
         if (!bindingLayout)
         {
-            nvrhi::BindingLayoutDesc bindingLayoutDesc;
+            RHI::BindingLayoutDesc bindingLayoutDesc;
             bindingLayoutDesc.visibility = visibility;
             bindingLayoutDesc.registerSpace = registerSpace;
             bindingLayoutDesc.registerSpaceIsDescriptorSet = registerSpaceIsDescriptorSet;
@@ -94,7 +94,7 @@ namespace nvrhi::utils
                     layoutItem.size = uint32(item.range.byteSize);
             }
             
-            bindingLayout = createBindingLayout(device, bindingLayoutDesc);
+            bindingLayout = CreateBindingLayout(device, bindingLayoutDesc);
 
             if (!bindingLayout)
                 return false;
@@ -102,7 +102,7 @@ namespace nvrhi::utils
 
         if (!bindingSet)
         {
-            bindingSet = createBindingSet(device, bindingSetDesc, bindingLayout);
+            bindingSet = CreateBindingSet(device, bindingSetDesc, bindingLayout);
 
             if (!bindingSet)
                 return false;
@@ -113,28 +113,28 @@ namespace nvrhi::utils
 
     void ClearColorAttachment(CommandList* commandList, Framebuffer* framebuffer, uint32 attachmentIndex, Color color)
     {
-        const FramebufferAttachment& att = getDesc(framebuffer).colorAttachments[attachmentIndex];
+        const FramebufferAttachment& att = GetDesc(framebuffer).colorAttachments[attachmentIndex];
         if (att.texture)
         {
-            clearTextureFloat(commandList, att.texture, att.subresources, color);
+            ClearTextureFloat(commandList, att.texture, att.subresources, color);
         }
     }
 
     void ClearDepthStencilAttachment(CommandList* commandList, Framebuffer* framebuffer, float depth, uint32 stencil)
     {
-        const FramebufferAttachment& att = getDesc(framebuffer).depthAttachment;
+        const FramebufferAttachment& att = GetDesc(framebuffer).depthAttachment;
         if (att.texture)
         {
-            const TextureDesc& textureDesc = getDesc(att.texture);
-            const FormatInfo& formatInfo = getFormatInfo(textureDesc.format);
-            clearDepthStencilTexture(commandList, att.texture, att.subresources, formatInfo.hasDepth, depth,
+            const TextureDesc& textureDesc = GetDesc(att.texture);
+            const FormatInfo& formatInfo = GetFormatInfo(textureDesc.format);
+            ClearDepthStencilTexture(commandList, att.texture, att.subresources, formatInfo.hasDepth, depth,
                 formatInfo.hasStencil, uint8(stencil));
         }
     }
 
-    void BuildBottomLevelAccelStruct(CommandList* commandList, rt::AccelStruct* as, const rt::AccelStructDesc& desc)
+    void BuildBottomLevelAccelStruct(CommandList* commandList, RT::AccelStruct* as, const RT::AccelStructDesc& desc)
     {
-        buildBottomLevelAccelStruct(commandList, as, 
+        BuildBottomLevelAccelStruct(commandList, as, 
             desc.bottomLevelGeometries.data,
             desc.bottomLevelGeometries.count,
             desc.buildFlags);
@@ -142,22 +142,22 @@ namespace nvrhi::utils
 
     void TextureUavBarrier(CommandList* commandList, Texture* texture)
     {
-        setTextureState(commandList, texture, AllSubresources, ResourceStates_UnorderedAccess);
+        SetTextureState(commandList, texture, AllSubresources, ResourceStates_UnorderedAccess);
     }
 
     void BufferUavBarrier(CommandList* commandList, Buffer* buffer)
     {
-        setBufferState(commandList, buffer, ResourceStates_UnorderedAccess);
+        SetBufferState(commandList, buffer, ResourceStates_UnorderedAccess);
     }
 
-    Format ChooseFormat(Device* device, nvrhi::FormatSupport requiredFeatures, const nvrhi::Format* requestedFormats, size_t requestedFormatCount)
+    Format ChooseFormat(Device* device, RHI::FormatSupport requiredFeatures, const RHI::Format* requestedFormats, size_t requestedFormatCount)
     {
         ASSERT(device);
         ASSERT(requestedFormats || requestedFormatCount == 0);
 
         for (size_t i = 0; i < requestedFormatCount; i++)
         {
-            if ((queryFormatSupport(device, requestedFormats[i]) & requiredFeatures) == requiredFeatures)
+            if ((QueryFormatSupport(device, requestedFormats[i]) & requiredFeatures) == requiredFeatures)
                 return requestedFormats[i];
         }
 
@@ -250,7 +250,7 @@ namespace nvrhi::utils
 
     const char* FormatToString(Format format)
     {
-        return getFormatInfo(format).name;
+        return GetFormatInfo(format).name;
     }
 
     const char* CommandQueueToString(CommandQueue queue)
@@ -284,7 +284,7 @@ namespace nvrhi::utils
     {
         ArenaScope scratch(ScratchBegin(arena));
         StringView name = PushFormat(scratch, "Unnamed %s (%s, Width = %u",
-            TextureDimensionToString(desc.dimension), getFormatInfo(desc.format).name, desc.width);
+            TextureDimensionToString(desc.dimension), GetFormatInfo(desc.format).name, desc.width);
 
         if (desc.dimension >= TextureDimension_Texture2D)
             name = PushFormat(scratch, "%s, Height = %u", name.data, desc.height);
@@ -323,7 +323,7 @@ namespace nvrhi::utils
         StringView name = PushFormat(scratch, "Unnamed Buffer (ByteSize = %llu", (unsigned long long)desc.byteSize);
 
         if (desc.format != Format_UNKNOWN)
-            name = PushFormat(scratch, "%s, Format = %s", name.data, getFormatInfo(desc.format).name);
+            name = PushFormat(scratch, "%s, Format = %s", name.data, GetFormatInfo(desc.format).name);
 
         if (desc.structStride > 0)
             name = PushFormat(scratch, "%s, StructStride = %u", name.data, desc.structStride);
@@ -368,7 +368,7 @@ namespace nvrhi::utils
         m_Capacity = capacity;
     }
 
-    int BitSetAllocator::allocate()
+    int BitSetAllocator::Allocate()
     {
         if (m_MultiThreaded)
             m_Mutex.lock();
@@ -395,7 +395,7 @@ namespace nvrhi::utils
         return result;
     }
 
-    void BitSetAllocator::release(const int index)
+    void BitSetAllocator::Release(const int index)
     {
         if (index >= 0 && index < static_cast<int>(m_Capacity))
         {

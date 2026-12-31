@@ -26,10 +26,10 @@
 
 #include <nvrhi/common/misc.h>
 
-namespace nvrhi
+namespace RHI
 {
 
-    ComputePipelineHandle createComputePipeline(Device* device, const ComputePipelineDesc& desc)
+    ComputePipelineHandle CreateComputePipeline(Device* device, const ComputePipelineDesc& desc)
     {
         ComputePipeline *pso = new ComputePipeline();
         pso->desc = desc;
@@ -39,7 +39,7 @@ namespace nvrhi
         return ComputePipelineHandle::Create(pso);
     }
 
-    void setComputeState(CommandList* commandList, const ComputeState& state)
+    void SetComputeState(CommandList* commandList, const ComputeState& state)
     {
         ComputePipeline* pso = state.pipeline;
 
@@ -49,7 +49,7 @@ namespace nvrhi
             // Unbind everything to be sure, and to avoid checking the binding sets against each other. 
             // This only happens on switches between compute and graphics modes.
 
-            clearState(commandList);
+            ClearState(commandList);
         }
 
         bool updatePipeline = !commandList->m_CurrentComputeStateValid || pso != commandList->m_CurrentComputePipeline;
@@ -74,12 +74,12 @@ namespace nvrhi
         }
     }
 
-    void dispatch(CommandList* commandList, uint32 groupsX, uint32 groupsY, uint32 groupsZ)
+    void Dispatch(CommandList* commandList, uint32 groupsX, uint32 groupsY, uint32 groupsZ)
     {
         commandList->m_Context.immediateContext->Dispatch(groupsX, groupsY, groupsZ);
     }
 
-    void dispatchIndirect(CommandList* commandList, uint32 offsetBytes)
+    void DispatchIndirect(CommandList* commandList, uint32 offsetBytes)
     {
         Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
         
@@ -89,7 +89,7 @@ namespace nvrhi
         }
     }
 
-    const ComputePipelineDesc& getDesc(ComputePipeline* object) { return object->desc; }
+    const ComputePipelineDesc& GetDesc(ComputePipeline* object) { return object->desc; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

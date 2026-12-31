@@ -28,10 +28,10 @@
 #include <nvrhi/common/misc.h>
 #include <nvrhi/utils.h>
 
-namespace nvrhi
+namespace RHI
 {
 
-    Object getNativeObject(Buffer* object, ObjectType objectType)
+    Object GetNativeObject(Buffer* object, ObjectType objectType)
     {
         switch (objectType)
         {
@@ -45,7 +45,7 @@ namespace nvrhi
         }
     }
 
-    BufferHandle createBuffer(Device* device, const BufferDesc& d)
+    BufferHandle CreateBuffer(Device* device, const BufferDesc& d)
     {
         ASSERT(d.byteSize <= c_MaxUint32);
 
@@ -115,11 +115,11 @@ namespace nvrhi
             isShared = true;
         }
 
-        d3d11::ComPtr<ID3D11Buffer> newBuffer;
+        D3D11::ComPtr<ID3D11Buffer> newBuffer;
         const HRESULT res = device->m_Context.device->CreateBuffer(&desc11, nullptr, &newBuffer);
         if (FAILED(res))
         {
-            const StringView debugName = utils::DebugNameToString(d.debugName);
+            const StringView debugName = Utils::DebugNameToString(d.debugName);
             device->m_Context.errorf("CreataeBuffer call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             return nullptr;
         }
@@ -127,13 +127,13 @@ namespace nvrhi
         HANDLE sharedHandle = nullptr;
         if (isShared)
         {
-            d3d11::ComPtr<IDXGIResource1> pDxgiResource1;
+            D3D11::ComPtr<IDXGIResource1> pDxgiResource1;
             if (SUCCEEDED(newBuffer->QueryInterface(IID_PPV_ARGS(&pDxgiResource1))))
                 pDxgiResource1->GetSharedHandle(&sharedHandle);
         }
 
         if (!d.debugName.empty())
-            d3d11::SetDebugName(newBuffer, d.debugName);
+            D3D11::SetDebugName(newBuffer, d.debugName);
 
         Buffer* buffer = NewNamedResource<Buffer>(device->m_Context, d);
         buffer->resource = newBuffer;
@@ -141,7 +141,7 @@ namespace nvrhi
         return BufferHandle::Create(buffer);
     }
 
-    void writeBuffer(CommandList* commandList, Buffer* buffer, const void* data, size_t dataSize, uint64 destOffsetBytes)
+    void WriteBuffer(CommandList* commandList, Buffer* buffer, const void* data, size_t dataSize, uint64 destOffsetBytes)
     {
         ASSERT(destOffsetBytes + dataSize <= c_MaxUint32);
 
@@ -156,7 +156,7 @@ namespace nvrhi
             const HRESULT res = commandList->m_Context.immediateContext->Map(buffer->resource, 0, mapType, 0, &mappedData);
             if (FAILED(res))
             {
-                const StringView debugName = utils::DebugNameToString(buffer->desc.debugName);
+                const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
                 commandList->m_Context.errorf("Map call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return;
             }
@@ -173,9 +173,9 @@ namespace nvrhi
         }
     }
 
-    void clearBufferUInt(CommandList* commandList, Buffer* buffer, uint32 clearValue)
+    void ClearBufferUInt(CommandList* commandList, Buffer* buffer, uint32 clearValue)
     {
-        const BufferDesc& bufferDesc = getDesc(buffer);
+        const BufferDesc& bufferDesc = GetDesc(buffer);
         ResourceType viewType = bufferDesc.structStride != 0
             ? ResourceType_StructuredBuffer_UAV
             : (bufferDesc.canHaveRawViews && bufferDesc.format == Format_UNKNOWN)
@@ -187,7 +187,7 @@ namespace nvrhi
         commandList->m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
     }
 
-    void copyBuffer(CommandList* commandList, Buffer* dest, uint64 destOffsetBytes, Buffer* src, uint64 srcOffsetBytes, uint64 dataSizeBytes)
+    void CopyBuffer(CommandList* commandList, Buffer* dest, uint64 destOffsetBytes, Buffer* src, uint64 srcOffsetBytes, uint64 dataSizeBytes)
     {
         ASSERT(destOffsetBytes + dataSizeBytes <= c_MaxUint32);
         ASSERT(srcOffsetBytes + dataSizeBytes <= c_MaxUint32);
@@ -203,7 +203,7 @@ namespace nvrhi
         commandList->m_Context.immediateContext->CopySubresourceRegion(dest->resource, 0, (UINT)destOffsetBytes, 0, 0, src->resource, 0, &srcBox);
     }
     
-    void * mapBuffer(Device* device, Buffer* buffer, CpuAccessMode flags)
+    void * MapBuffer(Device* device, Buffer* buffer, CpuAccessMode flags)
     {
         D3D11_MAP mapType;
         switch(flags)  // NOLINT(clang-diagnostic-switch-enum)
@@ -232,24 +232,24 @@ namespace nvrhi
         }
     }
 
-    void unmapBuffer(Device* device, Buffer* buffer)
+    void UnmapBuffer(Device* device, Buffer* buffer)
     {
         device->m_Context.immediateContext->Unmap(buffer->resource, 0);
     }
 
-    MemoryRequirements getBufferMemoryRequirements(Device* device, Buffer*)
+    MemoryRequirements GetBufferMemoryRequirements(Device* device, Buffer*)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return MemoryRequirements();
     }
 
-    bool bindBufferMemory(Device* device, Buffer*, Heap*, uint64)
+    bool BindBufferMemory(Device* device, Buffer*, Heap*, uint64)
     {
-        utils::NotSupported();
+        Utils::NotSupported();
         return false;
     }
 
-    BufferHandle createHandleForNativeBuffer(Device* device, ObjectType objectType, Object _buffer, const BufferDesc& desc)
+    BufferHandle CreateHandleForNativeBuffer(Device* device, ObjectType objectType, Object _buffer, const BufferDesc& desc)
     {
         if (!_buffer.pointer)
             return nullptr;
@@ -271,9 +271,9 @@ namespace nvrhi
             format = desc.format;
         }
 
-        range = range.resolve(desc);
+        range = range.Resolve(desc);
 
-        d3d11::ComPtr<ID3D11ShaderResourceView>& srv = m_ShaderResourceViews.Get(BufferBindingKey(range, format, type));
+        D3D11::ComPtr<ID3D11ShaderResourceView>& srv = m_ShaderResourceViews.Get(BufferBindingKey(range, format, type));
         if (srv)
             return srv;
 
@@ -302,7 +302,7 @@ namespace nvrhi
         {
             ASSERT(format != Format_UNKNOWN);
             const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
-            const FormatInfo& formatInfo = getFormatInfo(format);
+            const FormatInfo& formatInfo = GetFormatInfo(format);
 
             desc11.Format = formatMapping.srvFormat;
             desc11.BufferEx.FirstElement = (UINT)(range.byteOffset / formatInfo.bytesPerBlock);
@@ -311,14 +311,14 @@ namespace nvrhi
         }
 
         default: 
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return nullptr;
         }
 
         const HRESULT res = m_Context.device->CreateShaderResourceView(resource, &desc11, &srv);
         if (FAILED(res))
         {
-            const StringView debugName = utils::DebugNameToString(desc.debugName);
+            const StringView debugName = Utils::DebugNameToString(desc.debugName);
             m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
@@ -332,9 +332,9 @@ namespace nvrhi
             format = desc.format;
         }
 
-        range = range.resolve(desc);
+        range = range.Resolve(desc);
 
-        d3d11::ComPtr<ID3D11UnorderedAccessView>& uav = m_UnorderedAccessViews.Get(BufferBindingKey(range, format, type));
+        D3D11::ComPtr<ID3D11UnorderedAccessView>& uav = m_UnorderedAccessViews.Get(BufferBindingKey(range, format, type));
         if (uav)
             return uav;
         
@@ -362,7 +362,7 @@ namespace nvrhi
         {
             ASSERT(format != Format_UNKNOWN);
             const DxgiFormatMapping& formatMapping = getDxgiFormatMapping(format);
-            const FormatInfo& formatInfo = getFormatInfo(format);
+            const FormatInfo& formatInfo = GetFormatInfo(format);
 
             desc11.Format = formatMapping.srvFormat;
             desc11.Buffer.FirstElement = (UINT)(range.byteOffset / formatInfo.bytesPerBlock);
@@ -371,23 +371,23 @@ namespace nvrhi
         }
 
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return nullptr;
         }
 
         const HRESULT res = m_Context.device->CreateUnorderedAccessView(resource, &desc11, &uav);
         if (FAILED(res))
         {
-            const StringView debugName = utils::DebugNameToString(desc.debugName);
+            const StringView debugName = Utils::DebugNameToString(desc.debugName);
             m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return uav;
     }
 
-    bool queryMemoryRequirements(Buffer*, MemoryRequirements&) { utils::NotSupported(); return false; }
-    const BufferDesc& getDesc(Buffer* object) { return object->desc; }
-    GpuVirtualAddress getGpuVirtualAddress(Buffer*) { utils::NotImplemented(); return 0; }
+    bool QueryMemoryRequirements(Buffer*, MemoryRequirements&) { Utils::NotSupported(); return false; }
+    const BufferDesc& GetDesc(Buffer* object) { return object->desc; }
+    GpuVirtualAddress GetGpuVirtualAddress(Buffer*) { Utils::NotImplemented(); return 0; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

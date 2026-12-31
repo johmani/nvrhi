@@ -216,7 +216,7 @@ struct LightCB
 // -----------------------------------------------------------------------------
 // Logging / Window
 // -----------------------------------------------------------------------------
-static void LogMessage(nvrhi::MessageSeverity, const char* text, void*)
+static void LogMessage(RHI::MessageSeverity, const char* text, void*)
 {
     OutputDebugStringA(text);
     OutputDebugStringA("\n");
@@ -269,53 +269,53 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
         nullptr, 0, D3D11_SDK_VERSION, &sd, &swap, &device, nullptr, &ctx)))
         return 1;
 
-    nvrhi::d3d11::DeviceDesc dd;
+    RHI::D3D11::DeviceDesc dd;
     dd.messageCallback = { LogMessage };
     dd.context = ctx;
-    nvrhi::DeviceHandle dev = nvrhi::d3d11::createDevice(dd);
+    RHI::DeviceHandle dev = RHI::D3D11::createDevice(dd);
 
     // Back-buffer
     ID3D11Texture2D* bbNative = nullptr;
     swap->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&bbNative);
 
-    nvrhi::TextureDesc bbDesc;
+    RHI::TextureDesc bbDesc;
     bbDesc.width = W; bbDesc.height = H;
-    bbDesc.format = nvrhi::Format_RGBA8_UNORM;
+    bbDesc.format = RHI::Format_RGBA8_UNORM;
     bbDesc.isRenderTarget = true;
     bbDesc.debugName = "backbuffer";
-    nvrhi::TextureHandle backbuffer = nvrhi::createHandleForNativeTexture(
-        dev, nvrhi::ObjectTypes::D3D11_Resource, nvrhi::Object(bbNative), bbDesc);
+    RHI::TextureHandle backbuffer = RHI::CreateHandleForNativeTexture(
+        dev, RHI::ObjectTypes::D3D11_Resource, RHI::Object(bbNative), bbDesc);
     bbNative->Release();
 
     // G-Buffer
-    auto makeColorRT = [&](nvrhi::Format fmt, const char* name) -> nvrhi::TextureHandle
+    auto makeColorRT = [&](RHI::Format fmt, const char* name) -> RHI::TextureHandle
     {
-        nvrhi::TextureDesc d;
+        RHI::TextureDesc d;
         d.width = W; d.height = H;
         d.format = fmt;
         d.isRenderTarget = true;
         d.isShaderResource = true;
-        d.initialState = nvrhi::ResourceStates_RenderTarget;
+        d.initialState = RHI::ResourceStates_RenderTarget;
         d.keepInitialState = true;
         d.debugName = name;
-        return nvrhi::createTexture(dev, d);
+        return RHI::CreateTexture(dev, d);
     };
 
-    nvrhi::TextureHandle gAlbedo = makeColorRT(nvrhi::Format_RGBA8_UNORM, "gAlbedo");
-    nvrhi::TextureHandle gNormal = makeColorRT(nvrhi::Format_RGBA8_UNORM, "gNormal");
-    nvrhi::TextureHandle gWPos   = makeColorRT(nvrhi::Format_RGBA32_FLOAT, "gWPos");
+    RHI::TextureHandle gAlbedo = makeColorRT(RHI::Format_RGBA8_UNORM, "gAlbedo");
+    RHI::TextureHandle gNormal = makeColorRT(RHI::Format_RGBA8_UNORM, "gNormal");
+    RHI::TextureHandle gWPos   = makeColorRT(RHI::Format_RGBA32_FLOAT, "gWPos");
 
-    nvrhi::TextureDesc depthDesc;
+    RHI::TextureDesc depthDesc;
     depthDesc.width = W; depthDesc.height = H;
-    depthDesc.format = nvrhi::Format_D24S8;
+    depthDesc.format = RHI::Format_D24S8;
     depthDesc.isRenderTarget = true;
     depthDesc.isShaderResource = false;
-    depthDesc.initialState = nvrhi::ResourceStates_DepthWrite;
+    depthDesc.initialState = RHI::ResourceStates_DepthWrite;
     depthDesc.keepInitialState = true;
     depthDesc.debugName = "gDepth";
-    nvrhi::TextureHandle gDepth = nvrhi::createTexture(dev, depthDesc);
+    RHI::TextureHandle gDepth = RHI::CreateTexture(dev, depthDesc);
 
-    nvrhi::FramebufferDesc gbufFBDesc = {
+    RHI::FramebufferDesc gbufFBDesc = {
         .colorAttachments = {
             { .texture = gAlbedo.Get() },
             { .texture = gNormal.Get() },
@@ -323,12 +323,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
         },
         .depthAttachment = { .texture = gDepth.Get() }
     };
-    nvrhi::FramebufferHandle gbufFB = nvrhi::createFramebuffer(dev, gbufFBDesc);
+    RHI::FramebufferHandle gbufFB = RHI::CreateFramebuffer(dev, gbufFBDesc);
 
-    nvrhi::FramebufferDesc finalFBDesc = {
+    RHI::FramebufferDesc finalFBDesc = {
         .colorAttachments = { { .texture = backbuffer.Get() } }
     };
-    nvrhi::FramebufferHandle finalFB = nvrhi::createFramebuffer(dev, finalFBDesc);
+    RHI::FramebufferHandle finalFB = RHI::CreateFramebuffer(dev, finalFBDesc);
 
     // Geometry
     Vertex cubeVerts[24];
@@ -350,144 +350,144 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     int sphereVC = 0, sphereIC = 0;
     BuildSphere(sphereVerts, sphereIdx, sphereVC, sphereIC, sphereSlices, sphereStacks);
 
-    auto makeVB = [&](size_t size, const char* name) -> nvrhi::BufferHandle
+    auto makeVB = [&](size_t size, const char* name) -> RHI::BufferHandle
     {
-        nvrhi::BufferDesc d;
+        RHI::BufferDesc d;
         d.byteSize = size;
         d.isVertexBuffer = true;
-        d.initialState = nvrhi::ResourceStates_VertexBuffer;
+        d.initialState = RHI::ResourceStates_VertexBuffer;
         d.keepInitialState = true;
         d.debugName = name;
-        return nvrhi::createBuffer(dev, d);
+        return RHI::CreateBuffer(dev, d);
     };
-    auto makeIB = [&](size_t size, const char* name) -> nvrhi::BufferHandle
+    auto makeIB = [&](size_t size, const char* name) -> RHI::BufferHandle
     {
-        nvrhi::BufferDesc d;
+        RHI::BufferDesc d;
         d.byteSize = size;
         d.isIndexBuffer = true;
-        d.initialState = nvrhi::ResourceStates_IndexBuffer;
+        d.initialState = RHI::ResourceStates_IndexBuffer;
         d.keepInitialState = true;
         d.debugName = name;
-        return nvrhi::createBuffer(dev, d);
+        return RHI::CreateBuffer(dev, d);
     };
 
-    nvrhi::BufferHandle cubeVB   = makeVB(sizeof(cubeVerts), "cubeVB");
-    nvrhi::BufferHandle cubeIB   = makeIB(sizeof(cubeIdx), "cubeIB");
-    nvrhi::BufferHandle planeVB  = makeVB(sizeof(planeVerts), "planeVB");
-    nvrhi::BufferHandle planeIB  = makeIB(sizeof(planeIdx), "planeIB");
-    nvrhi::BufferHandle sphereVB = makeVB(sphereVC * sizeof(Vertex), "sphereVB");
-    nvrhi::BufferHandle sphereIB = makeIB(sphereIC * sizeof(uint32), "sphereIB");
+    RHI::BufferHandle cubeVB   = makeVB(sizeof(cubeVerts), "cubeVB");
+    RHI::BufferHandle cubeIB   = makeIB(sizeof(cubeIdx), "cubeIB");
+    RHI::BufferHandle planeVB  = makeVB(sizeof(planeVerts), "planeVB");
+    RHI::BufferHandle planeIB  = makeIB(sizeof(planeIdx), "planeIB");
+    RHI::BufferHandle sphereVB = makeVB(sphereVC * sizeof(Vertex), "sphereVB");
+    RHI::BufferHandle sphereIB = makeIB(sphereIC * sizeof(uint32), "sphereIB");
 
     // CBs
-    nvrhi::BufferDesc cbd;
+    RHI::BufferDesc cbd;
     cbd.byteSize = sizeof(FrameCB);
     cbd.isConstantBuffer = true;
     cbd.isVolatile = true;
     cbd.debugName = "FrameCB";
-    nvrhi::BufferHandle frameCB = nvrhi::createBuffer(dev, cbd);
+    RHI::BufferHandle frameCB = RHI::CreateBuffer(dev, cbd);
 
     cbd.byteSize = sizeof(LightCB);
     cbd.debugName = "LightCB";
-    nvrhi::BufferHandle lightCB = nvrhi::createBuffer(dev, cbd);
+    RHI::BufferHandle lightCB = RHI::CreateBuffer(dev, cbd);
 
     // Shaders
-    auto makeShader = [&](const char* name, nvrhi::ShaderType type, const void* bytecode, size_t size) -> nvrhi::ShaderHandle
+    auto makeShader = [&](const char* name, RHI::ShaderType type, const void* bytecode, size_t size) -> RHI::ShaderHandle
     {
-        nvrhi::ShaderDesc sd;
+        RHI::ShaderDesc sd;
         sd.shaderType = type;
         sd.debugName = name;
-        return nvrhi::createShader(dev, sd, bytecode, size);
+        return RHI::CreateShader(dev, sd, bytecode, size);
     };
 
-    nvrhi::ShaderHandle gbufVS  = makeShader("gbuf_vs",  nvrhi::ShaderType_Vertex, g_gbuffer_vs_dxbc,  sizeof(g_gbuffer_vs_dxbc));
-    nvrhi::ShaderHandle gbufPS  = makeShader("gbuf_ps",  nvrhi::ShaderType_Pixel,  g_gbuffer_ps_dxbc,  sizeof(g_gbuffer_ps_dxbc));
-    nvrhi::ShaderHandle lightVS = makeShader("light_vs", nvrhi::ShaderType_Vertex, g_lighting_vs_dxbc, sizeof(g_lighting_vs_dxbc));
-    nvrhi::ShaderHandle lightPS = makeShader("light_ps", nvrhi::ShaderType_Pixel,  g_lighting_ps_dxbc, sizeof(g_lighting_ps_dxbc));
+    RHI::ShaderHandle gbufVS  = makeShader("gbuf_vs",  RHI::ShaderType_Vertex, g_gbuffer_vs_dxbc,  sizeof(g_gbuffer_vs_dxbc));
+    RHI::ShaderHandle gbufPS  = makeShader("gbuf_ps",  RHI::ShaderType_Pixel,  g_gbuffer_ps_dxbc,  sizeof(g_gbuffer_ps_dxbc));
+    RHI::ShaderHandle lightVS = makeShader("light_vs", RHI::ShaderType_Vertex, g_lighting_vs_dxbc, sizeof(g_lighting_vs_dxbc));
+    RHI::ShaderHandle lightPS = makeShader("light_ps", RHI::ShaderType_Pixel,  g_lighting_ps_dxbc, sizeof(g_lighting_ps_dxbc));
     if (!gbufVS || !gbufPS || !lightVS || !lightPS) return 1;
 
-    nvrhi::VertexAttributeDesc attribs[2];
-    attribs[0].name = "POSITION"; attribs[0].format = nvrhi::Format_RGB32_FLOAT; attribs[0].offset = 0;  attribs[0].elementStride = sizeof(Vertex);
-    attribs[1].name = "NORMAL";   attribs[1].format = nvrhi::Format_RGB32_FLOAT; attribs[1].offset = 12; attribs[1].elementStride = sizeof(Vertex);
-    nvrhi::InputLayoutHandle layout = nvrhi::createInputLayout(dev, attribs, 2, gbufVS.Get());
+    RHI::VertexAttributeDesc attribs[2];
+    attribs[0].name = "POSITION"; attribs[0].format = RHI::Format_RGB32_FLOAT; attribs[0].offset = 0;  attribs[0].elementStride = sizeof(Vertex);
+    attribs[1].name = "NORMAL";   attribs[1].format = RHI::Format_RGB32_FLOAT; attribs[1].offset = 12; attribs[1].elementStride = sizeof(Vertex);
+    RHI::InputLayoutHandle layout = RHI::CreateInputLayout(dev, attribs, 2, gbufVS.Get());
 
-    nvrhi::SamplerDesc sampDesc;
-    sampDesc.addressU = sampDesc.addressV = sampDesc.addressW = nvrhi::SamplerAddressMode_Clamp;
+    RHI::SamplerDesc sampDesc;
+    sampDesc.addressU = sampDesc.addressV = sampDesc.addressW = RHI::SamplerAddressMode_Clamp;
     sampDesc.minFilter = true;
     sampDesc.magFilter = true;
     sampDesc.mipFilter = true;
-    nvrhi::SamplerHandle sampler = nvrhi::createSampler(dev, sampDesc);
+    RHI::SamplerHandle sampler = RHI::CreateSampler(dev, sampDesc);
 
-    nvrhi::BindingLayoutItem gbufBLDItems[] = { nvrhi::BindingLayoutItem::VolatileConstantBuffer(0) };
-    nvrhi::BindingLayoutDesc gbufBLD = {
-        .visibility = nvrhi::ShaderType_All,
+    RHI::BindingLayoutItem gbufBLDItems[] = { RHI::BindingLayoutItem::VolatileConstantBuffer(0) };
+    RHI::BindingLayoutDesc gbufBLD = {
+        .visibility = RHI::ShaderType_All,
         .bindings = gbufBLDItems
     };
-    nvrhi::BindingLayoutHandle gbufBL = nvrhi::createBindingLayout(dev, gbufBLD);
+    RHI::BindingLayoutHandle gbufBL = RHI::CreateBindingLayout(dev, gbufBLD);
 
-    nvrhi::BindingLayoutItem lightBLDItems[] = {
-        nvrhi::BindingLayoutItem::VolatileConstantBuffer(0),
-        nvrhi::BindingLayoutItem::Texture_SRV(0),
-        nvrhi::BindingLayoutItem::Texture_SRV(1),
-        nvrhi::BindingLayoutItem::Texture_SRV(2),
-        nvrhi::BindingLayoutItem::Sampler(0),
+    RHI::BindingLayoutItem lightBLDItems[] = {
+        RHI::BindingLayoutItem::VolatileConstantBuffer(0),
+        RHI::BindingLayoutItem::Texture_SRV(0),
+        RHI::BindingLayoutItem::Texture_SRV(1),
+        RHI::BindingLayoutItem::Texture_SRV(2),
+        RHI::BindingLayoutItem::Sampler(0),
     };
-    nvrhi::BindingLayoutDesc lightBLD = {
-        .visibility = nvrhi::ShaderType_All,
+    RHI::BindingLayoutDesc lightBLD = {
+        .visibility = RHI::ShaderType_All,
         .bindings = lightBLDItems
     };
-    nvrhi::BindingLayoutHandle lightBL = nvrhi::createBindingLayout(dev, lightBLD);
+    RHI::BindingLayoutHandle lightBL = RHI::CreateBindingLayout(dev, lightBLD);
 
-    nvrhi::BindingSetItem gbufBSDItems[] = { nvrhi::BindingSetItem::ConstantBuffer(0, frameCB.Get()) };
-    nvrhi::BindingSetDesc gbufBSD = {
+    RHI::BindingSetItem gbufBSDItems[] = { RHI::BindingSetItem::ConstantBuffer(0, frameCB.Get()) };
+    RHI::BindingSetDesc gbufBSD = {
         .bindings = gbufBSDItems
     };
-    nvrhi::BindingSetHandle gbufBS = nvrhi::createBindingSet(dev, gbufBSD, gbufBL.Get());
+    RHI::BindingSetHandle gbufBS = RHI::CreateBindingSet(dev, gbufBSD, gbufBL.Get());
 
-    nvrhi::BindingSetItem lightBSDItems[] = {
-        nvrhi::BindingSetItem::ConstantBuffer(0, lightCB.Get()),
-        nvrhi::BindingSetItem::Texture_SRV(0, gAlbedo.Get()),
-        nvrhi::BindingSetItem::Texture_SRV(1, gNormal.Get()),
-        nvrhi::BindingSetItem::Texture_SRV(2, gWPos.Get()),
-        nvrhi::BindingSetItem::Sampler(0, sampler.Get()),
+    RHI::BindingSetItem lightBSDItems[] = {
+        RHI::BindingSetItem::ConstantBuffer(0, lightCB.Get()),
+        RHI::BindingSetItem::Texture_SRV(0, gAlbedo.Get()),
+        RHI::BindingSetItem::Texture_SRV(1, gNormal.Get()),
+        RHI::BindingSetItem::Texture_SRV(2, gWPos.Get()),
+        RHI::BindingSetItem::Sampler(0, sampler.Get()),
     };
-    nvrhi::BindingSetDesc lightBSD = {
+    RHI::BindingSetDesc lightBSD = {
         .bindings = lightBSDItems
     };
-    nvrhi::BindingSetHandle lightBS = nvrhi::createBindingSet(dev, lightBSD, lightBL.Get());
+    RHI::BindingSetHandle lightBS = RHI::CreateBindingSet(dev, lightBSD, lightBL.Get());
 
-    nvrhi::GraphicsPipelineDesc gbufPD;
+    RHI::GraphicsPipelineDesc gbufPD;
     gbufPD.inputLayout = layout;
     gbufPD.VS = gbufVS;
     gbufPD.PS = gbufPS;
     gbufPD.bindingLayouts = { gbufBL };
-    gbufPD.renderState.rasterState.cullMode = nvrhi::RasterCullMode_Back;
+    gbufPD.renderState.rasterState.cullMode = RHI::RasterCullMode_Back;
     gbufPD.renderState.depthStencilState.depthTestEnable = true;
     gbufPD.renderState.depthStencilState.depthWriteEnable = true;
-    gbufPD.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc_Less;
-    const nvrhi::FramebufferInfoEx gbufInfo = nvrhi::getFramebufferInfo(gbufFB);
-    nvrhi::GraphicsPipelineHandle gbufPSO = nvrhi::createGraphicsPipeline(dev, gbufPD, gbufInfo);
+    gbufPD.renderState.depthStencilState.depthFunc = RHI::ComparisonFunc_Less;
+    const RHI::FramebufferInfoEx gbufInfo = RHI::GetFramebufferInfo(gbufFB);
+    RHI::GraphicsPipelineHandle gbufPSO = RHI::CreateGraphicsPipeline(dev, gbufPD, gbufInfo);
 
-    nvrhi::GraphicsPipelineDesc lightPD;
+    RHI::GraphicsPipelineDesc lightPD;
     lightPD.VS = lightVS;
     lightPD.PS = lightPS;
     lightPD.bindingLayouts = { lightBL };
     lightPD.renderState.depthStencilState.depthTestEnable = false;
     lightPD.renderState.depthStencilState.depthWriteEnable = false;
-    lightPD.renderState.rasterState.cullMode = nvrhi::RasterCullMode_None;
-    const nvrhi::FramebufferInfoEx finalInfo = nvrhi::getFramebufferInfo(finalFB);
-    nvrhi::GraphicsPipelineHandle lightPSO = nvrhi::createGraphicsPipeline(dev, lightPD, finalInfo);
+    lightPD.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
+    const RHI::FramebufferInfoEx finalInfo = RHI::GetFramebufferInfo(finalFB);
+    RHI::GraphicsPipelineHandle lightPSO = RHI::CreateGraphicsPipeline(dev, lightPD, finalInfo);
 
-    nvrhi::CommandListHandle cl = nvrhi::createCommandList(dev);
+    RHI::CommandListHandle cl = RHI::CreateCommandList(dev);
 
-    nvrhi::open(cl);
-    nvrhi::writeBuffer(cl, cubeVB.Get(), cubeVerts, sizeof(cubeVerts));
-    nvrhi::writeBuffer(cl, cubeIB.Get(), cubeIdx, sizeof(cubeIdx));
-    nvrhi::writeBuffer(cl, planeVB.Get(), planeVerts, sizeof(planeVerts));
-    nvrhi::writeBuffer(cl, planeIB.Get(), planeIdx, sizeof(planeIdx));
-    nvrhi::writeBuffer(cl, sphereVB.Get(), sphereVerts, sphereVC * sizeof(Vertex));
-    nvrhi::writeBuffer(cl, sphereIB.Get(), sphereIdx, sphereIC * sizeof(uint32));
-    nvrhi::close(cl);
-    nvrhi::executeCommandList(dev, cl.Get());
+    RHI::Open(cl);
+    RHI::WriteBuffer(cl, cubeVB.Get(), cubeVerts, sizeof(cubeVerts));
+    RHI::WriteBuffer(cl, cubeIB.Get(), cubeIdx, sizeof(cubeIdx));
+    RHI::WriteBuffer(cl, planeVB.Get(), planeVerts, sizeof(planeVerts));
+    RHI::WriteBuffer(cl, planeIB.Get(), planeIdx, sizeof(planeIdx));
+    RHI::WriteBuffer(cl, sphereVB.Get(), sphereVerts, sphereVC * sizeof(Vertex));
+    RHI::WriteBuffer(cl, sphereIB.Get(), sphereIdx, sphereIC * sizeof(uint32));
+    RHI::Close(cl);
+    RHI::ExecuteCommandList(dev, cl.Get());
 
     delete[] sphereVerts;
     delete[] sphereIdx;
@@ -571,18 +571,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
         Multiply(view, proj, viewProj);
 
         // ---- G-Buffer ----
-        nvrhi::open(cl);
+        RHI::Open(cl);
 
-        nvrhi::clearTextureFloat(cl, gAlbedo.Get(), nvrhi::AllSubresources, nvrhi::Color(0, 0, 0, 0));
-        nvrhi::clearTextureFloat(cl, gNormal.Get(), nvrhi::AllSubresources, nvrhi::Color(0.5f, 0.5f, 1, 1));
-        nvrhi::clearTextureFloat(cl, gWPos.Get(),   nvrhi::AllSubresources, nvrhi::Color(0, 0, 0, 0));
-        nvrhi::clearDepthStencilTexture(cl, gDepth.Get(), nvrhi::AllSubresources, true, 1.f, true, 0);
+        RHI::ClearTextureFloat(cl, gAlbedo.Get(), RHI::AllSubresources, RHI::Color(0, 0, 0, 0));
+        RHI::ClearTextureFloat(cl, gNormal.Get(), RHI::AllSubresources, RHI::Color(0.5f, 0.5f, 1, 1));
+        RHI::ClearTextureFloat(cl, gWPos.Get(),   RHI::AllSubresources, RHI::Color(0, 0, 0, 0));
+        RHI::ClearDepthStencilTexture(cl, gDepth.Get(), RHI::AllSubresources, true, 1.f, true, 0);
 
-        nvrhi::GraphicsState gs;
+        RHI::GraphicsState gs;
         gs.pipeline = gbufPSO.Get();
         gs.framebuffer = gbufFB.Get();
         gs.bindings = { gbufBS.Get() };
-        gs.viewport.addViewportAndScissorRect(nvrhi::Viewport((float)W, (float)H));
+        gs.viewport.AddViewportAndScissorRect(RHI::Viewport((float)W, (float)H));
 
         // Ground
         {
@@ -590,13 +590,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
             memcpy(cb.viewProj, viewProj, sizeof(viewProj));
             Identity(cb.world);
             cb.material[0] = 0.11f; cb.material[1] = 0.11f; cb.material[2] = 0.13f; cb.material[3] = 0.88f;
-            nvrhi::writeBuffer(cl, frameCB.Get(), &cb, sizeof(cb));
+            RHI::WriteBuffer(cl, frameCB.Get(), &cb, sizeof(cb));
 
             gs.vertexBuffers = { { .buffer = planeVB.Get(), .slot = 0, .offset = 0 } };
-            gs.indexBuffer = { .buffer = planeIB.Get(), .format = nvrhi::Format_R32_UINT, .offset = 0 };
-            nvrhi::setGraphicsState(cl, gs);
-            nvrhi::DrawArguments da; da.vertexCount = planeIC;
-            nvrhi::drawIndexed(cl, da);
+            gs.indexBuffer = { .buffer = planeIB.Get(), .format = RHI::Format_R32_UINT, .offset = 0 };
+            RHI::SetGraphicsState(cl, gs);
+            RHI::DrawArguments da; da.vertexCount = planeIC;
+            RHI::DrawIndexed(cl, da);
         }
 
         // Objects
@@ -617,23 +617,23 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
             memcpy(cb.viewProj, viewProj, sizeof(viewProj));
             memcpy(cb.world, world, sizeof(world));
             cb.material[0] = o.r; cb.material[1] = o.g; cb.material[2] = o.b; cb.material[3] = o.rough;
-            nvrhi::writeBuffer(cl, frameCB.Get(), &cb, sizeof(cb));
+            RHI::WriteBuffer(cl, frameCB.Get(), &cb, sizeof(cb));
 
             if (o.type == 0)
             {
                 gs.vertexBuffers = { { .buffer = cubeVB.Get(), .slot = 0, .offset = 0 } };
-                gs.indexBuffer = { .buffer = cubeIB.Get(), .format = nvrhi::Format_R32_UINT, .offset = 0 };
-                nvrhi::setGraphicsState(cl, gs);
-                nvrhi::DrawArguments da; da.vertexCount = cubeIC;
-                nvrhi::drawIndexed(cl, da);
+                gs.indexBuffer = { .buffer = cubeIB.Get(), .format = RHI::Format_R32_UINT, .offset = 0 };
+                RHI::SetGraphicsState(cl, gs);
+                RHI::DrawArguments da; da.vertexCount = cubeIC;
+                RHI::DrawIndexed(cl, da);
             }
             else
             {
                 gs.vertexBuffers = { { .buffer = sphereVB.Get(), .slot = 0, .offset = 0 } };
-                gs.indexBuffer = { .buffer = sphereIB.Get(), .format = nvrhi::Format_R32_UINT, .offset = 0 };
-                nvrhi::setGraphicsState(cl, gs);
-                nvrhi::DrawArguments da; da.vertexCount = sphereIC;
-                nvrhi::drawIndexed(cl, da);
+                gs.indexBuffer = { .buffer = sphereIB.Get(), .format = RHI::Format_R32_UINT, .offset = 0 };
+                RHI::SetGraphicsState(cl, gs);
+                RHI::DrawArguments da; da.vertexCount = sphereIC;
+                RHI::DrawIndexed(cl, da);
             }
         }
 
@@ -670,21 +670,21 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
             lcb.lightColors[i][1] = lightData[i][5];
             lcb.lightColors[i][2] = lightData[i][6];
         }
-        nvrhi::writeBuffer(cl, lightCB.Get(), &lcb, sizeof(lcb));
+        RHI::WriteBuffer(cl, lightCB.Get(), &lcb, sizeof(lcb));
 
-        nvrhi::GraphicsState lgs;
+        RHI::GraphicsState lgs;
         lgs.pipeline = lightPSO.Get();
         lgs.framebuffer = finalFB.Get();
         lgs.bindings = { lightBS.Get() };
-        lgs.viewport.addViewportAndScissorRect(nvrhi::Viewport((float)W, (float)H));
-        nvrhi::setGraphicsState(cl, lgs);
+        lgs.viewport.AddViewportAndScissorRect(RHI::Viewport((float)W, (float)H));
+        RHI::SetGraphicsState(cl, lgs);
 
-        nvrhi::DrawArguments lda;
+        RHI::DrawArguments lda;
         lda.vertexCount = 3;
-        nvrhi::draw(cl, lda);
+        RHI::Draw(cl, lda);
 
-        nvrhi::close(cl);
-        nvrhi::executeCommandList(dev, cl.Get());
+        RHI::Close(cl);
+        RHI::ExecuteCommandList(dev, cl.Get());
 
         swap->Present(1, 0);
 

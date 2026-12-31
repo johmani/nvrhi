@@ -26,9 +26,9 @@
 
 #include <nvrhi/utils.h>
 
-namespace nvrhi::d3d11
+namespace RHI::D3D11
 {
-    DXGI_FORMAT convertFormat(nvrhi::Format format)
+    DXGI_FORMAT convertFormat(RHI::Format format)
     {
         return getDxgiFormatMapping(format).srvFormat;
     }
@@ -72,7 +72,7 @@ namespace nvrhi::d3d11
         case BlendFactor_InvSrc1Alpha:
             return D3D11_BLEND_INV_SRC1_ALPHA;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return D3D11_BLEND_ZERO;
         }
     }
@@ -92,7 +92,7 @@ namespace nvrhi::d3d11
         case BlendOp_Max:
             return D3D11_BLEND_OP_MAX;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return D3D11_BLEND_OP_ADD;
         }
     }
@@ -118,7 +118,7 @@ namespace nvrhi::d3d11
         case StencilOp_DecrementAndWrap:
             return D3D11_STENCIL_OP_DECR;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return D3D11_STENCIL_OP_KEEP;
         }
     }
@@ -144,7 +144,7 @@ namespace nvrhi::d3d11
         case ComparisonFunc_Always:
             return D3D11_COMPARISON_ALWAYS;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return D3D11_COMPARISON_NEVER;
         }
     }
@@ -165,7 +165,7 @@ namespace nvrhi::d3d11
         case PrimitiveType_TriangleStrip:
             return D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
         case PrimitiveType_TriangleFan:
-            utils::NotSupported();
+            Utils::NotSupported();
             return D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
         case PrimitiveType_TriangleListWithAdjacency:
             return D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST_ADJ;
@@ -174,12 +174,12 @@ namespace nvrhi::d3d11
         case PrimitiveType_PatchList:
             if (controlPoints == 0 || controlPoints > 32)
             {
-                utils::InvalidEnum();
+                Utils::InvalidEnum();
                 return D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
             }
             return D3D_PRIMITIVE_TOPOLOGY(D3D_PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST + (controlPoints - 1));
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
         }
     }
@@ -199,7 +199,7 @@ namespace nvrhi::d3d11
         case SamplerAddressMode_MirrorOnce:
             return D3D11_TEXTURE_ADDRESS_MIRROR_ONCE;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return D3D11_TEXTURE_ADDRESS_CLAMP;
         }
     }
@@ -217,7 +217,7 @@ namespace nvrhi::d3d11
         case SamplerReductionType_Maximum:
             return D3D11_FILTER_REDUCTION_TYPE_MAXIMUM;
         default:
-            utils::InvalidEnum();
+            Utils::InvalidEnum();
             return D3D11_FILTER_REDUCTION_TYPE_STANDARD;
         }
     }

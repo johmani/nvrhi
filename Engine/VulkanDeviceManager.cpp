@@ -42,7 +42,7 @@ struct SwapChainImage
     nvrhi::TextureHandle rhiHandle;
 };
 
-struct VKDeviceManager : public Core::RHI::DeviceManager
+struct VKDeviceManager : public Core::GPU::DeviceManager
 {
     struct VulkanExtensionSet
     {
@@ -129,7 +129,7 @@ struct VKDeviceManager : public Core::RHI::DeviceManager
     ~VKDeviceManager();
     nvrhi::IDevice* GetDevice() const override { return validationLayer ? validationLayer : nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
-    bool EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Slice<Core::GPU::AdapterInfo>& outAdapters) override;
     bool CreateInstance();
     bool CreateInstanceInternal();
     bool CreateDevice() override;
@@ -287,7 +287,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL VKDeviceManager::vulkanDebugCallback(vk::DebugRep
     return VK_FALSE;
 }
 
-bool VKDeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters)
+bool VKDeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::GPU::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -295,7 +295,7 @@ bool VKDeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterIn
         return false;
 
     std::vector<vk::PhysicalDevice> devices = vulkanInstance.enumeratePhysicalDevices();
-    outAdapters = PushSlice<Core::RHI::AdapterInfo>(arena, devices.size());
+    outAdapters = PushSlice<Core::GPU::AdapterInfo>(arena, devices.size());
 
     for (size_t i = 0; i < devices.size(); i++)
     {
@@ -308,7 +308,7 @@ bool VKDeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterIn
 
         auto const& properties = properties2.properties;
 
-        Core::RHI::AdapterInfo adapterInfo;
+        Core::GPU::AdapterInfo adapterInfo;
         adapterInfo.name = PushString(arena, properties.deviceName.data());
         adapterInfo.vendorID = properties.vendorID;
         adapterInfo.deviceID = properties.deviceID;
@@ -578,7 +578,7 @@ bool VKDeviceManager::CreateDevice()
     auto vecDeviceExt = stringSetToVector(enabledExtensions.device);
 
     nvrhi::vulkan::DeviceDesc deviceDesc;
-    deviceDesc.errorCB = &Core::RHI::DefaultMessageCallback::GetInstance();
+    deviceDesc.errorCB = &Core::GPU::DefaultMessageCallback::GetInstance();
     deviceDesc.instance = vulkanInstance;
     deviceDesc.physicalDevice = vulkanPhysicalDevice;
     deviceDesc.device = device;
@@ -1141,7 +1141,7 @@ std::vector<const char*> VKDeviceManager::stringSetToVector(const std::unordered
     return ret;
 }
 
-Core::RHI::DeviceManager* Core::RHI::CreateVULKAN() { return new VKDeviceManager(); }
+Core::GPU::DeviceManager* Core::GPU::CreateVULKAN() { return new VKDeviceManager(); }
 
 
 //////////////////////////////////////////////////////////////////////////

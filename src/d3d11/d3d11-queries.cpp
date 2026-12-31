@@ -29,10 +29,10 @@
 
 
 
-namespace nvrhi
+namespace RHI
 {
 
-static bool checkedCreateQuery(const D3D11_QUERY_DESC& queryDesc, const char* name, const d3d11::Context& context, ID3D11Query** pQuery)
+static bool checkedCreateQuery(const D3D11_QUERY_DESC& queryDesc, const char* name, const D3D11::Context& context, ID3D11Query** pQuery)
 {
     const HRESULT res = context.device->CreateQuery(&queryDesc, pQuery);
 
@@ -46,7 +46,7 @@ static bool checkedCreateQuery(const D3D11_QUERY_DESC& queryDesc, const char* na
     return true;
 }
 
-EventQueryHandle createEventQuery(Device* device)
+EventQueryHandle CreateEventQuery(Device* device)
 {
     EventQuery *ret = new EventQuery();
 
@@ -63,14 +63,14 @@ EventQueryHandle createEventQuery(Device* device)
     return EventQueryHandle::Create(ret);
 }
 
-void setEventQuery(Device* device, EventQuery* query, CommandQueue queue)
+void SetEventQuery(Device* device, EventQuery* query, CommandQueue queue)
 {
     (void)queue;
 
     device->m_Context.immediateContext->End(query->query.Get());
 }
 
-bool pollEventQuery(Device* device, EventQuery* query)
+bool PollEventQuery(Device* device, EventQuery* query)
 {
     if (query->resolved)
     {
@@ -88,7 +88,7 @@ bool pollEventQuery(Device* device, EventQuery* query)
     }
 }
 
-void waitEventQuery(Device* device, EventQuery* query)
+void WaitEventQuery(Device* device, EventQuery* query)
 {
     if (query->resolved)
     {
@@ -104,12 +104,12 @@ void waitEventQuery(Device* device, EventQuery* query)
     ASSERT(SUCCEEDED(hr));
 }
 
-void resetEventQuery(Device* device, EventQuery* query)
+void ResetEventQuery(Device* device, EventQuery* query)
 {
     query->resolved = false;
 }
 
-TimerQueryHandle createTimerQuery(Device* device)
+TimerQueryHandle CreateTimerQuery(Device* device)
 {
     TimerQuery *ret = new TimerQuery();
 
@@ -142,21 +142,21 @@ TimerQueryHandle createTimerQuery(Device* device)
     return TimerQueryHandle::Create(ret);
 }
 
-void beginTimerQuery(CommandList* commandList, TimerQuery* query)
+void BeginTimerQuery(CommandList* commandList, TimerQuery* query)
 {
     ASSERT(!query->resolved);
     commandList->m_Context.immediateContext->Begin(query->disjoint.Get());
     commandList->m_Context.immediateContext->End(query->start.Get());
 }
 
-void endTimerQuery(CommandList* commandList, TimerQuery* query)
+void EndTimerQuery(CommandList* commandList, TimerQuery* query)
 {
     ASSERT(!query->resolved);
     commandList->m_Context.immediateContext->End(query->end.Get());
     commandList->m_Context.immediateContext->End(query->disjoint.Get());
 }
 
-bool pollTimerQuery(Device* device, TimerQuery* query)
+bool PollTimerQuery(Device* device, TimerQuery* query)
 {
     if (query->resolved)
     {
@@ -175,7 +175,7 @@ bool pollTimerQuery(Device* device, TimerQuery* query)
     }
 }
 
-float getTimerQueryTime(Device* device, TimerQuery* query)
+float GetTimerQueryTime(Device* device, TimerQuery* query)
 {
     if (!query->resolved)
     {
@@ -215,7 +215,7 @@ float getTimerQueryTime(Device* device, TimerQuery* query)
     return query->time;
 }
 
-void resetTimerQuery(Device* device, TimerQuery* query)
+void ResetTimerQuery(Device* device, TimerQuery* query)
 {
     query->resolved = false;
     query->time = 0.f;

@@ -36,7 +36,7 @@
 
 // bit field defines
 #if defined(__cplusplus) || __HLSL_VERSION >= 2021 || __SLANG__
-namespace nvrhi
+namespace RHI
 {
     typedef uint64 GpuVirtualAddress;
     struct GpuVirtualAddressAndStride
@@ -45,7 +45,7 @@ namespace nvrhi
         uint64 strideInBytes;
     };
 
-    namespace rt
+    namespace RT
     {
         //////////////////////////////////////////////////////////////////////////
         // Indirect Arg Structs that are shader friendly
@@ -66,7 +66,7 @@ namespace nvrhi
             GpuVirtualAddress blasDeviceAddress;
         };
 
-        namespace cluster
+        namespace Cluster
         {
             static const uint32 kClasByteAlignment = 128;
             static const uint32 kClasMaxTriangles = 256; // Defined by spec
@@ -262,9 +262,9 @@ namespace nvrhi
                 uint32                  clusterAddressStride; // Stride of the elements of clusterAddresses, in bytes
                 GpuVirtualAddress         clusterAddresses;     // Address of an array of D3D12_GPU_VIRTUAL_ADDRESS holding valid addresses of CLAS previously constructed
             };
-        } // namespace cluster
-    } // namespace rt
-} // namespace nvrhi
+        } // namespace Cluster
+    } // namespace RT
+} // namespace RHI
 
 #endif // __HLSL_VERSION 2021
 #endif

@@ -30,12 +30,12 @@
 
 #include <d3d11.h>
 
-namespace nvrhi::ObjectTypes
+namespace RHI::ObjectTypes
 {
     constexpr ObjectType Nvrhi_D3D11_Device = 0x00010101;
 };
 
-namespace nvrhi::d3d11
+namespace RHI::D3D11
 {
     struct DeviceDesc
     {
@@ -45,5 +45,5 @@ namespace nvrhi::d3d11
 
     NVRHI_API DeviceHandle createDevice(const DeviceDesc& desc);
 
-    NVRHI_API DXGI_FORMAT convertFormat(nvrhi::Format format);
+    NVRHI_API DXGI_FORMAT convertFormat(RHI::Format format);
 }

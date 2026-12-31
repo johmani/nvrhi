@@ -558,11 +558,11 @@ namespace Core {
         }
 
         if (applicationDesc.createDefaultDevice)
-            RHI::TryCreateDefaultDevice();
+            GPU::TryCreateDefaultDevice();
 
         if (!applicationDesc.deviceDesc.headlessDevice)
         {
-            mainWindow.swapChain = RHI::GetDeviceManager()->CreateSwapChain(mainWindow.desc.swapChainDesc, mainWindow.handle);
+            mainWindow.swapChain = GPU::GetDeviceManager()->CreateSwapChain(mainWindow.desc.swapChainDesc, mainWindow.handle);
         }
     }
 
@@ -575,9 +575,9 @@ namespace Core {
         // GPU queries must be released while their device is alive
         for (Profiler::GPURecord& record : gpuProfilerRecords)
         {
-            for (nvrhi::TimerQuery* query : record.tq)
+            for (RHI::TimerQuery* query : record.tq)
                 if (query)
-                    nvrhi::Release(query);
+                    RHI::Release(query);
         }
         ArenaArrayRelease(gpuProfilerRecords);
 #endif // ENABLE_GPU_PROFILER
@@ -644,12 +644,12 @@ namespace Core {
         // the swap chain must be destroyed before its device
         DestroyWindow(mainWindow);
 
-        for (RHI::DeviceManager* manager : managers)
+        for (GPU::DeviceManager* manager : managers)
         {
             if (manager)
             {
-                nvrhi::Device* device = manager->GetDevice();
-                nvrhi::waitForIdle(device);
+                RHI::Device* device = manager->GetDevice();
+                RHI::WaitForIdle(device);
                 delete manager;
             }
         }
@@ -707,13 +707,13 @@ namespace Core {
         swapChainFramebuffers.resize(backBufferCount);
         for (uint32 index = 0; index < backBufferCount; index++)
         {
-            nvrhi::Texture* texture = GetBackBuffer(index);
-            nvrhi::FramebufferAttachment attachment;
+            RHI::Texture* texture = GetBackBuffer(index);
+            RHI::FramebufferAttachment attachment;
             attachment.texture = texture;
 
-            nvrhi::FramebufferDesc framebufferDesc;
+            RHI::FramebufferDesc framebufferDesc;
             framebufferDesc.colorAttachments.push_back(attachment);
-            swapChainFramebuffers[index] = nvrhi::createFramebuffer(nvrhiDevice, framebufferDesc);
+            swapChainFramebuffers[index] = RHI::CreateFramebuffer(nvrhiDevice, framebufferDesc);
         }
     }
 
@@ -726,7 +726,7 @@ namespace Core {
         if (width == 0 || height == 0)
             return;
 
-        if (int(desc.backBufferWidth) != width || int(desc.backBufferHeight) != height || (desc.vsync != isVSync && nvrhi::getGraphicsAPI(nvrhiDevice) == nvrhi::GraphicsAPI_VULKAN))
+        if (int(desc.backBufferWidth) != width || int(desc.backBufferHeight) != height || (desc.vsync != isVSync && RHI::GetGraphicsAPI(nvrhiDevice) == RHI::GraphicsAPI_VULKAN))
         {
             isVSync = desc.vsync;
 
@@ -734,12 +734,12 @@ namespace Core {
         }
     }
 
-    nvrhi::Framebuffer* SwapChain::GetCurrentFramebuffer()
+    RHI::Framebuffer* SwapChain::GetCurrentFramebuffer()
     {
         return GetFramebuffer(GetCurrentBackBufferIndex());
     }
 
-    nvrhi::Framebuffer* SwapChain::GetFramebuffer(uint32 index)
+    RHI::Framebuffer* SwapChain::GetFramebuffer(uint32 index)
     {
         if (index < swapChainFramebuffers.size)
             return swapChainFramebuffers[index];
@@ -751,7 +751,7 @@ namespace Core {
     // RHI
     //////////////////////////////////////////////////////////////////////////
     
-    namespace RHI {
+    namespace GPU {
 
         DeviceManager* CreateDeviceManager(const DeviceDesc& desc)
         {
@@ -768,19 +768,19 @@ namespace Core {
 
             DeviceManager* dm = nullptr;
 
-            const char* apiName = nvrhi::utils::GraphicsAPIToString(desc.api);
+            const char* apiName = RHI::Utils::GraphicsAPIToString(desc.api);
             LOG_INFO("Trying to create backend API: %s", apiName);
 
             switch (desc.api)
             {
 #if NVRHI_HAS_D3D11
-            case nvrhi::GraphicsAPI_D3D11:  dm = CreateD3D11(); break;
+            case RHI::GraphicsAPI_D3D11:  dm = CreateD3D11(); break;
 #endif
 #if NVRHI_HAS_D3D12
-            case nvrhi::GraphicsAPI_D3D12:  dm = CreateD3D12(); break;
+            case RHI::GraphicsAPI_D3D12:  dm = CreateD3D12(); break;
 #endif
 #if NVRHI_HAS_VULKAN
-            case nvrhi::GraphicsAPI_VULKAN: dm = CreateVULKAN(); break;
+            case RHI::GraphicsAPI_VULKAN: dm = CreateVULKAN(); break;
 #endif
             }
 
@@ -805,7 +805,7 @@ namespace Core {
             return nullptr;
         }
 
-        nvrhi::DeviceHandle GetDevice(uint32 index)
+        RHI::DeviceHandle GetDevice(uint32 index)
         {
             auto& managers = GetAppContext().managers;
 
@@ -829,18 +829,18 @@ namespace Core {
             }
         }
 
-        nvrhi::ShaderHandle CreateStaticShader(nvrhi::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines, const nvrhi::ShaderDesc& desc)
+        RHI::ShaderHandle CreateStaticShader(RHI::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines, const RHI::ShaderDesc& desc)
         {
             CORE_PROFILE_FUNCTION();
 
-            nvrhi::ShaderHandle shader;
+            RHI::ShaderHandle shader;
 
             Buffer buffer;
-            switch (nvrhi::getGraphicsAPI(device))
+            switch (RHI::GetGraphicsAPI(device))
             {
-            case nvrhi::GraphicsAPI_D3D11:  buffer = staticShader.dxbc;  break;
-            case nvrhi::GraphicsAPI_D3D12:  buffer = staticShader.dxil;  break;
-            case nvrhi::GraphicsAPI_VULKAN: buffer = staticShader.spirv; break;
+            case RHI::GraphicsAPI_D3D11:  buffer = staticShader.dxbc;  break;
+            case RHI::GraphicsAPI_D3D12:  buffer = staticShader.dxil;  break;
+            case RHI::GraphicsAPI_VULKAN: buffer = staticShader.spirv; break;
             }
 
             const void* permutationBytecode = buffer.data;
@@ -858,23 +858,23 @@ namespace Core {
                 LOG_ERROR("CreateStaticShader : %s", message.data);
             }
 
-            shader = nvrhi::createShader(device, desc, permutationBytecode, permutationSize);
+            shader = RHI::CreateShader(device, desc, permutationBytecode, permutationSize);
 
             return shader;
         }
 
-        nvrhi::ShaderLibraryHandle CreateShaderLibrary(nvrhi::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines)
+        RHI::ShaderLibraryHandle CreateShaderLibrary(RHI::Device* device, StaticShader staticShader, Slice<ShaderMacro> defines)
         {
             CORE_PROFILE_FUNCTION();
 
-            nvrhi::ShaderLibraryHandle shader;
+            RHI::ShaderLibraryHandle shader;
 
             Buffer buffer;
-            switch (nvrhi::getGraphicsAPI(device))
+            switch (RHI::GetGraphicsAPI(device))
             {
-            case nvrhi::GraphicsAPI_D3D11:  buffer = staticShader.dxbc;  break;
-            case nvrhi::GraphicsAPI_D3D12:  buffer = staticShader.dxil;  break;
-            case nvrhi::GraphicsAPI_VULKAN: buffer = staticShader.spirv; break;
+            case RHI::GraphicsAPI_D3D11:  buffer = staticShader.dxbc;  break;
+            case RHI::GraphicsAPI_D3D12:  buffer = staticShader.dxil;  break;
+            case RHI::GraphicsAPI_VULKAN: buffer = staticShader.spirv; break;
             }
 
             const void* permutationBytecode = buffer.data;
@@ -892,7 +892,7 @@ namespace Core {
                 LOG_ERROR("CreateStaticShader : %s", message.data);
             }
 
-            shader = nvrhi::createShaderLibrary(device, permutationBytecode, permutationSize);
+            shader = RHI::CreateShaderLibrary(device, permutationBytecode, permutationSize);
 
             return shader;
         }
@@ -922,21 +922,21 @@ namespace Core {
             if (!CreateDevice())
                 return false;
 
-            nvrhi::GraphicsAPI backend = nvrhi::getGraphicsAPI(GetDevice());
-            const char* apiName = nvrhi::utils::GraphicsAPIToString(backend);
+            RHI::GraphicsAPI backend = RHI::GetGraphicsAPI(GetDevice());
+            const char* apiName = RHI::Utils::GraphicsAPIToString(backend);
             LOG_INFO("[Backend API] : %s", apiName);
 
             return true;
         }
 
-        void LogDeviceMessage(nvrhi::MessageSeverity severity, const char* messageText, void* userData)
+        void LogDeviceMessage(RHI::MessageSeverity severity, const char* messageText, void* userData)
         {
             switch (severity)
             {
-            case nvrhi::MessageSeverity_Info:    LOG_INFO("[DeviceManager] : %s", messageText); break;
-            case nvrhi::MessageSeverity_Warning: LOG_WARN("[DeviceManager] : %s", messageText); break;
-            case nvrhi::MessageSeverity_Error:   LOG_ERROR("[DeviceManager] : %s", messageText); break;
-            case nvrhi::MessageSeverity_Fatal:   LOG_CRITICAL("[DeviceManager] : %s", messageText); break;
+            case RHI::MessageSeverity_Info:    LOG_INFO("[DeviceManager] : %s", messageText); break;
+            case RHI::MessageSeverity_Warning: LOG_WARN("[DeviceManager] : %s", messageText); break;
+            case RHI::MessageSeverity_Error:   LOG_ERROR("[DeviceManager] : %s", messageText); break;
+            case RHI::MessageSeverity_Fatal:   LOG_CRITICAL("[DeviceManager] : %s", messageText); break;
             }
         }
     }
@@ -1433,7 +1433,7 @@ namespace Core {
         }
 
 #ifdef ENABLE_GPU_PROFILER
-        static int BeginGPURecord(nvrhi::Device* device, nvrhi::CommandList* commandList, StringView name)
+        static int BeginGPURecord(RHI::Device* device, RHI::CommandList* commandList, StringView name)
         {
             auto& ctx = GetAppContext();
 
@@ -1449,10 +1449,10 @@ namespace Core {
             if (!record.tq[0])
             {
                 for (int i = 0; i < 2; i++)
-                    record.tq[i] = nvrhi::createTimerQuery(device).Detach();
+                    record.tq[i] = RHI::CreateTimerQuery(device).Detach();
             }
 
-            nvrhi::beginTimerQuery(commandList, record.tq[record.tqIndex]);
+            RHI::BeginTimerQuery(commandList, record.tq[record.tqIndex]);
 
             record.depth = ctx.gpuProfilerDepth;
             ctx.gpuProfilerDepth++;
@@ -1461,18 +1461,18 @@ namespace Core {
 #endif // ENABLE_GPU_PROFILER
 
 #ifdef ENABLE_GPU_PROFILER
-        static void EndGPURecord(nvrhi::Device* device, nvrhi::CommandList* commandList, int index)
+        static void EndGPURecord(RHI::Device* device, RHI::CommandList* commandList, int index)
         {
             auto& ctx = GetAppContext();
 
             auto& record = ctx.gpuProfilerRecords[index];
-            nvrhi::endTimerQuery(commandList, record.tq[record.tqIndex]);
+            RHI::EndTimerQuery(commandList, record.tq[record.tqIndex]);
 
             uint32 prevIndex = 1 - record.tqIndex;
-            if (nvrhi::pollTimerQuery(device, record.tq[prevIndex]))
+            if (RHI::PollTimerQuery(device, record.tq[prevIndex]))
             {
-                record.delta = nvrhi::getTimerQueryTime(device, record.tq[prevIndex]) * 1000.0f;
-                nvrhi::resetTimerQuery(device, record.tq[prevIndex]);
+                record.delta = RHI::GetTimerQueryTime(device, record.tq[prevIndex]) * 1000.0f;
+                RHI::ResetTimerQuery(device, record.tq[prevIndex]);
             }
             record.tqIndex = prevIndex;
             record.lastWrite = (float)Application::GetTime();
@@ -1491,7 +1491,7 @@ namespace Core {
         CPUScope::~CPUScope() { EndCPURecord(index, start); }
 
 #ifdef ENABLE_GPU_PROFILER
-        GPUScope::GPUScope(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName)
+        GPUScope::GPUScope(RHI::Device* pDevice, RHI::CommandList* pCommandList, StringView pName)
             : device(pDevice)
             , commandList(pCommandList)
             , name(pName)
@@ -1586,7 +1586,7 @@ namespace Core {
         }
 
 #ifdef ENABLE_GPU_PROFILER
-        void GPUBegin(nvrhi::Device* pDevice, nvrhi::CommandList* pCommandList, StringView pName)
+        void GPUBegin(RHI::Device* pDevice, RHI::CommandList* pCommandList, StringView pName)
         {
             GPUMarker marker;
             marker.device = pDevice;

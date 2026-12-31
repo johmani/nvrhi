@@ -90,7 +90,7 @@ static StringView GetAdapterName(Arena* arena, const DXGI_ADAPTER_DESC& aDesc)
     return PushUtf8(arena, aDesc.Description, length);
 }
 
-static bool EnumerateDXGIAdapters(IDXGIFactory* factory, Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters)
+static bool EnumerateDXGIAdapters(IDXGIFactory* factory, Arena* arena, Slice<Core::GPU::AdapterInfo>& outAdapters)
 {
     outAdapters = {};
 
@@ -103,7 +103,7 @@ static bool EnumerateDXGIAdapters(IDXGIFactory* factory, Arena* arena, Slice<Cor
         count++;
     }
 
-    Slice<Core::RHI::AdapterInfo> adapters = PushSlice<Core::RHI::AdapterInfo>(arena, count);
+    Slice<Core::GPU::AdapterInfo> adapters = PushSlice<Core::GPU::AdapterInfo>(arena, count);
 
     for (uint32 i = 0; i < count; i++)
     {
@@ -117,7 +117,7 @@ static bool EnumerateDXGIAdapters(IDXGIFactory* factory, Arena* arena, Slice<Cor
         if (FAILED(hr))
             return false;
 
-        Core::RHI::AdapterInfo adapterInfo;
+        Core::GPU::AdapterInfo adapterInfo;
         adapterInfo.name = GetAdapterName(arena, desc);
         adapterInfo.vendorID = desc.VendorId;
         adapterInfo.deviceID = desc.DeviceId;
@@ -145,7 +145,7 @@ struct DX11SwapChain : public Core::SwapChain
 {
     Microsoft::WRL::ComPtr<IDXGISwapChain>  swapChain;
     DXGI_SWAP_CHAIN_DESC                swapChainDesc{};
-    nvrhi::TextureHandle                rhiBackBuffer;
+    RHI::TextureHandle                rhiBackBuffer;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> D3D11BackBuffer;
 
     ~DX11SwapChain()
@@ -164,8 +164,8 @@ struct DX11SwapChain : public Core::SwapChain
         swapChain = nullptr;
     }
 
-    nvrhi::Texture* GetCurrentBackBuffer() override        { return rhiBackBuffer;                          }
-    nvrhi::Texture* GetBackBuffer(uint32 index) override { return (index == 0) ? rhiBackBuffer : nullptr; }
+    RHI::Texture* GetCurrentBackBuffer() override        { return rhiBackBuffer;                          }
+    RHI::Texture* GetBackBuffer(uint32 index) override { return (index == 0) ? rhiBackBuffer : nullptr; }
     uint32 GetCurrentBackBufferIndex() override           { return 0;                                      }
     uint32 GetBackBufferCount() override                  { return 1;                                      }
     bool Present() override;
@@ -176,21 +176,21 @@ struct DX11SwapChain : public Core::SwapChain
     void ReleaseRenderTarget();
 };
 
-struct DX11DeviceManager : public Core::RHI::DeviceManager
+struct DX11DeviceManager : public Core::GPU::DeviceManager
 {
     Microsoft::WRL::ComPtr<IDXGIFactory1>       dxgiFactory;
     Microsoft::WRL::ComPtr<IDXGIAdapter>        dxgiAdapter;
     Microsoft::WRL::ComPtr<ID3D11Device>        device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> immediateContext;
-    nvrhi::DeviceHandle                     nvrhiDevice;
+    RHI::DeviceHandle                     nvrhiDevice;
     StringView                              rendererString = ""; // in the application's permanent arena
 
     ~DX11DeviceManager();
     StringView GetRendererString() const override { return rendererString; }
-    nvrhi::Device* GetDevice() const override { return nvrhiDevice; }
+    RHI::Device* GetDevice() const override { return nvrhiDevice; }
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
     void ReportLiveObjects() override;
-    bool EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Slice<Core::GPU::AdapterInfo>& outAdapters) override;
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
 
@@ -213,13 +213,13 @@ DX11DeviceManager::~DX11DeviceManager()
         const ULONG references = device.Detach()->Release();
         if (references != 0)
         {
-            nvrhi::MessageCallback callback = desc.messageCallback;
+            RHI::MessageCallback callback = desc.messageCallback;
             if (!callback.function)
-                callback.function = Core::RHI::LogDeviceMessage;
+                callback.function = Core::GPU::LogDeviceMessage;
 
             ArenaScope scratch(ScratchBegin());
             StringView message = PushFormat(scratch, "D3D11 device leaked, %u references left", (uint32)references);
-            nvrhi::sendMessage(callback, nvrhi::MessageSeverity_Error, message.data);
+            RHI::ReportMessage(callback, RHI::MessageSeverity_Error, message.data);
         }
     }
     instanceCreated = false;
@@ -267,14 +267,14 @@ Core::SwapChain* DX11DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
     // So we need to use a non-sRGB format here, but store the true sRGB format for later framebuffer creation.
     switch (swapChainDesc.swapChainFormat)  // NOLINT(clang-diagnostic-switch-enum)
     {
-    case nvrhi::Format_SRGBA8_UNORM:
+    case RHI::Format_SRGBA8_UNORM:
         dx11SwapChain->swapChainDesc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         break;
-    case nvrhi::Format_SBGRA8_UNORM:
+    case RHI::Format_SBGRA8_UNORM:
         dx11SwapChain->swapChainDesc.BufferDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
         break;
     default:
-        dx11SwapChain->swapChainDesc.BufferDesc.Format = nvrhi::d3d11::convertFormat(swapChainDesc.swapChainFormat);
+        dx11SwapChain->swapChainDesc.BufferDesc.Format = RHI::D3D11::convertFormat(swapChainDesc.swapChainFormat);
         break;
     }
 
@@ -325,7 +325,7 @@ void DX11DeviceManager::ReportLiveObjects()
         pDebug->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_DETAIL);
 }
 
-bool DX11DeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters)
+bool DX11DeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::GPU::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -412,18 +412,18 @@ bool DX11DeviceManager::CreateDevice()
         desc.featureLevel  = (uint32)fl;
     }
 
-    nvrhi::d3d11::DeviceDesc deviceDesc;
+    RHI::D3D11::DeviceDesc deviceDesc;
     deviceDesc.messageCallback = desc.messageCallback;
     if (!deviceDesc.messageCallback.function)
-        deviceDesc.messageCallback.function = Core::RHI::LogDeviceMessage;
+        deviceDesc.messageCallback.function = Core::GPU::LogDeviceMessage;
     deviceDesc.context = immediateContext.Get();
 
-    nvrhiDevice = nvrhi::d3d11::createDevice(deviceDesc);
+    nvrhiDevice = RHI::D3D11::createDevice(deviceDesc);
 
     if (desc.enableNvrhiValidationLayer)
     {
 #ifdef ENABLE_NVRHI_VALIDATION
-        nvrhiDevice = nvrhi::validation::createValidationLayer(nvrhiDevice);
+        nvrhiDevice = RHI::validation::createValidationLayer(nvrhiDevice);
 #else
         LOG_WARN("The NVRHI validation layer is not ported yet");
 #endif // ENABLE_NVRHI_VALIDATION
@@ -432,7 +432,7 @@ bool DX11DeviceManager::CreateDevice()
     return true;
 }
 
-Core::RHI::DeviceManager* Core::RHI::CreateD3D11() { return new DX11DeviceManager(); }
+Core::GPU::DeviceManager* Core::GPU::CreateD3D11() { return new DX11DeviceManager(); }
 
 //////////////////////////////////////////////////////////////////////////
 // DX11SwapChain
@@ -443,7 +443,7 @@ bool DX11SwapChain::Present()
     CORE_PROFILE_FUNCTION();
 
     HRESULT result = swapChain->Present(desc.vsync ? 1 : 0, 0);
-    nvrhi::runGarbageCollection(nvrhiDevice);
+    RHI::RunGarbageCollection(nvrhiDevice);
 
     return SUCCEEDED(result);
 }
@@ -516,7 +516,7 @@ bool DX11SwapChain::CreateRenderTarget(uint32 width, uint32 height)
         return false;
     }
 
-    nvrhi::TextureDesc textureDesc;
+    RHI::TextureDesc textureDesc;
     textureDesc.width = width;
     textureDesc.height = height;
     textureDesc.sampleCount = desc.swapChainSampleCount;
@@ -526,7 +526,7 @@ bool DX11SwapChain::CreateRenderTarget(uint32 width, uint32 height)
     textureDesc.isRenderTarget = true;
     textureDesc.isUAV = false;
 
-    rhiBackBuffer = nvrhi::createHandleForNativeTexture(nvrhiDevice, nvrhi::ObjectTypes::D3D11_Resource, static_cast<ID3D11Resource*>(D3D11BackBuffer.Get()), textureDesc);
+    rhiBackBuffer = RHI::CreateHandleForNativeTexture(nvrhiDevice, RHI::ObjectTypes::D3D11_Resource, static_cast<ID3D11Resource*>(D3D11BackBuffer.Get()), textureDesc);
 
     if (FAILED(hr))
     {
@@ -549,23 +549,23 @@ void DX11SwapChain::ReleaseRenderTarget()
 //////////////////////////////////////////////////////////////////////////
 #ifdef NVRHI_HAS_D3D12
 
-struct DX12DeviceManager : public Core::RHI::DeviceManager
+struct DX12DeviceManager : public Core::GPU::DeviceManager
 {
-    nvrhi::RefCountPtr<IDXGIFactory2>      dxgiFactory2;
-    nvrhi::RefCountPtr<ID3D12Device>       device;
-    nvrhi::RefCountPtr<ID3D12CommandQueue> graphicsQueue;
-    nvrhi::RefCountPtr<ID3D12CommandQueue> computeQueue;
-    nvrhi::RefCountPtr<ID3D12CommandQueue> copyQueue;
-    nvrhi::RefCountPtr<IDXGIAdapter>       dxgiAdapter;
-    nvrhi::DeviceHandle                    nvrhiDevice;
+    RHI::RefCountPtr<IDXGIFactory2>      dxgiFactory2;
+    RHI::RefCountPtr<ID3D12Device>       device;
+    RHI::RefCountPtr<ID3D12CommandQueue> graphicsQueue;
+    RHI::RefCountPtr<ID3D12CommandQueue> computeQueue;
+    RHI::RefCountPtr<ID3D12CommandQueue> copyQueue;
+    RHI::RefCountPtr<IDXGIAdapter>       dxgiAdapter;
+    RHI::DeviceHandle                    nvrhiDevice;
     StringView                             rendererString = "";
 
     ~DX12DeviceManager();
     Core::SwapChain* CreateSwapChain(const Core::SwapChainDesc& swapChainDesc, void* windowHandle) override;
     StringView GetRendererString() const override;
-    nvrhi::IDevice* GetDevice() const override;
+    RHI::IDevice* GetDevice() const override;
     void ReportLiveObjects() override;
-    bool EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters) override;
+    bool EnumerateAdapters(Arena* arena, Slice<Core::GPU::AdapterInfo>& outAdapters) override;
     bool CreateInstanceInternal() override;
     bool CreateDevice() override;
     
@@ -574,24 +574,24 @@ struct DX12DeviceManager : public Core::RHI::DeviceManager
 
 struct DX12SwapChain : public Core::SwapChain
 {
-    nvrhi::RefCountPtr<IDXGISwapChain3>             swapChain;
+    RHI::RefCountPtr<IDXGISwapChain3>             swapChain;
     DXGI_SWAP_CHAIN_DESC1                           swapChainDesc{};
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC                 fullScreenDesc{};
     HWND                                            hWnd = nullptr;
-    Array<nvrhi::RefCountPtr<ID3D12Resource>> swapChainBuffers;
-    Array<nvrhi::TextureHandle>               rhiSwapChainBuffers;
-    nvrhi::RefCountPtr<ID3D12Fence>	                frameFence;
+    Array<RHI::RefCountPtr<ID3D12Resource>> swapChainBuffers;
+    Array<RHI::TextureHandle>               rhiSwapChainBuffers;
+    RHI::RefCountPtr<ID3D12Fence>	                frameFence;
     Array<HANDLE>                             frameFenceEvents;
     UINT64                                          frameCount = 1;
     bool                                            tearingSupported = false;
     DX12DeviceManager*                              dx12deviceManager = nullptr;
 
     ~DX12SwapChain();
-    nvrhi::ITexture* GetCurrentBackBuffer() override { return rhiSwapChainBuffers[swapChain->GetCurrentBackBufferIndex()]; }
+    RHI::ITexture* GetCurrentBackBuffer() override { return rhiSwapChainBuffers[swapChain->GetCurrentBackBufferIndex()]; }
     uint32 GetCurrentBackBufferIndex() override { return swapChain->GetCurrentBackBufferIndex(); }
     uint32 GetBackBufferCount() override { return swapChainDesc.BufferCount; }
     void ResizeSwapChain(uint32 width, uint32 height) override;
-    nvrhi::ITexture* GetBackBuffer(uint32 index) override;
+    RHI::ITexture* GetBackBuffer(uint32 index) override;
     bool BeginFrame() override;
     bool Present() override;
     bool CreateRenderTargets(uint32 width, uint32 height);
@@ -666,18 +666,18 @@ Core::SwapChain* DX12DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
     // So we need to use a non-sRGB format here, but store the true sRGB format for later framebuffer creation.
     switch (swapChainDesc.swapChainFormat)  // NOLINT(clang-diagnostic-switch-enum)
     {
-    case nvrhi::Format_SRGBA8_UNORM:
+    case RHI::Format_SRGBA8_UNORM:
         dx12SwapChain->swapChainDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         break;
-    case nvrhi::Format_SBGRA8_UNORM:
+    case RHI::Format_SBGRA8_UNORM:
         dx12SwapChain->swapChainDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
         break;
     default:
-        dx12SwapChain->swapChainDesc.Format = nvrhi::d3d12::convertFormat(swapChainDesc.swapChainFormat);
+        dx12SwapChain->swapChainDesc.Format = RHI::d3d12::convertFormat(swapChainDesc.swapChainFormat);
         break;
     }
 
-    nvrhi::RefCountPtr<IDXGIFactory5> pDxgiFactory5;
+    RHI::RefCountPtr<IDXGIFactory5> pDxgiFactory5;
     if (SUCCEEDED(dxgiFactory2->QueryInterface(IID_PPV_ARGS(&pDxgiFactory5))))
     {
         BOOL supported = 0;
@@ -690,7 +690,7 @@ Core::SwapChain* DX12DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
         dx12SwapChain->swapChainDesc.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
     }
 
-    nvrhi::RefCountPtr<IDXGISwapChain1> pSwapChain1;
+    RHI::RefCountPtr<IDXGISwapChain1> pSwapChain1;
     {
         CORE_PROFILE_SCOPE("dxgiFactory2->CreateSwapChainForHwnd");
 
@@ -730,13 +730,13 @@ Core::SwapChain* DX12DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
 
 StringView DX12DeviceManager::GetRendererString() const { return rendererString; }
 
-nvrhi::IDevice* DX12DeviceManager::GetDevice() const { return nvrhiDevice; }
+RHI::IDevice* DX12DeviceManager::GetDevice() const { return nvrhiDevice; }
 
 void DX12DeviceManager::ReportLiveObjects()
 {
     CORE_PROFILE_FUNCTION();
 
-    nvrhi::RefCountPtr<IDXGIDebug> pDebug;
+    RHI::RefCountPtr<IDXGIDebug> pDebug;
     DXGIGetDebugInterface1(0, IID_PPV_ARGS(&pDebug));
 
     if (pDebug)
@@ -750,7 +750,7 @@ void DX12DeviceManager::ReportLiveObjects()
     }
 }
 
-bool DX12DeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::RHI::AdapterInfo>& outAdapters)
+bool DX12DeviceManager::EnumerateAdapters(Arena* arena, Slice<Core::GPU::AdapterInfo>& outAdapters)
 {
     CORE_PROFILE_FUNCTION();
 
@@ -784,7 +784,7 @@ bool DX12DeviceManager::CreateDevice()
 
     if (desc.enableDebugRuntime)
     {
-        nvrhi::RefCountPtr<ID3D12Debug> pDebug;
+        RHI::RefCountPtr<ID3D12Debug> pDebug;
         HRESULT hr = D3D12GetDebugInterface(IID_PPV_ARGS(&pDebug));
 
         if (SUCCEEDED(hr))
@@ -795,7 +795,7 @@ bool DX12DeviceManager::CreateDevice()
 
     if (desc.enableGPUValidation)
     {
-        nvrhi::RefCountPtr<ID3D12Debug3> debugController3;
+        RHI::RefCountPtr<ID3D12Debug3> debugController3;
         HRESULT hr = D3D12GetDebugInterface(IID_PPV_ARGS(&debugController3));
 
         if (SUCCEEDED(hr))
@@ -849,7 +849,7 @@ bool DX12DeviceManager::CreateDevice()
     {
         CORE_PROFILE_SCOPE("enableDebugRuntime");
 
-        nvrhi::RefCountPtr<ID3D12InfoQueue> pInfoQueue;
+        RHI::RefCountPtr<ID3D12InfoQueue> pInfoQueue;
         device->QueryInterface(&pInfoQueue);
 
         if (pInfoQueue)
@@ -909,8 +909,8 @@ bool DX12DeviceManager::CreateDevice()
         copyQueue->SetName(L"Copy Queue");
     }
 
-    nvrhi::d3d12::DeviceDesc deviceDesc;
-    deviceDesc.errorCB = &Core::RHI::DefaultMessageCallback::GetInstance();
+    RHI::d3d12::DeviceDesc deviceDesc;
+    deviceDesc.errorCB = &Core::GPU::DefaultMessageCallback::GetInstance();
     deviceDesc.pDevice = device;
     deviceDesc.pGraphicsCommandQueue = graphicsQueue;
     deviceDesc.pComputeCommandQueue = computeQueue;
@@ -918,11 +918,11 @@ bool DX12DeviceManager::CreateDevice()
     deviceDesc.logBufferLifetime = desc.logBufferLifetime;
     deviceDesc.enableHeapDirectlyIndexed = desc.enableHeapDirectlyIndexed;
 
-    nvrhiDevice = nvrhi::d3d12::createDevice(deviceDesc);
+    nvrhiDevice = RHI::d3d12::createDevice(deviceDesc);
 
     if (desc.enableNvrhiValidationLayer)
     {
-        nvrhiDevice = nvrhi::validation::createValidationLayer(nvrhiDevice);
+        nvrhiDevice = RHI::validation::createValidationLayer(nvrhiDevice);
     }
 
     return true;
@@ -930,7 +930,7 @@ bool DX12DeviceManager::CreateDevice()
 
 bool DX12DeviceManager::IsNvDeviceID(UINT id) { return id == 0x10DE; }
 
-Core::RHI::DeviceManager* Core::RHI::CreateD3D12() { return new DX12DeviceManager(); }
+Core::GPU::DeviceManager* Core::GPU::CreateD3D12() { return new DX12DeviceManager(); }
 
 //////////////////////////////////////////////////////////////////////////
 // DX12SwapChain
@@ -1005,7 +1005,7 @@ void DX12SwapChain::ResizeSwapChain(uint32 width, uint32 height)
     ResizeBackBuffers();
 }
 
-nvrhi::ITexture* DX12SwapChain::GetBackBuffer(uint32 index)
+RHI::ITexture* DX12SwapChain::GetBackBuffer(uint32 index)
 {
     if (index < rhiSwapChainBuffers.size)
         return rhiSwapChainBuffers[index];
@@ -1071,7 +1071,7 @@ bool DX12SwapChain::CreateRenderTargets(uint32 width, uint32 height)
         if ((HRESULT)hr < 0) 
             return false;
 
-        nvrhi::TextureDesc textureDesc;
+        RHI::TextureDesc textureDesc;
         textureDesc.width = width;
         textureDesc.height = height;
         textureDesc.sampleCount = desc.swapChainSampleCount;
@@ -1080,10 +1080,10 @@ bool DX12SwapChain::CreateRenderTargets(uint32 width, uint32 height)
         textureDesc.debugName = "SwapChainBuffer";
         textureDesc.isRenderTarget = true;
         textureDesc.isUAV = false;
-        textureDesc.initialState = nvrhi::ResourceStates_Present;
+        textureDesc.initialState = RHI::ResourceStates_Present;
         textureDesc.keepInitialState = true;
 
-        rhiSwapChainBuffers[n] = nvrhiDevice->createHandleForNativeTexture(nvrhi::ObjectTypes::D3D12_Resource, nvrhi::Object(swapChainBuffers[n]), textureDesc);
+        rhiSwapChainBuffers[n] = nvrhiDevice->createHandleForNativeTexture(RHI::ObjectTypes::D3D12_Resource, RHI::Object(swapChainBuffers[n]), textureDesc);
     }
 
     return true;
@@ -2899,7 +2899,7 @@ namespace Core {
 
         // the main window is created before the device, the application creates its swap chain
         if (!context.managers.empty())
-            window.swapChain = RHI::GetDeviceManager()->CreateSwapChain(window.desc.swapChainDesc, window.handle);
+            window.swapChain = GPU::GetDeviceManager()->CreateSwapChain(window.desc.swapChainDesc, window.handle);
     }
 
     void DestroyWindow(Window& window)
