@@ -127,7 +127,8 @@ namespace Core {
             size = 0;
         }
 
-        template<typename T> T* As() { return (T*)data; }
+        template <typename T>
+        T* As() { return (T*)data; }
         operator bool() const { return (bool)data; }
     };
 
@@ -140,7 +141,8 @@ namespace Core {
         uint8* Data() { return buffer.data; }
         uint64 Size() { return buffer.size; }
 
-        template<typename T> T* As() { return buffer.As<T>(); }
+        template <typename T>
+        T* As() { return buffer.As<T>(); }
         operator bool() const { return buffer; }
         Buffer buffer;
     };
@@ -683,7 +685,9 @@ namespace Core {
 
             bool IsLoaded() { return handle != nullptr; }
             bool HasSymbol(const char* symbol) const noexcept { return handle && symbol && *symbol && GetSymbolAddress(handle, symbol) != nullptr; }
-            template<typename T> T& GetVariable(const char* symbolName) const { return *reinterpret_cast<T*>(GetSymbol(symbolName)); }
+
+            template <typename T>
+            T& GetVariable(const char* symbolName) const { return *reinterpret_cast<T*>(GetSymbol(symbolName)); }
             void* GetSymbol(const char* symbolName) const
             {
                 ASSERT(handle, "Modules::SharedLib::GetSymbol failed : The dynamic library handle is null");
@@ -700,7 +704,7 @@ namespace Core {
                 return symbol;
             }
 
-            template<typename T>
+            template <typename T>
             T* GetFunction(const char* symbolName) const
             {
 #           if (defined(__GNUC__) && __GNUC__ >= 8)

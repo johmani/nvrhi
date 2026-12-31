@@ -347,6 +347,7 @@ struct Slice
 
     Slice() = default;
     Slice(T* d, size_t n) : data(d), count(n) {}
+
     template <size_t N>
     Slice(T (&array)[N]) : data(array), count(N) {}
 
@@ -474,21 +475,34 @@ Arena** ScratchSlots(); // two pointers, per fiber on Windows
 // Utilities
 //////////////////////////////////////////////////////////////////////////
 
-template <typename T> struct RemoveRef      { typedef T type; };
-template <typename T> struct RemoveRef<T&>  { typedef T type; };
-template <typename T> struct RemoveRef<T&&> { typedef T type; };
+template <typename T>
+struct RemoveRef      { using type = T; };
+template <typename T>
+struct RemoveRef<T&>  { using type = T; };
+template <typename T>
+struct RemoveRef<T&&> { using type = T; };
 
-template <typename A, typename B> struct IsSame { static constexpr bool value = false; };
-template <typename A> struct IsSame<A, A> { static constexpr bool value = true; };
+template <typename A, typename B>
+struct IsSame { static constexpr bool value = false; };
+template <typename A>
+struct IsSame<A, A> { static constexpr bool value = true; };
 
-template <typename T> constexpr typename RemoveRef<T>::type&& move(T&& t) noexcept { return static_cast<typename RemoveRef<T>::type&&>(t); }
-template <typename T> constexpr T&& forward(typename RemoveRef<T>::type& t) noexcept { return static_cast<T&&>(t); }
-template <typename T> constexpr void swap(T& a, T& b) { T t = ::move(a); a = ::move(b); b = ::move(t); }
+template <typename T>
+constexpr typename RemoveRef<T>::type&& move(T&& t) noexcept { return static_cast<typename RemoveRef<T>::type&&>(t); }
+
+template <typename T>
+constexpr T&& forward(typename RemoveRef<T>::type& t) noexcept { return static_cast<T&&>(t); }
+
+template <typename T>
+constexpr void swap(T& a, T& b) { T t = ::move(a); a = ::move(b); b = ::move(t); }
 inline int FloorToInt(float v) { int i = (int)v; return i - (v < (float)i ? 1 : 0); }
 inline int CeilToInt(float v) { int i = (int)v; return i + (v > (float)i ? 1 : 0); }
 
-template <typename T> constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
-template <typename T> constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
+template <typename T>
+constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
+
+template <typename T>
+constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
 
 //////////////////////////////////////////////////////////////////////////
 // Containers: Pair, StaticArray
@@ -592,7 +606,10 @@ bool QueuePop(Queue<T>& queue, T& value)
 template <typename T, uint32 N>
 struct StaticArray
 {
-    enum { max_elements = N };
+    enum
+    {
+        max_elements = N,
+    };
 
     using value_type = T;
     using size_type = size_t;
@@ -1125,7 +1142,8 @@ inline size_t HashMix(uint64 x)
     return (size_t)x;
 }
 
-template <typename T> inline size_t HashValue(const T& v)
+template <typename T>
+inline size_t HashValue(const T& v)
 {
     static_assert(!__is_class(T) && !__is_union(T) && sizeof(T) <= 8, "HashValue: add an overload for this type");
     uint64 x = 0;
@@ -1137,7 +1155,8 @@ template <typename T> inline size_t HashValue(const T& v)
 size_t HashValue(StringView v);
 
 
-template <typename T> inline void hash_combine(size_t& seed, const T& v)
+template <typename T>
+inline void hash_combine(size_t& seed, const T& v)
 {
     seed ^= HashValue(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 }

@@ -45,7 +45,7 @@ Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase wi
 - Globals `g_`, statics `s_`, constants `c_`, each followed by `PascalCase`. Macros `UPPER_CASE`.
 - Plain `enum` (never `enum class`), Allman braces with one enumerator per line (e.g. `enum Name\n{\n    Name_Value,\n};`). No namespace whose only job is wrapping an enum.
 - Only `struct`: no `class`, no access specifiers.
-- `template <...>` on its own line above what it applies to.
+- `template <...>` on its own line above what it applies to (with a blank line above function templates).
 - Aliases `PascalCase`; primitive aliases lowercase (`uint32`, `uint8`, etc.).
 - Don't nest a function call inside another call's arguments; use a local first. No trivial forwarding wrappers.
 - Logging is `printf`-style (`LOG_*`), messages via `MESSAGE_ERROR` / `MESSAGE_WARN` / `MESSAGE_INFO` (`ENABLE_MESSAGE`).
@@ -195,4 +195,3 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 - `_mm_pause` is not in the `#pragma intrinsic` list (check MSVC if `Mutex::lock` is compiled in).
 - `d3d12/`, `vulkan/`, and `validation/` are untouched and do not build; `state-tracking.*` and `versioning.h` are unused by the DX11 build.
 - `state-tracking.cpp` passes `utils::DebugNameToString` (now a `StringView`) to `%s`. Change to `%.*s` when porting D3D12 or Vulkan.
-- Remaining `private:` label in `core.h` (`StaticArray`).

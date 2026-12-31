@@ -26,12 +26,14 @@
 
 namespace RHI 
 {
-    template<typename T> T align(T size, T alignment)
+    template <typename T>
+    T align(T size, T alignment)
     {
         return (size + alignment - 1) & ~(alignment - 1);
     }
 
-    template<typename T, typename U> [[nodiscard]] bool arraysAreDifferent(const T& a, const U& b)
+    template <typename T, typename U>
+    [[nodiscard]] bool arraysAreDifferent(const T& a, const U& b)
     {
         if (a.size != b.size)
             return true;
@@ -45,7 +47,8 @@ namespace RHI
         return false;
     }
 
-    template<typename T, typename U> [[nodiscard]] uint32 arrayDifferenceMask(const T& a, const U& b)
+    template <typename T, typename U>
+    [[nodiscard]] uint32 arrayDifferenceMask(const T& a, const U& b)
     {
         ASSERT(a.size <= 32);
         ASSERT(b.size <= 32);

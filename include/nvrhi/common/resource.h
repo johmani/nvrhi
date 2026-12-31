@@ -97,7 +97,8 @@ namespace RHI
         Object(uint64 i) : integer(i) { }  // NOLINT(cppcoreguidelines-pro-type-member-init)
         Object(void* p) : pointer(p) { }     // NOLINT(cppcoreguidelines-pro-type-member-init)
 
-        template<typename T> operator T* () const { return static_cast<T*>(pointer); }
+        template <typename T>
+        operator T* () const { return static_cast<T*>(pointer); }
     };
 
     struct MemoryRequirements;
@@ -124,7 +125,8 @@ namespace RHI
         };
 
         InterfaceType *ptr_;
-        template<typename U> friend struct RefCountPtr;
+        template <typename U>
+        friend struct RefCountPtr;
 
         void InternalAddRef() const noexcept
         {
@@ -157,7 +159,7 @@ namespace RHI
         {
         }
 
-        template<typename U>
+        template <typename U>
         RefCountPtr(U *other) noexcept : ptr_(other)
         {
             InternalAddRef();
@@ -169,7 +171,7 @@ namespace RHI
         }
 
         // copy ctor that allows to instanatiate class when U* is convertible to T*
-        template<typename U>
+        template <typename U>
         RefCountPtr(const RefCountPtr<U> &other) noexcept :
             ptr_(other.ptr_)
         
@@ -186,7 +188,7 @@ namespace RHI
         }
 
         // Move ctor that allows instantiation of a class when U* is convertible to T*
-        template<typename U>
+        template <typename U>
         RefCountPtr(RefCountPtr<U>&& other) noexcept :
             ptr_(other.ptr_)
         {
@@ -229,7 +231,7 @@ namespace RHI
             return *this;
         }
 
-        template<typename U>
+        template <typename U>
         RefCountPtr& operator=(const RefCountPtr<U>& other) noexcept
         {
             RefCountPtr(other).Swap(*this);
@@ -242,7 +244,7 @@ namespace RHI
             return *this;
         }
 
-        template<typename U>
+        template <typename U>
         RefCountPtr& operator=(RefCountPtr<U>&& other) noexcept
         {
             RefCountPtr(static_cast<RefCountPtr<U>&&>(other)).Swap(*this);
