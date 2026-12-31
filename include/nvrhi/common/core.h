@@ -1156,7 +1156,7 @@ size_t HashValue(StringView v);
 
 
 template <typename T>
-inline void hash_combine(size_t& seed, const T& v)
+inline void HashCombine(size_t& seed, const T& v)
 {
     seed ^= HashValue(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 }
@@ -1177,7 +1177,7 @@ size_t HashValue(const Slice<T>& slice)
 {
     size_t hash = 0;
     for (const T& item : slice)
-        hash_combine(hash, item);
+        HashCombine(hash, item);
     return hash;
 }
 

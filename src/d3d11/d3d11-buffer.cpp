@@ -74,7 +74,7 @@ namespace RHI
         if (d.isConstantBuffer)
         {
             desc11.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-            desc11.ByteWidth = align(desc11.ByteWidth, 16u);
+            desc11.ByteWidth = Align(desc11.ByteWidth, 16u);
         }
         else 
         {

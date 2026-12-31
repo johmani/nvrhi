@@ -27,13 +27,13 @@
 namespace RHI 
 {
     template <typename T>
-    T align(T size, T alignment)
+    T Align(T size, T alignment)
     {
         return (size + alignment - 1) & ~(alignment - 1);
     }
 
     template <typename T, typename U>
-    [[nodiscard]] bool arraysAreDifferent(const T& a, const U& b)
+    [[nodiscard]] bool ArraysAreDifferent(const T& a, const U& b)
     {
         if (a.size != b.size)
             return true;
@@ -48,7 +48,7 @@ namespace RHI
     }
 
     template <typename T, typename U>
-    [[nodiscard]] uint32 arrayDifferenceMask(const T& a, const U& b)
+    [[nodiscard]] uint32 ArrayDifferenceMask(const T& a, const U& b)
     {
         ASSERT(a.size <= 32);
         ASSERT(b.size <= 32);
@@ -74,9 +74,9 @@ namespace RHI
     // A type cast that is safer than static_cast in debug builds, and is a simple static_cast in release builds.
     // Used for downcasting various ISomething* pointers to their implementation classes in the backends.
     template <typename T, typename U>
-    T checked_cast(U u)
+    T CheckedCast(U u)
     {
-        static_assert(!IsSame<T, U>::value, "Redundant checked_cast");
+        static_assert(!IsSame<T, U>::value, "Redundant CheckedCast");
 #if defined(_DEBUG) && (defined(_CPPRTTI) || defined(__GXX_RTTI))
         if (!u) return nullptr;
         T t = dynamic_cast<T>(u);

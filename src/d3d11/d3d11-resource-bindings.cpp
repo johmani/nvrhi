@@ -207,7 +207,7 @@ BindingSetHandle CreateBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
             // Calculate the offset and size of the CB range, in 16-byte constants.
             ret->constantBufferOffsets[slot] = (UINT)range.byteOffset / sizeOfConstantInBytes;
-            ret->constantBufferCounts[slot] = align((UINT)range.byteSize, c_ConstantBufferOffsetSizeAlignment) / sizeOfConstantInBytes;
+            ret->constantBufferCounts[slot] = Align((UINT)range.byteSize, c_ConstantBufferOffsetSizeAlignment) / sizeOfConstantInBytes;
 
             ret->minConstantBufferSlot = min(ret->minConstantBufferSlot, slot);
             ret->maxConstantBufferSlot = max(ret->maxConstantBufferSlot, slot);
@@ -233,7 +233,7 @@ BindingSetHandle CreateBindingSet(Device* device, const BindingSetDesc& desc, Bi
             ret->constantBuffers[slot] = device->m_Context.pushConstantBuffer;
             // Set the offset and size of the CB range, in 16-byte constants, same as for constant buffers.
             ret->constantBufferOffsets[slot] = 0;
-            ret->constantBufferCounts[slot] = align(c_MaxPushConstantSize, c_ConstantBufferOffsetSizeAlignment) / sizeOfConstantInBytes;
+            ret->constantBufferCounts[slot] = Align(c_MaxPushConstantSize, c_ConstantBufferOffsetSizeAlignment) / sizeOfConstantInBytes;
 
             ret->minConstantBufferSlot = min(ret->minConstantBufferSlot, slot);
             ret->maxConstantBufferSlot = max(ret->maxConstantBufferSlot, slot);

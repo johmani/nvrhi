@@ -168,11 +168,11 @@ namespace RHI
 
         const bool updateFramebuffer = !commandList->m_CurrentGraphicsStateValid || commandList->m_CurrentFramebuffer != state.framebuffer;
         const bool updatePipeline = !commandList->m_CurrentGraphicsStateValid || commandList->m_CurrentGraphicsPipeline != state.pipeline;
-        const bool updateBindings = updateFramebuffer || arraysAreDifferent(commandList->m_CurrentBindings, state.bindings);
+        const bool updateBindings = updateFramebuffer || ArraysAreDifferent(commandList->m_CurrentBindings, state.bindings);
 
         const bool updateViewports = !commandList->m_CurrentGraphicsStateValid ||
-            arraysAreDifferent(commandList->m_CurrentViewports.viewports, state.viewport.viewports) ||
-            arraysAreDifferent(commandList->m_CurrentViewports.scissorRects, state.viewport.scissorRects);
+            ArraysAreDifferent(commandList->m_CurrentViewports.viewports, state.viewport.viewports) ||
+            ArraysAreDifferent(commandList->m_CurrentViewports.scissorRects, state.viewport.scissorRects);
 
         const bool updateBlendState = !commandList->m_CurrentGraphicsStateValid || 
             (pipeline->requiresBlendFactor && state.blendConstantColor != commandList->m_CurrentBlendConstantColor);
@@ -180,7 +180,7 @@ namespace RHI
             (pipeline->desc.renderState.depthStencilState.dynamicStencilRef && state.dynamicStencilRefValue != commandList->m_CurrentStencilRefValue);
             
         const bool updateIndexBuffer = !commandList->m_CurrentGraphicsStateValid || commandList->m_CurrentIndexBufferBinding != state.indexBuffer;
-        const bool updateVertexBuffers = !commandList->m_CurrentGraphicsStateValid || arraysAreDifferent(commandList->m_CurrentVertexBufferBindings, state.vertexBuffers);
+        const bool updateVertexBuffers = !commandList->m_CurrentGraphicsStateValid || ArraysAreDifferent(commandList->m_CurrentVertexBufferBindings, state.vertexBuffers);
 
         BindingSetVector setsToBind;
         if (updateBindings)
@@ -422,18 +422,18 @@ namespace RHI
     ID3D11BlendState* Device::getBlendState(const BlendState& blendState)
     {
         size_t hash = 0;
-        hash_combine(hash, blendState.alphaToCoverageEnable);
+        HashCombine(hash, blendState.alphaToCoverageEnable);
 
         for (const auto& target : blendState.targets)
         {
-            hash_combine(hash, target.blendEnable);
-            hash_combine(hash, target.srcBlend);
-            hash_combine(hash, target.destBlend);
-            hash_combine(hash, target.blendOp);
-            hash_combine(hash, target.srcBlendAlpha);
-            hash_combine(hash, target.destBlendAlpha);
-            hash_combine(hash, target.blendOpAlpha);
-            hash_combine(hash, target.colorWriteMask);
+            HashCombine(hash, target.blendEnable);
+            HashCombine(hash, target.srcBlend);
+            HashCombine(hash, target.destBlend);
+            HashCombine(hash, target.blendOp);
+            HashCombine(hash, target.srcBlendAlpha);
+            HashCombine(hash, target.destBlendAlpha);
+            HashCombine(hash, target.blendOpAlpha);
+            HashCombine(hash, target.colorWriteMask);
         }
 
         ID3D11BlendState** cached = MapFind(m_BlendStates, hash);
@@ -476,20 +476,20 @@ namespace RHI
     ID3D11DepthStencilState* Device::getDepthStencilState(const DepthStencilState& depthState)
     {
         size_t hash = 0;
-        hash_combine(hash, depthState.depthTestEnable);
-        hash_combine(hash, depthState.depthWriteEnable);
-        hash_combine(hash, depthState.depthFunc);
-        hash_combine(hash, depthState.stencilEnable);
-        hash_combine(hash, depthState.stencilReadMask);
-        hash_combine(hash, depthState.stencilWriteMask);
-        hash_combine(hash, depthState.frontFaceStencil.failOp);
-        hash_combine(hash, depthState.frontFaceStencil.depthFailOp);
-        hash_combine(hash, depthState.frontFaceStencil.passOp);
-        hash_combine(hash, depthState.frontFaceStencil.stencilFunc);
-        hash_combine(hash, depthState.backFaceStencil.failOp);
-        hash_combine(hash, depthState.backFaceStencil.depthFailOp);
-        hash_combine(hash, depthState.backFaceStencil.passOp);
-        hash_combine(hash, depthState.backFaceStencil.stencilFunc);
+        HashCombine(hash, depthState.depthTestEnable);
+        HashCombine(hash, depthState.depthWriteEnable);
+        HashCombine(hash, depthState.depthFunc);
+        HashCombine(hash, depthState.stencilEnable);
+        HashCombine(hash, depthState.stencilReadMask);
+        HashCombine(hash, depthState.stencilWriteMask);
+        HashCombine(hash, depthState.frontFaceStencil.failOp);
+        HashCombine(hash, depthState.frontFaceStencil.depthFailOp);
+        HashCombine(hash, depthState.frontFaceStencil.passOp);
+        HashCombine(hash, depthState.frontFaceStencil.stencilFunc);
+        HashCombine(hash, depthState.backFaceStencil.failOp);
+        HashCombine(hash, depthState.backFaceStencil.depthFailOp);
+        HashCombine(hash, depthState.backFaceStencil.passOp);
+        HashCombine(hash, depthState.backFaceStencil.stencilFunc);
         
         ID3D11DepthStencilState** cached = MapFind(m_DepthStencilStates, hash);
         if (cached)
@@ -527,27 +527,27 @@ namespace RHI
     ID3D11RasterizerState* Device::getRasterizerState(const RasterState& rasterState)
     {
         size_t hash = 0;
-        hash_combine(hash, rasterState.fillMode);
-        hash_combine(hash, rasterState.cullMode);
-        hash_combine(hash, rasterState.frontCounterClockwise);
-        hash_combine(hash, rasterState.depthClipEnable);
-        hash_combine(hash, rasterState.scissorEnable);
-        hash_combine(hash, rasterState.multisampleEnable);
-        hash_combine(hash, rasterState.antialiasedLineEnable);
-        hash_combine(hash, rasterState.depthBias);
-        hash_combine(hash, rasterState.depthBiasClamp);
-        hash_combine(hash, rasterState.slopeScaledDepthBias);
-        hash_combine(hash, rasterState.forcedSampleCount);
-        hash_combine(hash, rasterState.programmableSamplePositionsEnable);
-        hash_combine(hash, rasterState.conservativeRasterEnable);
-        hash_combine(hash, rasterState.quadFillEnable);
+        HashCombine(hash, rasterState.fillMode);
+        HashCombine(hash, rasterState.cullMode);
+        HashCombine(hash, rasterState.frontCounterClockwise);
+        HashCombine(hash, rasterState.depthClipEnable);
+        HashCombine(hash, rasterState.scissorEnable);
+        HashCombine(hash, rasterState.multisampleEnable);
+        HashCombine(hash, rasterState.antialiasedLineEnable);
+        HashCombine(hash, rasterState.depthBias);
+        HashCombine(hash, rasterState.depthBiasClamp);
+        HashCombine(hash, rasterState.slopeScaledDepthBias);
+        HashCombine(hash, rasterState.forcedSampleCount);
+        HashCombine(hash, rasterState.programmableSamplePositionsEnable);
+        HashCombine(hash, rasterState.conservativeRasterEnable);
+        HashCombine(hash, rasterState.quadFillEnable);
 
         if (rasterState.programmableSamplePositionsEnable)
         {
             for (int i = 0; i < 16; i++)
             {
-                hash_combine(hash, rasterState.samplePositionsX[i]);
-                hash_combine(hash, rasterState.samplePositionsY[i]);
+                HashCombine(hash, rasterState.samplePositionsX[i]);
+                HashCombine(hash, rasterState.samplePositionsY[i]);
             }
         }
 

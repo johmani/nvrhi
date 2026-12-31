@@ -53,7 +53,7 @@ namespace RHI
         }
 
         bool updatePipeline = !commandList->m_CurrentComputeStateValid || pso != commandList->m_CurrentComputePipeline;
-        bool updateBindings = updatePipeline || arraysAreDifferent(commandList->m_CurrentBindings, state.bindings);
+        bool updateBindings = updatePipeline || ArraysAreDifferent(commandList->m_CurrentBindings, state.bindings);
 
         if (updatePipeline) commandList->m_Context.immediateContext->CSSetShader(pso->shader, nullptr, 0);
         if (updateBindings) commandList->bindComputeResourceSets(state.bindings, commandList->m_CurrentComputeStateValid ? &commandList->m_CurrentBindings : nullptr);

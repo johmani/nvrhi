@@ -3515,32 +3515,32 @@ namespace RHI
     inline size_t HashValue(const TextureSubresourceSet& s)
     {
         size_t hash = 0;
-        hash_combine(hash, s.baseMipLevel);
-        hash_combine(hash, s.numMipLevels);
-        hash_combine(hash, s.baseArraySlice);
-        hash_combine(hash, s.numArraySlices);
+        HashCombine(hash, s.baseMipLevel);
+        HashCombine(hash, s.numMipLevels);
+        HashCombine(hash, s.baseArraySlice);
+        HashCombine(hash, s.numArraySlices);
         return hash;
     }
 
     inline size_t HashValue(const BufferRange& s)
     {
         size_t hash = 0;
-        hash_combine(hash, s.byteOffset);
-        hash_combine(hash, s.byteSize);
+        HashCombine(hash, s.byteOffset);
+        HashCombine(hash, s.byteSize);
         return hash;
     }
 
     inline size_t HashValue(const BindingSetItem& s)
     {
         size_t value = 0;
-        hash_combine(value, s.resourceHandle);
-        hash_combine(value, s.slot);
-        hash_combine(value, s.type);
-        hash_combine(value, s.dimension);
-        hash_combine(value, s.format);
-        hash_combine(value, s.overrideComponentMapping);
-        hash_combine(value, s.rawData[0]);
-        hash_combine(value, s.rawData[1]);
+        HashCombine(value, s.resourceHandle);
+        HashCombine(value, s.slot);
+        HashCombine(value, s.type);
+        HashCombine(value, s.dimension);
+        HashCombine(value, s.format);
+        HashCombine(value, s.overrideComponentMapping);
+        HashCombine(value, s.rawData[0]);
+        HashCombine(value, s.rawData[1]);
         return value;
     }
 
@@ -3553,43 +3553,43 @@ namespace RHI
     {
         size_t hash = 0;
         for (auto format : s.colorFormats)
-            hash_combine(hash, format);
-        hash_combine(hash, s.depthFormat);
-        hash_combine(hash, s.sampleCount);
-        hash_combine(hash, s.sampleQuality);
+            HashCombine(hash, format);
+        HashCombine(hash, s.depthFormat);
+        HashCombine(hash, s.sampleCount);
+        HashCombine(hash, s.sampleQuality);
         return hash;
     }
 
     inline size_t HashValue(const BlendState::RenderTarget& s)
     {
         size_t hash = 0;
-        hash_combine(hash, s.blendEnable);
-        hash_combine(hash, s.srcBlend);
-        hash_combine(hash, s.destBlend);
-        hash_combine(hash, s.blendOp);
-        hash_combine(hash, s.srcBlendAlpha);
-        hash_combine(hash, s.destBlendAlpha);
-        hash_combine(hash, s.blendOpAlpha);
-        hash_combine(hash, s.colorWriteMask);
+        HashCombine(hash, s.blendEnable);
+        HashCombine(hash, s.srcBlend);
+        HashCombine(hash, s.destBlend);
+        HashCombine(hash, s.blendOp);
+        HashCombine(hash, s.srcBlendAlpha);
+        HashCombine(hash, s.destBlendAlpha);
+        HashCombine(hash, s.blendOpAlpha);
+        HashCombine(hash, s.colorWriteMask);
         return hash;
     }
 
     inline size_t HashValue(const BlendState& s)
     {
         size_t hash = 0;
-        hash_combine(hash, s.alphaToCoverageEnable);
+        HashCombine(hash, s.alphaToCoverageEnable);
         for (const auto& target : s.targets)
-            hash_combine(hash, target);
+            HashCombine(hash, target);
         return hash;
     }
 
     inline size_t HashValue(const VariableRateShadingState& s)
     {
         size_t hash = 0;
-        hash_combine(hash, s.enabled);
-        hash_combine(hash, s.shadingRate);
-        hash_combine(hash, s.pipelinePrimitiveCombiner);
-        hash_combine(hash, s.imageCombiner);
+        HashCombine(hash, s.enabled);
+        HashCombine(hash, s.shadingRate);
+        HashCombine(hash, s.pipelinePrimitiveCombiner);
+        HashCombine(hash, s.imageCombiner);
         return hash;
     }
 }
