@@ -431,19 +431,19 @@ size_t StringView::Find(char c, size_t pos) const
     for (size_t i = pos; i < size; i++)
         if (data[i] == c)
             return i;
-    return npos;
+    return c_Npos;
 }
 
 size_t StringView::Find(StringView v, size_t pos) const
 {
     if (pos > size || v.size > size - pos)
-        return npos;
+        return c_Npos;
     if (!v.size)
         return pos;
     for (size_t i = pos; i <= size - v.size; i++)
         if (memcmp(data + i, v.data, v.size) == 0)
             return i;
-    return npos;
+    return c_Npos;
 }
 
 size_t StringView::Rfind(char c) const
@@ -451,7 +451,7 @@ size_t StringView::Rfind(char c) const
     for (size_t i = size; i > 0; i--)
         if (data[i - 1] == c)
             return i - 1;
-    return npos;
+    return c_Npos;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -913,7 +913,7 @@ StringView PathExtension(StringView path)
 {
     StringView name = PathFileName(path);
     size_t dot = name.Rfind('.');
-    if (dot == StringView::npos || dot == 0 || name == "..")
+    if (dot == StringView::c_Npos || dot == 0 || name == "..")
         return name.Substr(name.size);
     return name.Substr(dot);
 }

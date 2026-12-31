@@ -284,7 +284,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     bbDesc.isRenderTarget = true;
     bbDesc.debugName = "backbuffer";
     RHI::TextureHandle backbuffer = RHI::CreateHandleForNativeTexture(
-        dev, RHI::ObjectTypes::D3D11_Resource, RHI::Object(bbNative), bbDesc);
+        dev, RHI::ObjectTypes::c_D3D11_Resource, RHI::Object(bbNative), bbDesc);
     bbNative->Release();
 
     // G-Buffer

@@ -734,8 +734,8 @@ struct StaticArray
 
 namespace Math
 {
-    constexpr float pi = 3.14159265358979323846f;
-    constexpr float two_pi = 6.28318530717958647692f;
+    constexpr float c_Pi = 3.14159265358979323846f;
+    constexpr float c_TwoPi = 6.28318530717958647692f;
 
     struct float2
     {
@@ -864,7 +864,7 @@ namespace Math
     constexpr float dot(float2 a, float2 b) { return a.x * b.x + a.y * b.y; }
     constexpr float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
     constexpr float3 cross(float3 a, float3 b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
-    constexpr float radians(float degrees) { return degrees * (pi / 180.0f); }
+    constexpr float radians(float degrees) { return degrees * (c_Pi / 180.0f); }
     inline float abs(float v) { return fabsf(v); }
     inline float sin(float v) { return sinf(v); }
     inline float cos(float v) { return cosf(v); }
@@ -1053,7 +1053,7 @@ inline size_t WideLength(const wchar_t* s, size_t maxLength = size_t(-1))
 
 struct StringView
 {
-    static constexpr size_t npos = (size_t)-1;
+    static constexpr size_t c_Npos = (size_t)-1;
 
     const char* data = nullptr;
     size_t size = 0;
@@ -1070,7 +1070,7 @@ struct StringView
     char operator[](size_t i) const { ASSERT(i < size); return data[i]; }
 
     // pos and n are clamped to the view
-    StringView Substr(size_t pos, size_t n = npos) const
+    StringView Substr(size_t pos, size_t n = c_Npos) const
     {
         if (pos > size)
             pos = size;

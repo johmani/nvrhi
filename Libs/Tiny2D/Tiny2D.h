@@ -1595,7 +1595,7 @@ void Tiny2D::DrawWireSphere(const WireSphereDesc& desc)
 
 	Tiny2D::DrawCircle({
 		.position = desc.position,
-		.rotation = desc.rotation * Math::angleAxis(Math::pi * 0.5f, Math::float3(1.0f, 0.0f, 0.0f)),
+		.rotation = desc.rotation * Math::angleAxis(Math::c_Pi * 0.5f, Math::float3(1.0f, 0.0f, 0.0f)),
 		.radius = desc.radius,
 		.color = desc.color,
 		.thickness = desc.thickness,
@@ -1603,7 +1603,7 @@ void Tiny2D::DrawWireSphere(const WireSphereDesc& desc)
 
 	Tiny2D::DrawCircle({
 		.position = desc.position,
-		.rotation = desc.rotation * Math::angleAxis(Math::pi * 0.5f, Math::float3(0.0f, 1.0f, 0.0f)),
+		.rotation = desc.rotation * Math::angleAxis(Math::c_Pi * 0.5f, Math::float3(0.0f, 1.0f, 0.0f)),
 		.radius = desc.radius,
 		.color = desc.color,
 		.thickness = desc.thickness,
@@ -1640,7 +1640,7 @@ void Tiny2D::DrawWireCylinder(const WireCylinderDesc& desc)
 		if (Math::dot(tangent, tangent) < 1e-4f) tangent = Math::normalize(Math::cross(axis, forward));
 		Math::float3 bitangent = Math::normalize(Math::cross(axis, tangent));
 
-		constexpr float step = Math::two_pi / 32.0f;
+		constexpr float step = Math::c_TwoPi / 32.0f;
 		
 		for (int i = 0; i <= 32; i++)
 			points[i] = center + (tangent * Math::cos(i * step) + bitangent * Math::sin(i * step)) * r;
@@ -1682,7 +1682,7 @@ void Tiny2D::DrawWireCapsule(const WireCapsuleDesc& desc)
 		if (Math::dot(tangent, tangent) < 1e-4f) tangent = Math::normalize(Math::cross(axis, forward));
 		Math::float3 bitangent = Math::normalize(Math::cross(axis, tangent));
 
-		constexpr float step = Math::two_pi / 32.0f;
+		constexpr float step = Math::c_TwoPi / 32.0f;
 
 		for (int i = 0; i <= 32; i++)
 			points[i] = center + (tangent * Math::cos(i * step) + bitangent * Math::sin(i * step)) * r;
@@ -1700,7 +1700,7 @@ void Tiny2D::DrawWireCapsule(const WireCapsuleDesc& desc)
 		if (Math::dot(tangent, tangent) < 1e-4f) tangent = Math::normalize(Math::cross(axis, right));
 		Math::float3 bitangent = Math::normalize(Math::cross(axis, tangent));
 		
-		constexpr float step = Math::two_pi / 32.0f;
+		constexpr float step = Math::c_TwoPi / 32.0f;
 
 		for (int i = 32; i >= 16; i--)
 			points[32 - i] = topPos + (tangent * Math::cos(i * step) + bitangent * Math::sin(i * step)) * r;

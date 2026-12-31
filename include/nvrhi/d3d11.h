@@ -32,7 +32,7 @@
 
 namespace RHI::ObjectTypes
 {
-    constexpr ObjectType Nvrhi_D3D11_Device = 0x00010101;
+    constexpr ObjectType c_Nvrhi_D3D11_Device = 0x00010101;
 };
 
 namespace RHI::D3D11

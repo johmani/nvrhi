@@ -1883,7 +1883,7 @@ namespace Core {
                     continue;
 
                 size_t matches = 0;
-                for (size_t found = content.Find(oldText); found != StringView::npos; found = content.Find(oldText, found + oldText.size))
+                for (size_t found = content.Find(oldText); found != StringView::c_Npos; found = content.Find(oldText, found + oldText.size))
                     matches++;
 
                 if (!matches)
@@ -1893,7 +1893,7 @@ namespace Core {
                 char* replaced = PushArray<char>(scratch, size);
                 char* cursor = replaced;
                 size_t pos = 0;
-                for (size_t found = content.Find(oldText); found != StringView::npos; found = content.Find(oldText, pos))
+                for (size_t found = content.Find(oldText); found != StringView::c_Npos; found = content.Find(oldText, pos))
                 {
                     memcpy(cursor, content.data + pos, found - pos);
                     cursor += found - pos;

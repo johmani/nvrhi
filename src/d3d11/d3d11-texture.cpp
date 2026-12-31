@@ -34,9 +34,9 @@ namespace RHI
     {
         switch (objectType)
         {
-        case ObjectTypes::D3D11_Resource:
+        case ObjectTypes::c_D3D11_Resource:
             return Object(object->resource);
-        case ObjectTypes::SharedHandle:
+        case ObjectTypes::c_SharedHandle:
             return Object(object->resource);
         default:
             return nullptr;
@@ -48,16 +48,16 @@ namespace RHI
     {
         switch (objectType)
         {
-        case ObjectTypes::D3D11_RenderTargetView:
+        case ObjectTypes::c_D3D11_RenderTargetView:
             return texture->getRTV(format, subresources);
-        case ObjectTypes::D3D11_DepthStencilView:
+        case ObjectTypes::c_D3D11_DepthStencilView:
             return texture->getDSV(subresources, isReadOnlyDSV);
-        case ObjectTypes::D3D11_ShaderResourceView:
+        case ObjectTypes::c_D3D11_ShaderResourceView:
             // D3D11_SHADER_RESOURCE_VIEW_DESC has no component-mapping field.
             if (!ResolveComponentMapping(overrideComponentMapping, texture->desc.defaultComponentMapping).IsIdentity())
                 Utils::NotSupported();
             return texture->getSRV(format, subresources, dimension);
-        case ObjectTypes::D3D11_UnorderedAccessView:
+        case ObjectTypes::c_D3D11_UnorderedAccessView:
             return texture->getUAV(format, subresources, dimension);
         default:
             return nullptr;
@@ -244,7 +244,7 @@ namespace RHI
         if (!_texture.pointer)
             return nullptr;
 
-        if (objectType != ObjectTypes::D3D11_Resource)
+        if (objectType != ObjectTypes::c_D3D11_Resource)
             return nullptr;
 
         Texture* texture = NewNamedResource<Texture>(device->m_Context, desc);

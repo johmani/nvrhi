@@ -526,7 +526,7 @@ bool DX11SwapChain::CreateRenderTarget(uint32 width, uint32 height)
     textureDesc.isRenderTarget = true;
     textureDesc.isUAV = false;
 
-    rhiBackBuffer = RHI::CreateHandleForNativeTexture(nvrhiDevice, RHI::ObjectTypes::D3D11_Resource, static_cast<ID3D11Resource*>(D3D11BackBuffer.Get()), textureDesc);
+    rhiBackBuffer = RHI::CreateHandleForNativeTexture(nvrhiDevice, RHI::ObjectTypes::c_D3D11_Resource, static_cast<ID3D11Resource*>(D3D11BackBuffer.Get()), textureDesc);
 
     if (FAILED(hr))
     {
@@ -1083,7 +1083,7 @@ bool DX12SwapChain::CreateRenderTargets(uint32 width, uint32 height)
         textureDesc.initialState = RHI::ResourceStates_Present;
         textureDesc.keepInitialState = true;
 
-        rhiSwapChainBuffers[n] = nvrhiDevice->createHandleForNativeTexture(RHI::ObjectTypes::D3D12_Resource, RHI::Object(swapChainBuffers[n]), textureDesc);
+        rhiSwapChainBuffers[n] = nvrhiDevice->createHandleForNativeTexture(RHI::ObjectTypes::c_D3D12_Resource, RHI::Object(swapChainBuffers[n]), textureDesc);
     }
 
     return true;

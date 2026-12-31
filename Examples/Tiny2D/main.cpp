@@ -82,7 +82,7 @@ struct Tiny2DLayer : Core::Layer
         Tiny2D::DrawLine({ .to = { 0.0f, 0.0f, 2.0f }, .fromColor = blue, .toColor = blue, .thickness = 3.0f });
 
         const Math::quat spin = Math::angleAxis(time, axisY);
-        const Math::quat flat = Math::angleAxis(Math::pi * 0.5f, axisX);
+        const Math::quat flat = Math::angleAxis(Math::c_Pi * 0.5f, axisX);
 
         Tiny2D::DrawBox({ .position = { -3.0f, 0.5f, -2.0f }, .rotation = spin, .color = { 0.9f, 0.55f, 0.2f, 1.0f } });
         Tiny2D::DrawWireBox({ .position = { -3.0f, 0.5f, -2.0f }, .rotation = spin, .scale = { 1.3f, 1.3f, 1.3f } });

@@ -35,10 +35,10 @@ namespace RHI
     {
         switch (objectType)
         {
-        case ObjectTypes::D3D11_Resource:
-        case ObjectTypes::D3D11_Buffer:
+        case ObjectTypes::c_D3D11_Resource:
+        case ObjectTypes::c_D3D11_Buffer:
             return Object(object->resource.Get());
-        case ObjectTypes::SharedHandle:
+        case ObjectTypes::c_SharedHandle:
             return Object(object->sharedHandle);
         default:
             return nullptr;
@@ -254,7 +254,7 @@ namespace RHI
         if (!_buffer.pointer)
             return nullptr;
 
-        if (objectType != ObjectTypes::D3D11_Buffer)
+        if (objectType != ObjectTypes::c_D3D11_Buffer)
             return nullptr;
 
         ID3D11Buffer* pBuffer = static_cast<ID3D11Buffer*>(_buffer.pointer);

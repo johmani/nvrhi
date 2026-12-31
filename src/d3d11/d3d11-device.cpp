@@ -138,11 +138,11 @@ namespace RHI
     {
         switch (objectType)
         {
-        case ObjectTypes::D3D11_Device:
+        case ObjectTypes::c_D3D11_Device:
             return Object(object->m_Context.device);
-        case ObjectTypes::D3D11_DeviceContext:
+        case ObjectTypes::c_D3D11_DeviceContext:
             return Object(object->m_Context.immediateContext);
-        case ObjectTypes::Nvrhi_D3D11_Device:
+        case ObjectTypes::c_Nvrhi_D3D11_Device:
             return Object(static_cast<void*>(object));
         default:
             return nullptr;

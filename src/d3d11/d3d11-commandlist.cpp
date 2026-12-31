@@ -44,7 +44,7 @@ namespace RHI
     {
         switch (objectType)
         {
-        case ObjectTypes::D3D11_DeviceContext:
+        case ObjectTypes::c_D3D11_DeviceContext:
             return Object(object->m_Context.immediateContext);
         default:
             return nullptr;
