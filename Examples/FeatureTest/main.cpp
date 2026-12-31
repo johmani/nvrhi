@@ -454,27 +454,27 @@ struct WatchState
 static void OnFileChange(StringView file, Core::FileSystem::FileWatcherEvent event, void* userData)
 {
     WatchState& state = *(WatchState*)userData;
-    if (atomicLoad(&state.slow))
+    if (AtomicLoad(&state.slow))
     {
-        atomicStore(&state.slow, 0);
+        AtomicStore(&state.slow, 0);
         Core::OS::SleepSeconds(0.5);
     }
 
     if (event == Core::FileSystem::FileWatcherEvent_Overflow)
-        atomicStore(&state.overflow, 1);
-    if (pathFileName(file) != "watched.txt")
+        AtomicStore(&state.overflow, 1);
+    if (PathFileName(file) != "watched.txt")
         return;
     if (event == Core::FileSystem::FileWatcherEvent_Added)
-        atomicStore(&state.added, 1);
+        AtomicStore(&state.added, 1);
     if (event == Core::FileSystem::FileWatcherEvent_Modified)
-        atomicStore(&state.modified, 1);
+        AtomicStore(&state.modified, 1);
 }
 
 static bool WaitFor(const volatile int32* flag)
 {
-    for (int i = 0; i < 200 && !atomicLoad(flag); i++)
+    for (int i = 0; i < 200 && !AtomicLoad(flag); i++)
         Core::OS::SleepSeconds(0.01);
-    return atomicLoad(flag) != 0;
+    return AtomicLoad(flag) != 0;
 }
 
 struct Counter
@@ -566,8 +566,8 @@ static void TestArena()
 
     Arena* other = nullptr;
     Thread thread;
-    thread.start(ScratchOnThread, &other);
-    thread.join();
+    thread.Start(ScratchOnThread, &other);
+    thread.Join();
     Check("scratch is per thread", other && other != (Arena*)first && other != (Arena*)second);
 }
 
@@ -692,11 +692,11 @@ static void TestEngine()
 {
     namespace fs = Core::FileSystem;
 
-    Check("path helpers", pathFileName("a/b.tar.gz") == "b.tar.gz" && pathExtension("a/b.tar.gz") == ".gz" && pathStem("a/b.txt") == "b" && pathParent("a/b.txt") == "a");
+    Check("path helpers", PathFileName("a/b.tar.gz") == "b.tar.gz" && PathExtension("a/b.tar.gz") == ".gz" && PathStem("a/b.txt") == "b" && PathParent("a/b.txt") == "a");
 
     ArenaScope scratch(ScratchBegin());
     StringView executable = fs::ExecutablePath(scratch);
-    StringView root = PushPathJoin(scratch, pathParent(executable), "feature-test-\xC3\xA9\xD8\xAA");
+    StringView root = PushPathJoin(scratch, PathParent(executable), "feature-test-\xC3\xA9\xD8\xAA");
     fs::Delete(root);
 
     StringView source = PushPathJoin(scratch, root, "source");
@@ -751,7 +751,7 @@ static void TestEngine()
         fs::WriteBinaryFile(watched, "ab", 2);
         Check("watcher reports a modified file", WaitFor(&state.modified));
 
-        atomicStore(&state.slow, 1);
+        AtomicStore(&state.slow, 1);
         for (int i = 0; i < 500; i++)
         {
             ArenaTemp temp = ArenaTempBegin(scratch);
@@ -787,16 +787,16 @@ static void TestEngine()
 
     Check("command line", Core::OS::GetCommandLineUtf8(scratch).count >= 1);
     StringView family = Core::OS::QuerySystemFontFamilyName(scratch);
-    Check("system font name", !family.empty());
+    Check("system font name", !family.Empty());
     Core::OS::FontInfo font = Core::OS::QueryFont(scratch, family, 400, false);
     Check("system font file", fs::Exists(font.filePath));
 
     Counter counter;
     Thread threads[4];
     for (Thread& thread : threads)
-        thread.start(Count, &counter);
+        thread.Start(Count, &counter);
     for (Thread& thread : threads)
-        thread.join();
+        thread.Join();
     Check("threads and mutex", counter.value == 40000);
 
     Check("test directory removed", fs::Delete(root) && !fs::Exists(root));

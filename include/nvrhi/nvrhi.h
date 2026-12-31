@@ -125,10 +125,10 @@ namespace RHI
         Rect(int width, int height) : minX(0), maxX(width), minY(0), maxY(height) { }
         Rect(int _minX, int _maxX, int _minY, int _maxY) : minX(_minX), maxX(_maxX), minY(_minY), maxY(_maxY) { }
         explicit Rect(const Viewport& viewport)
-            : minX(floorToInt(viewport.minX))
-            , maxX(ceilToInt(viewport.maxX))
-            , minY(floorToInt(viewport.minY))
-            , maxY(ceilToInt(viewport.maxY))
+            : minX(FloorToInt(viewport.minX))
+            , maxX(CeilToInt(viewport.maxX))
+            , minY(FloorToInt(viewport.minY))
+            , maxY(CeilToInt(viewport.maxY))
         {
         }
 
@@ -568,7 +568,7 @@ namespace RHI
         }
         bool operator!=(const TextureSubresourceSet& other) const { return !(*this == other); }
 
-        // see the bottom of this file for the hashValue overload for TextureSubresourceSet
+        // see the bottom of this file for the HashValue overload for TextureSubresourceSet
     };
 
     static constexpr TextureSubresourceSet AllSubresources = TextureSubresourceSet(0, TextureSubresourceSet::AllMipLevels, 0, TextureSubresourceSet::AllArraySlices);
@@ -1115,7 +1115,7 @@ namespace RHI
         StaticArray<Viewport, c_MaxViewports> viewports;
         StaticArray<Rect, c_MaxViewports> scissorRects;
 
-        void AddViewportAndScissorRect(const Viewport& v) { viewports.push_back(v); scissorRects.push_back(Rect(v)); }
+        void AddViewportAndScissorRect(const Viewport& v) { viewports.PushBack(v); scissorRects.PushBack(Rect(v)); }
     };
 
     //////////////////////////////////////////////////////////////////////////
@@ -3504,15 +3504,15 @@ namespace RHI
 
 namespace RHI
 {
-    using ::hashValue;
+    using ::HashValue;
 
     template <typename T>
-    inline size_t hashValue(const RefCountPtr<T>& s)
+    inline size_t HashValue(const RefCountPtr<T>& s)
     {
-        return hashValue(s.Get());
+        return HashValue(s.Get());
     }
 
-    inline size_t hashValue(const TextureSubresourceSet& s)
+    inline size_t HashValue(const TextureSubresourceSet& s)
     {
         size_t hash = 0;
         hash_combine(hash, s.baseMipLevel);
@@ -3522,7 +3522,7 @@ namespace RHI
         return hash;
     }
 
-    inline size_t hashValue(const BufferRange& s)
+    inline size_t HashValue(const BufferRange& s)
     {
         size_t hash = 0;
         hash_combine(hash, s.byteOffset);
@@ -3530,7 +3530,7 @@ namespace RHI
         return hash;
     }
 
-    inline size_t hashValue(const BindingSetItem& s)
+    inline size_t HashValue(const BindingSetItem& s)
     {
         size_t value = 0;
         hash_combine(value, s.resourceHandle);
@@ -3544,12 +3544,12 @@ namespace RHI
         return value;
     }
 
-    inline size_t hashValue(const BindingSetDesc& s)
+    inline size_t HashValue(const BindingSetDesc& s)
     {
-        return hashValue(s.bindings);
+        return HashValue(s.bindings);
     }
 
-    inline size_t hashValue(const FramebufferInfo& s)
+    inline size_t HashValue(const FramebufferInfo& s)
     {
         size_t hash = 0;
         for (auto format : s.colorFormats)
@@ -3560,7 +3560,7 @@ namespace RHI
         return hash;
     }
 
-    inline size_t hashValue(const BlendState::RenderTarget& s)
+    inline size_t HashValue(const BlendState::RenderTarget& s)
     {
         size_t hash = 0;
         hash_combine(hash, s.blendEnable);
@@ -3574,7 +3574,7 @@ namespace RHI
         return hash;
     }
 
-    inline size_t hashValue(const BlendState& s)
+    inline size_t HashValue(const BlendState& s)
     {
         size_t hash = 0;
         hash_combine(hash, s.alphaToCoverageEnable);
@@ -3583,7 +3583,7 @@ namespace RHI
         return hash;
     }
 
-    inline size_t hashValue(const VariableRateShadingState& s)
+    inline size_t HashValue(const VariableRateShadingState& s)
     {
         size_t hash = 0;
         hash_combine(hash, s.enabled);

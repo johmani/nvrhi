@@ -313,7 +313,7 @@ void CommandList::prepareToBindGraphicsResourceSets(
         
         for (const BindingSetHandle& bindingSet : *currentResourceSets)
         {
-            setsToUnbind.push_back(bindingSet);
+            setsToUnbind.PushBack(bindingSet);
         }
 
         if (currentPipeline->shaderMask == newPipeline->shaderMask)
@@ -489,7 +489,7 @@ void CommandList::bindComputeResourceSets(
 
         for (const BindingSetHandle& bindingSet : *currentResourceSets)
         {
-            setsToUnbind.push_back(bindingSet);
+            setsToUnbind.PushBack(bindingSet);
         }
 
         for (uint32 i = 0; i < uint32(setsToBind.size); i++)

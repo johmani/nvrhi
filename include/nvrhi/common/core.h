@@ -29,8 +29,8 @@ extern "C" void __debugbreak(void);
 
 // ASSERT(expression) or ASSERT(expression, "message")
 #ifdef ENABLE_ASSERTS
-void coreAssertFail(const char* expression, const char* file, int line, const char* message = nullptr);
-#define ASSERT(expression, ...) ((expression) ? (void)0 : coreAssertFail(#expression, __FILE__, __LINE__, ##__VA_ARGS__))
+void CoreAssertFail(const char* expression, const char* file, int line, const char* message = nullptr);
+#define ASSERT(expression, ...) ((expression) ? (void)0 : CoreAssertFail(#expression, __FILE__, __LINE__, ##__VA_ARGS__))
 #else
 #define ASSERT(...) ((void)0)
 #endif
@@ -116,7 +116,7 @@ extern "C"
 // Threading: atomics, Mutex, Thread
 //////////////////////////////////////////////////////////////////////////
 
-inline uint32 atomicIncrement(volatile uint32* ptr)
+inline uint32 AtomicIncrement(volatile uint32* ptr)
 {
 #if defined(_MSC_VER)
     static_assert(sizeof(uint32) == sizeof(long), "expected 32-bit long");
@@ -126,7 +126,7 @@ inline uint32 atomicIncrement(volatile uint32* ptr)
 #endif
 }
 
-inline uint32 atomicDecrement(volatile uint32* ptr)
+inline uint32 AtomicDecrement(volatile uint32* ptr)
 {
 #if defined(_MSC_VER)
     static_assert(sizeof(uint32) == sizeof(long), "expected 32-bit long");
@@ -136,7 +136,7 @@ inline uint32 atomicDecrement(volatile uint32* ptr)
 #endif
 }
 
-inline bool atomicCompareExchange(volatile int32* ptr, int32 expected, int32 desired)
+inline bool AtomicCompareExchange(volatile int32* ptr, int32 expected, int32 desired)
 {
 #if defined(_MSC_VER)
     static_assert(sizeof(int32) == sizeof(long), "expected 32-bit long");
@@ -146,7 +146,7 @@ inline bool atomicCompareExchange(volatile int32* ptr, int32 expected, int32 des
 #endif
 }
 
-inline void atomicStore(volatile int32* ptr, int32 value)
+inline void AtomicStore(volatile int32* ptr, int32 value)
 {
 #if defined(_MSC_VER)
     static_assert(sizeof(int32) == sizeof(long), "expected 32-bit long");
@@ -156,7 +156,7 @@ inline void atomicStore(volatile int32* ptr, int32 value)
 #endif
 }
 
-inline int32 atomicLoad(const volatile int32* ptr)
+inline int32 AtomicLoad(const volatile int32* ptr)
 {
 #if defined(_MSC_VER)
     return *ptr;
@@ -165,7 +165,7 @@ inline int32 atomicLoad(const volatile int32* ptr)
 #endif
 }
 
-inline void cpuPause()
+inline void CpuPause()
 {
 #if defined(_MSC_VER)
 #if defined(_M_X64) || defined(_M_IX86)
@@ -188,15 +188,15 @@ struct Mutex
     Mutex(const Mutex&) = delete;
     Mutex& operator=(const Mutex&) = delete;
 
-    void lock() { while (!atomicCompareExchange(&state, 0, 1)) cpuPause(); }
-    void unlock() { atomicStore(&state, 0); }
+    void Lock() { while (!AtomicCompareExchange(&state, 0, 1)) CpuPause(); }
+    void Unlock() { AtomicStore(&state, 0); }
 };
 
 struct LockGuard
 {
     Mutex* mutex;
-    LockGuard(Mutex& m) : mutex(&m) { mutex->lock(); }
-    ~LockGuard() { mutex->unlock(); }
+    LockGuard(Mutex& m) : mutex(&m) { mutex->Lock(); }
+    ~LockGuard() { mutex->Unlock(); }
     LockGuard(const LockGuard&) = delete;
     LockGuard& operator=(const LockGuard&) = delete;
 };
@@ -213,11 +213,11 @@ struct Thread
     Thread& operator=(const Thread&) = delete;
     ~Thread() { ASSERT(!handle); }
 
-    void start(void (*inFunction)(void*), void* inUserData);
-    void join(); // does nothing if not started
+    void Start(void (*inFunction)(void*), void* inUserData);
+    void Join(); // does nothing if not started
 };
 
-uint32 hardwareThreadCount();
+uint32 HardwareThreadCount();
 
 //////////////////////////////////////////////////////////////////////////
 // Memory
@@ -248,8 +248,8 @@ struct PlacementTag {};
 inline void* operator new(size_t, PlacementTag, void* ptr) noexcept { return ptr; }
 inline void operator delete(void*, PlacementTag, void*) noexcept {}
 
-void* memAlloc(size_t size);
-void memFree(void* ptr);
+void* MemAlloc(size_t size);
+void MemFree(void* ptr);
 
 //////////////////////////////////////////////////////////////////////////
 // Arena
@@ -479,8 +479,8 @@ template <typename A> struct IsSame<A, A> { static constexpr bool value = true; 
 template <typename T> constexpr typename RemoveRef<T>::type&& move(T&& t) noexcept { return static_cast<typename RemoveRef<T>::type&&>(t); }
 template <typename T> constexpr T&& forward(typename RemoveRef<T>::type& t) noexcept { return static_cast<T&&>(t); }
 template <typename T> constexpr void swap(T& a, T& b) { T t = ::move(a); a = ::move(b); b = ::move(t); }
-inline int floorToInt(float v) { int i = (int)v; return i - (v < (float)i ? 1 : 0); }
-inline int ceilToInt(float v) { int i = (int)v; return i + (v > (float)i ? 1 : 0); }
+inline int FloorToInt(float v) { int i = (int)v; return i - (v < (float)i ? 1 : 0); }
+inline int CeilToInt(float v) { int i = (int)v; return i + (v > (float)i ? 1 : 0); }
 
 template <typename T> constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
 template <typename T> constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
@@ -612,7 +612,7 @@ struct StaticArray
         : size(0)
     {
         for(auto i : il)
-            push_back(i);
+            PushBack(i);
     }
 
     reference operator[] (size_type pos)
@@ -627,10 +627,10 @@ struct StaticArray
         return data[pos];
     }
 
-    reference front() noexcept                  { return data[0]; }
-    const_reference front() const noexcept      { return data[0]; }
-    reference back() noexcept                   { return data[size - 1]; }
-    const_reference back() const noexcept       { return data[size - 1]; }
+    reference Front() noexcept                  { return data[0]; }
+    const_reference Front() const noexcept      { return data[0]; }
+    reference Back() noexcept                   { return data[size - 1]; }
+    const_reference Back() const noexcept       { return data[size - 1]; }
 
     iterator begin() noexcept                   { return data; }
     const_iterator begin() const noexcept       { return data; }
@@ -639,10 +639,10 @@ struct StaticArray
     const_iterator end() const noexcept         { return data + size; }
     const_iterator cend() const noexcept        { return data + size; }
 
-    bool empty() const noexcept                 { return size == 0; }
-    constexpr size_t max_size() const noexcept  { return max_elements; }
+    bool Empty() const noexcept                 { return size == 0; }
+    constexpr size_t MaxSize() const noexcept  { return max_elements; }
 
-    void fill(const T& value) noexcept
+    void Fill(const T& value) noexcept
     {
         for (size_type i = 0; i < max_elements; i++)
             data[i] = value;
@@ -653,30 +653,30 @@ struct StaticArray
     {
         for (size_type i = 0; i < max_elements; i++)
             ::swap(data[i], other.data[i]);
-        ::swap(size, other.size);
+        ::Swap(size, other.size);
     }
 
-    void push_back(const T& value) noexcept
+    void PushBack(const T& value) noexcept
     {
         ASSERT(size < max_elements);
         *(data + size) = value;
         size++;
     }
 
-    void push_back(T&& value) noexcept
+    void PushBack(T&& value) noexcept
     {
         ASSERT(size < max_elements);
         *(data + size) = ::move(value);
         size++;
     }
 
-    void pop_back() noexcept
+    void PopBack() noexcept
     {
         ASSERT(size > 0);
         size--;
     }
 
-    void resize(size_type new_size) noexcept
+    void Resize(size_type new_size) noexcept
     {
         ASSERT(new_size <= max_elements);
 
@@ -694,12 +694,12 @@ struct StaticArray
         size = new_size;
     }
 
-    reference emplace_back() noexcept
+    reference EmplaceBack() noexcept
     {
         ASSERT(size < max_elements);
         ++size;
-        back() = T{};
-        return back();
+        Back() = T{};
+        return Back();
     }
 
     T data[N] = {};
@@ -1021,7 +1021,7 @@ struct PCG32
 
 // Non-owning, not null-terminated. Print with "%.*s", (int)v.size, v.data
 // wcslen / wcsnlen without the C runtime
-inline size_t wideLength(const wchar_t* s, size_t maxLength = size_t(-1))
+inline size_t WideLength(const wchar_t* s, size_t maxLength = size_t(-1))
 {
     size_t length = 0;
     while (length < maxLength && s[length])
@@ -1040,15 +1040,15 @@ struct StringView
     StringView(const char* s) : data(s), size(s ? strlen(s) : 0) {}
     StringView(const char* s, size_t n) : data(s), size(n) { ASSERT(s || n == 0); }
 
-    bool empty() const { return size == 0; }
+    bool Empty() const { return size == 0; }
     const char* begin() const { return data; }
     const char* end() const { return data + size; }
-    char front() const { ASSERT(size > 0); return data[0]; }
-    char back() const { ASSERT(size > 0); return data[size - 1]; }
+    char Front() const { ASSERT(size > 0); return data[0]; }
+    char Back() const { ASSERT(size > 0); return data[size - 1]; }
     char operator[](size_t i) const { ASSERT(i < size); return data[i]; }
 
     // pos and n are clamped to the view
-    StringView substr(size_t pos, size_t n = npos) const
+    StringView Substr(size_t pos, size_t n = npos) const
     {
         if (pos > size)
             pos = size;
@@ -1056,14 +1056,14 @@ struct StringView
         return StringView(data ? data + pos : nullptr, n < rest ? n : rest);
     }
 
-    size_t find(char c, size_t pos = 0) const;
+    size_t Find(char c, size_t pos = 0) const;
 
-    size_t find(StringView v, size_t pos = 0) const;
+    size_t Find(StringView v, size_t pos = 0) const;
 
-    size_t rfind(char c) const;
+    size_t Rfind(char c) const;
 
-    bool starts_with(StringView v) const { return substr(0, v.size) == v; }
-    bool ends_with(StringView v) const { return v.size <= size && substr(size - v.size) == v; }
+    bool StartsWith(StringView v) const { return Substr(0, v.size) == v; }
+    bool EndsWith(StringView v) const { return v.size <= size && Substr(size - v.size) == v; }
 
     friend bool operator==(StringView a, StringView b) { return a.size == b.size && (a.size == 0 || memcmp(a.data, b.data, a.size) == 0); }
     friend bool operator!=(StringView a, StringView b) { return !(a == b); }
@@ -1088,22 +1088,22 @@ StringView PushFormatV(Arena* arena, const char* fmt, va_list args);
 // Paths: UTF-8 strings. '/' separates, on Windows '\\' too
 //////////////////////////////////////////////////////////////////////////
 
-bool isPathSeparator(char c);
+bool IsPathSeparator(char c);
 
 // Length of "/" or "C:/" or "C:" at the start of the path
-size_t pathRootLength(StringView path);
+size_t PathRootLength(StringView path);
 
 // "a/b.txt" -> "b.txt", "a/" -> ""
-StringView pathFileName(StringView path);
+StringView PathFileName(StringView path);
 
 // "a/b.txt" -> ".txt", ".hidden" -> ""
-StringView pathExtension(StringView path);
+StringView PathExtension(StringView path);
 
 // "a/b.txt" -> "b"
-StringView pathStem(StringView path);
+StringView PathStem(StringView path);
 
 // "a/b.txt" -> "a", "a/" -> "a", "/a" -> "/", "a" -> ""
-StringView pathParent(StringView path);
+StringView PathParent(StringView path);
 
 // An absolute or rooted child replaces the parent
 StringView PushPathJoin(Arena* arena, StringView parent, StringView child);
@@ -1112,7 +1112,7 @@ StringView PushPathJoin(Arena* arena, StringView parent, StringView child);
 // Hashing
 //////////////////////////////////////////////////////////////////////////
 
-inline size_t hashMix(uint64 x)
+inline size_t HashMix(uint64 x)
 {
     x ^= x >> 32;
     x *= 0x9E3779B97F4A7C15ull;
@@ -1120,21 +1120,21 @@ inline size_t hashMix(uint64 x)
     return (size_t)x;
 }
 
-template <typename T> inline size_t hashValue(const T& v)
+template <typename T> inline size_t HashValue(const T& v)
 {
-    static_assert(!__is_class(T) && !__is_union(T) && sizeof(T) <= 8, "hashValue: add an overload for this type");
+    static_assert(!__is_class(T) && !__is_union(T) && sizeof(T) <= 8, "HashValue: add an overload for this type");
     uint64 x = 0;
     memcpy(&x, &v, sizeof(T));
-    return hashMix(x);
+    return HashMix(x);
 }
 
 // FNV-1a
-size_t hashValue(StringView v);
+size_t HashValue(StringView v);
 
 
 template <typename T> inline void hash_combine(size_t& seed, const T& v)
 {
-    seed ^= hashValue(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+    seed ^= HashValue(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 }
 
 template <typename T>
@@ -1149,7 +1149,7 @@ bool operator==(const Slice<T>& a, const Slice<T>& b)
 }
 
 template <typename T>
-size_t hashValue(const Slice<T>& slice)
+size_t HashValue(const Slice<T>& slice)
 {
     size_t hash = 0;
     for (const T& item : slice)
@@ -1161,7 +1161,7 @@ size_t hashValue(const Slice<T>& slice)
 // Map
 //////////////////////////////////////////////////////////////////////////
 
-// Keys need hashValue(key) and ==. Keys are copied as they are: a StringView key must outlive its entry.
+// Keys need HashValue(key) and ==. Keys are copied as they are: a StringView key must outlive its entry.
 template <typename K, typename V>
 struct MapNode { MapNode* next; size_t hash; K key; V value; };
 
@@ -1178,7 +1178,7 @@ template <typename K, typename V>
 V* MapFind(const Map<K, V>& map, const K& key)
 {
     if (!map.slotCount) return nullptr;
-    size_t hash = hashValue(key);
+    size_t hash = HashValue(key);
     for (MapNode<K, V>* node = map.slots[hash & (map.slotCount - 1)]; node; node = node->next)
         if (node->hash == hash && node->key == key)
             return &node->value;
@@ -1214,7 +1214,7 @@ V* MapSet(Arena* arena, Map<K, V>& map, const K& key, const V& value)
     MapNode<K, V>* node = map.freeList;
     if (node) map.freeList = node->next;
     else      node = PushArray<MapNode<K, V>>(arena, 1);
-    node->hash = hashValue(key);
+    node->hash = HashValue(key);
     node->key = key;
     node->value = value;
     size_t slot = node->hash & (map.slotCount - 1);
@@ -1228,7 +1228,7 @@ template <typename K, typename V>
 bool MapRemove(Map<K, V>& map, const K& key)
 {
     if (!map.slotCount) return false;
-    size_t hash = hashValue(key);
+    size_t hash = HashValue(key);
     for (MapNode<K, V>** link = &map.slots[hash & (map.slotCount - 1)]; *link; link = &(*link)->next)
     {
         MapNode<K, V>* node = *link;

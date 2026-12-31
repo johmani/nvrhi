@@ -195,7 +195,7 @@ namespace RHI::Utils
 
     StringView DebugNameToString(StringView debugName)
     {
-        return debugName.empty() ? StringView("<UNNAMED>") : debugName;
+        return debugName.Empty() ? StringView("<UNNAMED>") : debugName;
     }
 
 
@@ -363,7 +363,7 @@ namespace RHI::Utils
     BitSetAllocator::BitSetAllocator(const size_t capacity, bool multithreaded)
         : m_MultiThreaded(multithreaded)
     {
-        m_Allocated = (bool*)memAlloc(capacity);
+        m_Allocated = (bool*)MemAlloc(capacity);
         memset(m_Allocated, 0, capacity);
         m_Capacity = capacity;
     }
@@ -371,7 +371,7 @@ namespace RHI::Utils
     int BitSetAllocator::Allocate()
     {
         if (m_MultiThreaded)
-            m_Mutex.lock();
+            m_Mutex.Lock();
 
         int result = -1;
 
@@ -390,7 +390,7 @@ namespace RHI::Utils
         }
 
         if (m_MultiThreaded)
-            m_Mutex.unlock();
+            m_Mutex.Unlock();
 
         return result;
     }
@@ -400,13 +400,13 @@ namespace RHI::Utils
         if (index >= 0 && index < static_cast<int>(m_Capacity))
         {
             if (m_MultiThreaded)
-                m_Mutex.lock();
+                m_Mutex.Lock();
 
             m_Allocated[index] = false;
             m_NextAvailable = min(m_NextAvailable, index);
 
             if (m_MultiThreaded)
-                m_Mutex.unlock();
+                m_Mutex.Unlock();
         }
     }
 

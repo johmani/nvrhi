@@ -13,19 +13,19 @@
 
 #ifndef CORE_NO_GLOBAL_NEW
 
-void* operator new(size_t size) { return memAlloc(size ? size : 1); }
-void* operator new[](size_t size) { return memAlloc(size ? size : 1); }
-void operator delete(void* ptr) noexcept { memFree(ptr); }
-void operator delete[](void* ptr) noexcept { memFree(ptr); }
-void operator delete(void* ptr, size_t) noexcept { memFree(ptr); }
-void operator delete[](void* ptr, size_t) noexcept { memFree(ptr); }
+void* operator new(size_t size) { return MemAlloc(size ? size : 1); }
+void* operator new[](size_t size) { return MemAlloc(size ? size : 1); }
+void operator delete(void* ptr) noexcept { MemFree(ptr); }
+void operator delete[](void* ptr) noexcept { MemFree(ptr); }
+void operator delete(void* ptr, size_t) noexcept { MemFree(ptr); }
+void operator delete[](void* ptr, size_t) noexcept { MemFree(ptr); }
 
 #endif
 
 #ifndef NO_CRT
 #include <stdlib.h>
 
-void* memAlloc(size_t size)
+void* MemAlloc(size_t size)
 {
     void* ptr = malloc(size);
     if (!ptr)
@@ -33,7 +33,7 @@ void* memAlloc(size_t size)
     return ptr;
 }
 
-void memFree(void* ptr) { free(ptr); }
+void MemFree(void* ptr) { free(ptr); }
 #endif
 
 //////////////////////////////////////////////////////////////////////////
@@ -44,7 +44,7 @@ void memFree(void* ptr) { free(ptr); }
 #if defined(ENABLE_ASSERTS) && !defined(NO_CRT)
 #include <stdio.h>
 
-void coreAssertFail(const char* expression, const char* file, int line, const char* message)
+void CoreAssertFail(const char* expression, const char* file, int line, const char* message)
 {
     fprintf(stderr, "%s(%d): assertion failed: %s %s\n", file, line, expression, message ? message : "");
     fflush(stderr);
@@ -426,7 +426,7 @@ extern "C"
 // String
 //////////////////////////////////////////////////////////////////////////
 
-size_t StringView::find(char c, size_t pos) const
+size_t StringView::Find(char c, size_t pos) const
 {
     for (size_t i = pos; i < size; i++)
         if (data[i] == c)
@@ -434,7 +434,7 @@ size_t StringView::find(char c, size_t pos) const
     return npos;
 }
 
-size_t StringView::find(StringView v, size_t pos) const
+size_t StringView::Find(StringView v, size_t pos) const
 {
     if (pos > size || v.size > size - pos)
         return npos;
@@ -446,7 +446,7 @@ size_t StringView::find(StringView v, size_t pos) const
     return npos;
 }
 
-size_t StringView::rfind(char c) const
+size_t StringView::Rfind(char c) const
 {
     for (size_t i = size; i > 0; i--)
         if (data[i - 1] == c)
@@ -882,7 +882,7 @@ StringView PushFormat(Arena* arena, const char* fmt, ...)
 // Paths
 //////////////////////////////////////////////////////////////////////////
 
-bool isPathSeparator(char c)
+bool IsPathSeparator(char c)
 {
 #ifdef _WIN32
     return c == '/' || c == '\\';
@@ -891,58 +891,58 @@ bool isPathSeparator(char c)
 #endif
 }
 
-size_t pathRootLength(StringView path)
+size_t PathRootLength(StringView path)
 {
 #ifdef _WIN32
     if (path.size >= 2 && path[1] == ':')
-        return path.size > 2 && isPathSeparator(path[2]) ? 3 : 2;
+        return path.size > 2 && IsPathSeparator(path[2]) ? 3 : 2;
 #endif
-    return !path.empty() && isPathSeparator(path[0]) ? 1 : 0;
+    return !path.Empty() && IsPathSeparator(path[0]) ? 1 : 0;
 }
 
-StringView pathFileName(StringView path)
+StringView PathFileName(StringView path)
 {
     size_t start = path.size;
-    size_t root = pathRootLength(path);
-    while (start > root && !isPathSeparator(path[start - 1]))
+    size_t root = PathRootLength(path);
+    while (start > root && !IsPathSeparator(path[start - 1]))
         start--;
-    return path.substr(start);
+    return path.Substr(start);
 }
 
-StringView pathExtension(StringView path)
+StringView PathExtension(StringView path)
 {
-    StringView name = pathFileName(path);
-    size_t dot = name.rfind('.');
+    StringView name = PathFileName(path);
+    size_t dot = name.Rfind('.');
     if (dot == StringView::npos || dot == 0 || name == "..")
-        return name.substr(name.size);
-    return name.substr(dot);
+        return name.Substr(name.size);
+    return name.Substr(dot);
 }
 
-StringView pathStem(StringView path)
+StringView PathStem(StringView path)
 {
-    StringView name = pathFileName(path);
-    StringView extension = pathExtension(path);
-    return name.substr(0, name.size - extension.size);
+    StringView name = PathFileName(path);
+    StringView extension = PathExtension(path);
+    return name.Substr(0, name.size - extension.size);
 }
 
-StringView pathParent(StringView path)
+StringView PathParent(StringView path)
 {
-    size_t root = pathRootLength(path);
+    size_t root = PathRootLength(path);
     size_t end = path.size;
-    while (end > root && !isPathSeparator(path[end - 1]))
+    while (end > root && !IsPathSeparator(path[end - 1]))
         end--;
-    while (end > root && isPathSeparator(path[end - 1]))
+    while (end > root && IsPathSeparator(path[end - 1]))
         end--;
-    return path.substr(0, end);
+    return path.Substr(0, end);
 }
 
 StringView PushPathJoin(Arena* arena, StringView parent, StringView child)
 {
-    if (parent.empty() || pathRootLength(child))
+    if (parent.Empty() || PathRootLength(child))
         return PushString(arena, child);
 
-    bool drive = pathRootLength(parent) == 2 && parent.size == 2;
-    size_t separator = !drive && !isPathSeparator(parent.back()) ? 1 : 0;
+    bool drive = PathRootLength(parent) == 2 && parent.size == 2;
+    size_t separator = !drive && !IsPathSeparator(parent.Back()) ? 1 : 0;
     size_t size = parent.size + separator + child.size;
 
     char* data = PushArray<char>(arena, size + 1);
@@ -959,7 +959,7 @@ StringView PushPathJoin(Arena* arena, StringView parent, StringView child)
 //////////////////////////////////////////////////////////////////////////
 
 // FNV-1a. String and StringView hash the same
-size_t hashValue(StringView v)
+size_t HashValue(StringView v)
 {
     uint64 h = 0xCBF29CE484222325ull;
     for (char c : v)
@@ -967,7 +967,7 @@ size_t hashValue(StringView v)
         h ^= (uint8)c;
         h *= 0x100000001B3ull;
     }
-    return hashMix(h);
+    return HashMix(h);
 }
 
 //////////////////////////////////////////////////////////////////////////

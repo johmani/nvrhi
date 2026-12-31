@@ -112,7 +112,7 @@ namespace RHI::Utils
     {
         explicit BitSetAllocator(size_t capacity, bool multithreaded);
 
-        ~BitSetAllocator() { memFree(m_Allocated); }
+        ~BitSetAllocator() { MemFree(m_Allocated); }
 
         int Allocate();
         void Release(int index);

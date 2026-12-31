@@ -91,7 +91,7 @@ namespace Core {
         Random64(const Random64&) = default;
         inline operator uint64() const { return id; }
 
-        friend size_t hashValue(const Random64& v) { return hashValue(v.id); }
+        friend size_t HashValue(const Random64& v) { return HashValue(v.id); }
     };
 
     // Non-owning raw buffer
@@ -116,13 +116,13 @@ namespace Core {
         inline void Allocate(uint64 pSize)
         {
             Release();
-            data = (uint8*)memAlloc(pSize);
+            data = (uint8*)MemAlloc(pSize);
             size = pSize;
         }
 
         inline void Release()
         {
-            memFree(data);
+            MemFree(data);
             data = nullptr;
             size = 0;
         }
@@ -734,7 +734,7 @@ namespace Core {
 
             ModuleData() = delete;
             ModuleData(StringView filePath)
-                : arena(ArenaAlloc({ .name = "module" })), name(PushString(arena, pathStem(filePath))), lib(filePath), loadOrder(s_CurrentLoadOrder++) {}
+                : arena(ArenaAlloc({ .name = "module" })), name(PushString(arena, PathStem(filePath))), lib(filePath), loadOrder(s_CurrentLoadOrder++) {}
             ModuleData(const ModuleData&) = delete;
             ModuleData& operator=(const ModuleData&) = delete;
             ~ModuleData() { ArenaRelease(arena); }
@@ -887,7 +887,7 @@ namespace Core {
         bool pauseOnFocusLoss = false;
         bool allowMultipleWindows = true;
         int frameRateLimit = 0;
-        uint32 workersNumber = hardwareThreadCount() - 1;
+        uint32 workersNumber = HardwareThreadCount() - 1;
         StringView logFile = "Log.txt";
     };
 
@@ -1050,7 +1050,7 @@ namespace Core {
             StringView headers, 
             StringView& body, 
             uint64 maxSize = ~uint64(0), 
-            const volatile int32* cancel = nullptr // set with atomicStore
+            const volatile int32* cancel = nullptr // set with AtomicStore
         );
     }
 

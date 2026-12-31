@@ -19,7 +19,7 @@ static DWORD WINAPI threadEntry(void* parameter)
     return 0;
 }
 
-void Thread::start(void (*inFunction)(void*), void* inUserData)
+void Thread::Start(void (*inFunction)(void*), void* inUserData)
 {
     ASSERT(!handle);
     function = inFunction;
@@ -28,7 +28,7 @@ void Thread::start(void (*inFunction)(void*), void* inUserData)
     ASSERT(handle);
 }
 
-void Thread::join()
+void Thread::Join()
 {
     if (!handle)
         return;
@@ -38,7 +38,7 @@ void Thread::join()
     handle = nullptr;
 }
 
-uint32 hardwareThreadCount() { return GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); }
+uint32 HardwareThreadCount() { return GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); }
 
 //////////////////////////////////////////////////////////////////////////
 // Arena: virtual memory, per fiber scratch slots, fatal error
@@ -55,7 +55,7 @@ static void WINAPI ReleaseScratch(void* data)
     for (int i = 0; i < 2; i++)
         if (slots[i])
             ArenaRelease(slots[i]);
-    memFree(slots);
+    MemFree(slots);
 }
 
 // not a function local static: the build uses /Zc:threadSafeInit-
@@ -68,7 +68,7 @@ Arena** ScratchSlots()
     Arena** slots = (Arena**)FlsGetValue(g_ScratchIndex);
     if (!slots)
     {
-        slots = (Arena**)memAlloc(2 * sizeof(Arena*));
+        slots = (Arena**)MemAlloc(2 * sizeof(Arena*));
         slots[0] = nullptr;
         slots[1] = nullptr;
         BOOL stored = FlsSetValue(g_ScratchIndex, slots);
@@ -140,7 +140,7 @@ extern "C"
 // Memory: heap
 //////////////////////////////////////////////////////////////////////////
 
-void* memAlloc(size_t size)
+void* MemAlloc(size_t size)
 {
     void* ptr = HeapAlloc(GetProcessHeap(), 0, size);
     if (!ptr)
@@ -148,7 +148,7 @@ void* memAlloc(size_t size)
     return ptr;
 }
 
-void memFree(void* ptr)
+void MemFree(void* ptr)
 {
     if (ptr)
         HeapFree(GetProcessHeap(), 0, ptr);
@@ -161,7 +161,7 @@ void memFree(void* ptr)
 #ifdef ENABLE_ASSERTS
 
 // no formatString here: it can assert itself
-void coreAssertFail(const char* expression, const char* file, int line, const char* message)
+void CoreAssertFail(const char* expression, const char* file, int line, const char* message)
 {
     char number[12];
     char* digits = number + sizeof(number) - 1;

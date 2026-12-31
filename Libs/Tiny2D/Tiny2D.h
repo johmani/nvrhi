@@ -259,8 +259,8 @@ struct DescriptorTableManager
 		descriptorTable = m_Device->createDescriptorTable(layout);
 
 		size_t capacity = descriptorTable->getCapacity();
-		m_AllocatedDescriptors.resize(capacity);
-		m_Descriptors.resize(capacity);
+		m_AllocatedDescriptors.Resize(capacity);
+		m_Descriptors.Resize(capacity);
 		std::memset(m_Descriptors.data(), 0, sizeof(RHI::BindingSetItem) * capacity);
 	}
 
@@ -278,7 +278,7 @@ struct DescriptorTableManager
 
 	DescriptorIndex CreateDescriptor(RHI::BindingSetItem item)
 	{
-		const auto& found = m_DescriptorIndexMap.find(item);
+		const auto& found = m_DescriptorIndexMap.Find(item);
 		if (found != m_DescriptorIndexMap.end())
 			return found->second;
 
@@ -298,8 +298,8 @@ struct DescriptorTableManager
 		{
 			uint32_t newCapacity = Math::max(64u, capacity * 2); // handle the initial case when capacity == 0
 			m_Device->resizeDescriptorTable(descriptorTable, newCapacity);
-			m_AllocatedDescriptors.resize(newCapacity);
-			m_Descriptors.resize(newCapacity);
+			m_AllocatedDescriptors.Resize(newCapacity);
+			m_Descriptors.Resize(newCapacity);
 
 			// zero-fill the new descriptors
 			std::memset(&m_Descriptors[capacity], 0, sizeof(RHI::BindingSetItem) * (newCapacity - capacity));
@@ -329,7 +329,7 @@ struct DescriptorTableManager
 			descriptor.resourceHandle->Release();
 
 		// Erase the existing descriptor from the index map to prevent its "reuse" later
-		const auto indexMapEntry = m_DescriptorIndexMap.find(m_Descriptors[index]);
+		const auto indexMapEntry = m_DescriptorIndexMap.Find(m_Descriptors[index]);
 		if (indexMapEntry != m_DescriptorIndexMap.end())
 			m_DescriptorIndexMap.erase(indexMapEntry);
 
@@ -667,7 +667,7 @@ struct LinePass
 		vertexBufferDesc.keepInitialState = true;
 		vertexBuffer = RHI::CreateBuffer(device, vertexBufferDesc);
 		ASSERT(vertexBuffer);
-		vertexBufferBase = (LineVertex*)memAlloc(byteSize);
+		vertexBufferBase = (LineVertex*)MemAlloc(byteSize);
 		ASSERT(vertexBufferBase);
 		vertexBufferPtr = vertexBufferBase;
 	}
@@ -690,11 +690,11 @@ struct LinePass
 
 		auto newVertexBuffer = RHI::CreateBuffer(device, vertexBufferDesc);
 		ASSERT(newVertexBuffer);
-		auto newBufferBase = (LineVertex*)memAlloc(byteSize);
+		auto newBufferBase = (LineVertex*)MemAlloc(byteSize);
 		ASSERT(newBufferBase);
 
 		memcpy(newBufferBase, vertexBufferBase, sizeof(LineVertex) * vertexCount);
-		memFree(vertexBufferBase);
+		MemFree(vertexBufferBase);
 
 		vertexBufferBase = newBufferBase;
 		vertexBufferPtr = vertexBufferBase + vertexCount;
@@ -704,7 +704,7 @@ struct LinePass
 	~LinePass()
 	{
 		if (vertexBufferBase)
-			memFree(vertexBufferBase);
+			MemFree(vertexBufferBase);
 	}
 
 	void Begin()
@@ -941,7 +941,7 @@ struct InstancedPass
 			instanceBuffer = RHI::CreateBuffer(device, instanceBufferDesc);
 			ASSERT(instanceBuffer);
 
-			instanceDataBase = (T*)memAlloc(byteSize);
+			instanceDataBase = (T*)MemAlloc(byteSize);
 			ASSERT(instanceDataBase);
 			instanceDataPtr = instanceDataBase;
 		}
@@ -966,11 +966,11 @@ struct InstancedPass
 		auto newBuffer = RHI::CreateBuffer(device, instanceBufferDesc);
 		ASSERT(newBuffer);
 
-		auto newBufferBase = (T*)memAlloc(byteSize);
+		auto newBufferBase = (T*)MemAlloc(byteSize);
 		ASSERT(newBufferBase);
 
 		memcpy(newBufferBase, instanceDataBase, sizeof(T) * instanceCount);
-		memFree(instanceDataBase);
+		MemFree(instanceDataBase);
 
 		instanceDataBase = newBufferBase;
 		instanceDataPtr = instanceDataBase + instanceCount;
@@ -980,7 +980,7 @@ struct InstancedPass
 	~InstancedPass()
 	{
 		if (instanceDataBase)
-			memFree(instanceDataBase);
+			MemFree(instanceDataBase);
 	}
 
 	void Begin()

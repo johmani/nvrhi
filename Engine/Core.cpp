@@ -98,7 +98,7 @@ namespace Core {
             SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 #endif
         s_File = FileSystem::OpenForWrite(client);
-        const StringView stem = pathStem(client);
+        const StringView stem = PathStem(client);
         const size_t capacity = sizeof(s_ClientName) - 1;
         const size_t length = stem.size < capacity ? stem.size : capacity;
         memcpy(s_ClientName, stem.data, length);
@@ -462,7 +462,7 @@ namespace Core {
 
 #ifdef NO_CRT
     // thread_local needs the C runtime, so each thread's generator lives in a fiber local slot
-    static void WINAPI FreeGenerator(void* generator) { memFree(generator); }
+    static void WINAPI FreeGenerator(void* generator) { MemFree(generator); }
     static const DWORD s_GeneratorSlot = FlsAlloc(FreeGenerator);
 
     PCG32& Random::GetGenerator()
@@ -470,7 +470,7 @@ namespace Core {
         PCG32* generator = (PCG32*)FlsGetValue(s_GeneratorSlot);
         if (!generator)
         {
-            void* memory = memAlloc(sizeof(PCG32));
+            void* memory = MemAlloc(sizeof(PCG32));
             const PCG32 seeded = SeededGenerator();
             generator = new (PlacementTag(), memory) PCG32(seeded);
             FlsSetValue(s_GeneratorSlot, generator);
@@ -546,7 +546,7 @@ namespace Core {
             }
         }
 
-        if (!applicationDesc.workingDirectory.empty())
+        if (!applicationDesc.workingDirectory.Empty())
             FileSystem::SetWorkingDirectory(applicationDesc.workingDirectory);
 
         if (!applicationDesc.deviceDesc.headlessDevice)
@@ -696,7 +696,7 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
-        swapChainFramebuffers.resize(0); // releases the handles
+        swapChainFramebuffers.Resize(0); // releases the handles
     }
 
     void SwapChain::ResizeBackBuffers()
@@ -704,7 +704,7 @@ namespace Core {
         CORE_PROFILE_FUNCTION();
 
         uint32 backBufferCount = GetBackBufferCount();
-        swapChainFramebuffers.resize(backBufferCount);
+        swapChainFramebuffers.Resize(backBufferCount);
         for (uint32 index = 0; index < backBufferCount; index++)
         {
             RHI::Texture* texture = GetBackBuffer(index);
@@ -712,7 +712,7 @@ namespace Core {
             attachment.texture = texture;
 
             RHI::FramebufferDesc framebufferDesc;
-            framebufferDesc.colorAttachments.push_back(attachment);
+            framebufferDesc.colorAttachments.PushBack(attachment);
             swapChainFramebuffers[index] = RHI::CreateFramebuffer(nvrhiDevice, framebufferDesc);
         }
     }
@@ -760,7 +760,7 @@ namespace Core {
             auto& c = GetAppContext();
             auto& managers = c.managers;
 
-            if (managers.size == managers.max_size())
+            if (managers.size == managers.MaxSize())
             {
                 LOG_ERROR("Too many device managers");
                 return nullptr;
@@ -786,7 +786,7 @@ namespace Core {
 
             if (dm && dm->CreateDevice(desc))
             {
-                managers.push_back(dm);
+                managers.PushBack(dm);
                 return dm;
             }
 
@@ -959,7 +959,7 @@ namespace Core {
 
             auto& c = GetAppContext();
 
-            ModuleHandle handle = hashValue(filePath);
+            ModuleHandle handle = HashValue(filePath);
             if (MapFind(c.modules, handle))
             {
                 LOG_WARN("Module %.*s has already been loaded.", (int)filePath.size, filePath.data);
@@ -1275,7 +1275,7 @@ namespace Core {
     {
         ArenaScope scratch(ScratchBegin());
         const StringView file = PushString(scratch, filename);
-        const bool isHDR = filename.ends_with(".hdr");
+        const bool isHDR = filename.EndsWith(".hdr");
 
         stbi_set_flip_vertically_on_load(flipVertically);
 
@@ -1670,14 +1670,14 @@ namespace Core {
 
         bool CreateDirectories(StringView path)
         {
-            if (path.empty())
+            if (path.Empty())
                 return false;
 
             if (IsDirectory(path))
                 return true;
 
-            StringView parent = pathParent(path);
-            if (!parent.empty() && parent.size < path.size && !CreateDirectories(parent))
+            StringView parent = PathParent(path);
+            if (!parent.Empty() && parent.size < path.size && !CreateDirectories(parent))
                 return false;
 
             return MakeDirectory(path);
@@ -1703,7 +1703,7 @@ namespace Core {
         bool Copy(StringView from, StringView to, CopyMode mode)
         {
             bool fromDirectory = IsDirectory(from);
-            bool intoItself = fromDirectory && to.starts_with(from) && (to.size == from.size || isPathSeparator(to[from.size]));
+            bool intoItself = fromDirectory && to.StartsWith(from) && (to.size == from.size || IsPathSeparator(to[from.size]));
             if (intoItself || !Exists(from))
             {
                 LOG_ERROR("Cannot copy %.*s to %.*s", (int)from.size, from.data, (int)to.size, to.data);
@@ -1711,7 +1711,7 @@ namespace Core {
             }
 
             ArenaScope scratch(ScratchBegin());
-            StringView destination = !fromDirectory && IsDirectory(to) ? PushPathJoin(scratch, to, pathFileName(from)) : PushString(scratch, to);
+            StringView destination = !fromDirectory && IsDirectory(to) ? PushPathJoin(scratch, to, PathFileName(from)) : PushString(scratch, to);
 
             if (!CopyTree(from, destination, mode, 0))
             {
@@ -1879,11 +1879,11 @@ namespace Core {
             {
                 StringView oldText = replacement.first;
                 StringView newText = replacement.second;
-                if (oldText.empty())
+                if (oldText.Empty())
                     continue;
 
                 size_t matches = 0;
-                for (size_t found = content.find(oldText); found != StringView::npos; found = content.find(oldText, found + oldText.size))
+                for (size_t found = content.Find(oldText); found != StringView::npos; found = content.Find(oldText, found + oldText.size))
                     matches++;
 
                 if (!matches)
@@ -1893,7 +1893,7 @@ namespace Core {
                 char* replaced = PushArray<char>(scratch, size);
                 char* cursor = replaced;
                 size_t pos = 0;
-                for (size_t found = content.find(oldText); found != StringView::npos; found = content.find(oldText, pos))
+                for (size_t found = content.Find(oldText); found != StringView::npos; found = content.Find(oldText, pos))
                 {
                     memcpy(cursor, content.data + pos, found - pos);
                     cursor += found - pos;

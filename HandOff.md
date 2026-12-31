@@ -52,7 +52,7 @@ Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase wi
 - Inactive platform/backend code (`d3d12/`, `vulkan/`, Linux) is kept, not deleted. Disabled is not deleted.
 
 ### Key user decisions
-- NVRHI namespaces are `RHI` (was `nvrhi`), `Utils`, `D3D11`, `RT`, `Cluster`, and `CoopVec` (engine wrapper namespace is `Core::GPU`, renamed from `Core::RHI` to avoid colliding with global `RHI`). `RHI::sendMessage` is `RHI::ReportMessage` (avoids Win32 `SendMessage` macro collision). `hashValue` stays lowercase as the ADL hook used by `core.h`'s `Map`. HLSL/math names in `core.h` and CRT/libm wrappers keep their standard names.
+- NVRHI namespaces are `RHI` (was `nvrhi`), `Utils`, `D3D11`, `RT`, `Cluster`, and `CoopVec` (engine wrapper namespace is `Core::GPU`, renamed from `Core::RHI` to avoid colliding with global `RHI`). `RHI::sendMessage` is `RHI::ReportMessage` (avoids Win32 `SendMessage` macro collision). HLSL/math names in `core.h`, CRT/libm wrappers, and `begin`/`end` (required for C++ range-`for`) keep their standard lowercase names.
 - Stay close to raddebugger's arena (`src/base/base_arena.h`/`.c`, commit `d33d0a4`).
 - Arena types carry the `Arena` name (`ArenaTemp`, `ArenaScope`), and keep `name`, `file`, and `line` in every configuration including `Dist`.
 - `JOPES` stays spelled `ENABLE_JOPES` (jobs disabled).
@@ -148,8 +148,8 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 
 ## 5. Current plan: arena migration (steps 55–63)
 
-> **Currently working on:** Step 63 delivered, waiting for a Windows build/run.
-> **Next step:** none planned. The arena migration ends with step 63; ask the user what to take from Section 7.
+> **Currently working on:** Arena migration (steps 55–63) and active PascalCase/namespace cleanup complete.
+> **Next step:** Pick the next item from Section 7 (e.g., `d3d12/`/`vulkan/` port or `Engine/Base.h` low-priority style cleanups).
 
 Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof` & `Math` operators in `core.h`) are **done**.
 
@@ -163,14 +163,14 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 | 60 | NVRHI strings; resources copy their desc | done (user confirmed builds & runs) |
 | 61 | Engine arrays | done (user confirmed builds & runs) |
 | 62 | NVRHI arrays and desc slices | done (user confirmed builds & runs) |
-| 63 | Remove `String`, `formatString`, `Array` | delivered, waiting for Windows build |
+| 63 | Remove `String`, `formatString`, `Array` | done (user confirmed builds & runs) |
 
-### Step 63: cleanup (delivered)
-`String`, `formatString` and `Array` are deleted; `StaticArray`, `Pair` and `StringView` stay. Done when `FeatureTest` passes and all examples draw, resize and exit cleanly.
+### Step 63: cleanup (done)
+`String`, `formatString` and `Array` are deleted; `StaticArray`, `Pair` and `StringView` stay. Verified on Windows (`FeatureTest` and all examples build and run).
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **RHI PascalCase & namespace rename (uncommitted, user confirmed builds & runs):** Renamed active NVRHI namespaces (`nvrhi` → `RHI`, `utils` → `Utils`, `d3d11` → `D3D11`, `rt` → `RT`, `cluster` → `Cluster`, `coopvec` → `CoopVec`, including `nvrhiHLSL.h` for `GpuVirtualAddress`/`IndirectInstanceDesc`) and `Core::RHI` → `Core::GPU` (no `::RHI::` prefixes needed). Renamed all `RHI::` free functions to PascalCase (`sendMessage` → `ReportMessage`; `hashValue` kept lowercase for ADL), 38 struct methods in `nvrhi.h`/`utils.h` to PascalCase, and `hash_to_u32` → `HashToU32` in `misc.h`. Extended `Scripts/refactor-ast.py` with `pascal-funcs`, `pascal-methods` (including `DECL_REF_EXPR` for static methods), and `rename-namespaces`.
+- **RHI & `core.h` PascalCase & namespace rename (done — user confirmed builds & runs):** Renamed active NVRHI namespaces (`nvrhi` → `RHI`, `utils` → `Utils`, `d3d11` → `D3D11`, `rt` → `RT`, `cluster` → `Cluster`, `coopvec` → `CoopVec`, including `nvrhiHLSL.h` for `GpuVirtualAddress`/`IndirectInstanceDesc`) and `Core::RHI` → `Core::GPU` (no `::RHI::` prefixes needed). Renamed all `RHI::` free functions (`sendMessage` → `ReportMessage`), 38 struct methods in `nvrhi.h`/`utils.h`, `hash_to_u32` → `HashToU32` in `misc.h` (`b0a71fd`), plus `hashValue` → `HashValue` everywhere, 21 utility/platform free functions in `core.h`, and 22 container/`Thread`/`Mutex` methods in `core.h` (`StaticArray`, `StringView`, `Thread`, `Mutex`; keeping HLSL/math, CRT/libm wrappers, and `begin`/`end` lowercase). Extended `Scripts/refactor-ast.py` with `pascal-funcs`, `pascal-methods` (including `DECL_REF_EXPR`), and `rename-namespaces`.
   - *Checks:* `Scripts\generate.bat build --config=Debug` and `--config=Dist` exit `0` (all 5 examples build & link); user confirmed all examples run cleanly on Windows. `d3d12/`, `vulkan/`, `validation/`, and `state-tracking.*` still use the old names until ported.
 - **Style & enum cleanup (`1cb264d`, `24c7b4c`, `2afc6f3`, `68b19d6` — done):** Normalized `template <typename>`, `using` aliases, east-const, `operator==` spacing, and `nullptr` in active code. Converted all 45 NVRHI `enum class` types to plain `enum Name { Name_Value }` (`unscope-enum` added to `refactor-ast.py`). Renamed `ModuleData::currentLoadOrder` → `s_CurrentLoadOrder`.
 - **Container cleanup & AST helper (`ec7a32e` — done):** Refactored `StaticArray` and `StringView` to plain `data`/`size` fields and added `Scripts/refactor-ast.py`. (Arena migration step 63 completed in `3fd2a48`.)

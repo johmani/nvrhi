@@ -76,18 +76,18 @@ struct BufferBindingKey : public BufferRange
     }
 };
 
-inline size_t hashValue(const TextureBindingKey& s)
+inline size_t HashValue(const TextureBindingKey& s)
 {
-    return hashValue(s.format)
-        ^ hashValue(static_cast<const TextureSubresourceSet&>(s))
-        ^ hashValue(s.isReadOnlyDSV)
-        ^ hashValue(s.componentMapping);
+    return HashValue(s.format)
+        ^ HashValue(static_cast<const TextureSubresourceSet&>(s))
+        ^ HashValue(s.isReadOnlyDSV)
+        ^ HashValue(s.componentMapping);
 }
 
-inline size_t hashValue(const BufferBindingKey& s)
+inline size_t HashValue(const BufferBindingKey& s)
 {
-    return hashValue(s.format)
-        ^ hashValue(static_cast<const BufferRange&>(s));
+    return HashValue(s.format)
+        ^ HashValue(static_cast<const BufferRange&>(s));
 }
 
 } // namespace nvrhi

@@ -63,7 +63,7 @@
 // zero terminated
 static wchar_t* PushWide(Arena* arena, StringView text)
 {
-    int length = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data, (int)text.size, nullptr, 0);
+    int length = text.Empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data, (int)text.size, nullptr, 0);
     wchar_t* out = PushArray<wchar_t>(arena, (size_t)length + 1);
     if (length)
         MultiByteToWideChar(CP_UTF8, 0, text.data, (int)text.size, out, length);
@@ -86,7 +86,7 @@ static StringView PushUtf8(Arena* arena, const wchar_t* text, size_t size)
 
 static StringView GetAdapterName(Arena* arena, const DXGI_ADAPTER_DESC& aDesc)
 {
-    size_t length = wideLength(aDesc.Description, _countof(aDesc.Description));
+    size_t length = WideLength(aDesc.Description, _countof(aDesc.Description));
     return PushUtf8(arena, aDesc.Description, length);
 }
 
@@ -720,7 +720,7 @@ Core::SwapChain* DX12DeviceManager::CreateSwapChain(const Core::SwapChainDesc& s
 
     for (UINT bufferIndex = 0; bufferIndex < dx12SwapChain->swapChainDesc.BufferCount; bufferIndex++)
     {
-        dx12SwapChain->frameFenceEvents.push_back(CreateEvent(nullptr, false, true, nullptr));
+        dx12SwapChain->frameFenceEvents.PushBack(CreateEvent(nullptr, false, true, nullptr));
     }
 
     dx12SwapChain->ResizeBackBuffers();
@@ -1061,8 +1061,8 @@ bool DX12SwapChain::CreateRenderTargets(uint32 width, uint32 height)
 {
     CORE_PROFILE_FUNCTION();
 
-    swapChainBuffers.resize(swapChainDesc.BufferCount);
-    rhiSwapChainBuffers.resize(swapChainDesc.BufferCount);
+    swapChainBuffers.Resize(swapChainDesc.BufferCount);
+    rhiSwapChainBuffers.Resize(swapChainDesc.BufferCount);
 
     for (UINT n = 0; n < swapChainDesc.BufferCount; n++)
     {
@@ -1238,7 +1238,7 @@ Core::Http::HttpResult Core::Http::HttpGet(Arena* arena, StringView host, String
     const wchar_t* pathW = PushWide(scratch, path);
     const wchar_t* headersW = PushWide(scratch, headers);
 
-    const bool cancelledBeforeStart = cancel && atomicLoad(cancel);
+    const bool cancelledBeforeStart = cancel && AtomicLoad(cancel);
     if (cancelledBeforeStart)
         return HttpResult_Cancelled;
 
@@ -1259,8 +1259,8 @@ Core::Http::HttpResult Core::Http::HttpGet(Arena* arena, StringView host, String
     if (!request)
         return HttpResult_ConnectFailed;
 
-    const wchar_t* extraHeaders = headers.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headersW;
-    const DWORD extraHeadersLength = headers.empty() ? 0 : (DWORD)-1L;
+    const wchar_t* extraHeaders = headers.Empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headersW;
+    const DWORD extraHeadersLength = headers.Empty() ? 0 : (DWORD)-1L;
     if (!WinHttpSendRequest(request.handle, extraHeaders, extraHeadersLength, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
         || !WinHttpReceiveResponse(request.handle, nullptr))
         return HttpResult_SendFailed;
@@ -1289,7 +1289,7 @@ Core::Http::HttpResult Core::Http::HttpGet(Arena* arena, StringView host, String
     while (true)
     {
         // Checked once per chunk, so a cancelled download stops within one read
-        const bool cancelledWhileReading = cancel && atomicLoad(cancel);
+        const bool cancelledWhileReading = cancel && AtomicLoad(cancel);
         if (cancelledWhileReading)
         {
             return HttpResult_Cancelled;
@@ -1452,7 +1452,7 @@ bool Core::FileSystem::ListDirectory(Arena* arena, StringView path, Slice<String
         const wchar_t* name = data.cFileName;
         bool self = name[0] == L'.' && (name[1] == 0 || (name[1] == L'.' && name[2] == 0));
         if (!self)
-            ChunkListPush(scratch, list, PushUtf8(arena, name, wideLength(name)));
+            ChunkListPush(scratch, list, PushUtf8(arena, name, WideLength(name)));
     } while (FindNextFileW(find, &data));
 
     bool complete = GetLastError() == ERROR_NO_MORE_FILES;
@@ -1694,7 +1694,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 {
     CORE_PROFILE_FUNCTION();
 
-    if (atomicLoad(&running))
+    if (AtomicLoad(&running))
     {
         LOG_ERROR("FileWatcher : is already watching : %s", target.data);
         return;
@@ -1709,7 +1709,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
     }
 
     // pTarget may be the current target
-    if (!pTarget.empty())
+    if (!pTarget.Empty())
         memmove(targetBuffer, pTarget.data, pTarget.size);
     targetBuffer[pTarget.size] = 0;
     target = StringView(targetBuffer, pTarget.size);
@@ -1725,7 +1725,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
 
     const bool isDir = IsDirectory(target);
     ArenaScope scratch(ScratchBegin());
-    const wchar_t* dirW = PushWide(scratch, isDir ? target : pathParent(target));
+    const wchar_t* dirW = PushWide(scratch, isDir ? target : PathParent(target));
 
     HANDLE handle = CreateFileW(
         dirW,
@@ -1755,21 +1755,21 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
         return;
     }
 
-    atomicStore(&running, 1);
-    thread.start([](void* watcher) { ((FileWatcher*)watcher)->Watch(); }, this);
+    AtomicStore(&running, 1);
+    thread.Start([](void* watcher) { ((FileWatcher*)watcher)->Watch(); }, this);
 }
 
 void Core::FileSystem::FileWatcher::Watch()
 {
     const bool isDir = IsDirectory(target);
-    const StringView directory = isDir ? target : pathParent(target);
+    const StringView directory = isDir ? target : PathParent(target);
 
     OVERLAPPED overlapped = {};
     overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!overlapped.hEvent)
     {
         LOG_ERROR("FileWatcher : CreateEvent failed: %lu", GetLastError());
-        atomicStore(&running, 0);
+        AtomicStore(&running, 0);
         return;
     }
 
@@ -1838,7 +1838,7 @@ void Core::FileSystem::FileWatcher::Watch()
             StringView changedPath = PushPathJoin(scratch, directory, name);
             auto event = static_cast<FileWatcherEvent>(fni->Action);
 
-            if ((isDir || pathFileName(changedPath) == pathFileName(target)))
+            if ((isDir || PathFileName(changedPath) == PathFileName(target)))
                 callback(changedPath, event, userData);
 
             if (fni->NextEntryOffset == 0) 
@@ -1850,7 +1850,7 @@ void Core::FileSystem::FileWatcher::Watch()
     }
 
     CloseHandle(overlapped.hEvent);
-    atomicStore(&running, 0);
+    AtomicStore(&running, 0);
 }
 
 void Core::FileSystem::FileWatcher::Stop()
@@ -1861,7 +1861,7 @@ void Core::FileSystem::FileWatcher::Stop()
         return;
 
     SetEvent(stopEvent);
-    thread.join();
+    thread.Join();
 
     CloseHandle(stopEvent);
     CloseHandle(dirHandle);
@@ -1884,7 +1884,7 @@ Slice<StringView> Core::OS::GetCommandLineUtf8(Arena* arena)
 
     Slice<StringView> arguments = PushSlice<StringView>(arena, (size_t)count);
     for (int i = 0; i < count; i++)
-        arguments[i] = PushUtf8(arena, values[i], wideLength(values[i]));
+        arguments[i] = PushUtf8(arena, values[i], WideLength(values[i]));
 
     LocalFree(values);
     return arguments;
@@ -1894,7 +1894,7 @@ bool Core::OS::StartDetached(StringView executable)
 {
     ArenaScope scratch(ScratchBegin());
     const wchar_t* path = PushWide(scratch, executable);
-    const wchar_t* directory = PushWide(scratch, pathParent(executable));
+    const wchar_t* directory = PushWide(scratch, PathParent(executable));
 
     // CreateProcessW may modify the command line, so it gets its own buffer
     StringView quoted = PushFormat(scratch, "\"%.*s\"", (int)executable.size, executable.data);
@@ -2009,7 +2009,7 @@ StringView Core::OS::QuerySystemFontFamilyName(Arena* arena)
     if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0))
         return StringView("");
 
-    const size_t length = wideLength(ncm.lfMessageFont.lfFaceName, LF_FACESIZE);
+    const size_t length = WideLength(ncm.lfMessageFont.lfFaceName, LF_FACESIZE);
     return PushUtf8(arena, ncm.lfMessageFont.lfFaceName, length);
 }
 
@@ -2017,7 +2017,7 @@ Core::OS::FontInfo Core::OS::QueryFont(Arena* arena, StringView family, int weig
 {
     CORE_PROFILE_FUNCTION();
 
-    if (family.empty())
+    if (family.Empty())
         return {};
 
     Core::OS::FontInfo info{};
@@ -2898,7 +2898,7 @@ namespace Core {
         ArenaArrayInsert(context.windows, context.windows.count, &window);
 
         // the main window is created before the device, the application creates its swap chain
-        if (!context.managers.empty())
+        if (!context.managers.Empty())
             window.swapChain = GPU::GetDeviceManager()->CreateSwapChain(window.desc.swapChainDesc, window.handle);
     }
 
@@ -3223,7 +3223,7 @@ static bool ShowFileDialog(Arena* arena, REFCLSID type, DWORD options, std::init
                 dialog->SetFileTypes(count, specs);
 
                 const StringView first = filters.begin()->second;
-                dialog->SetDefaultExtension(PushWide(scratch, first.substr(0, first.find(","))));
+                dialog->SetDefaultExtension(PushWide(scratch, first.Substr(0, first.Find(","))));
             }
 
             DWORD current = 0;
@@ -3242,7 +3242,7 @@ static bool ShowFileDialog(Arena* arena, REFCLSID type, DWORD options, std::init
 
             if (SUCCEEDED(result))
             {
-                path = PushUtf8(arena, selected, wideLength(selected));
+                path = PushUtf8(arena, selected, WideLength(selected));
                 CoTaskMemFree(selected);
                 picked = true;
             }

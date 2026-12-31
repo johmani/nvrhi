@@ -51,8 +51,8 @@ namespace RHI::D3D11
 
     struct LiveResource
     {
-        LiveResource() { atomicIncrement(&g_LiveResources); }
-        ~LiveResource() { atomicDecrement(&g_LiveResources); }
+        LiveResource() { AtomicIncrement(&g_LiveResources); }
+        ~LiveResource() { AtomicDecrement(&g_LiveResources); }
     };
     #define NVRHI_D3D11_LIVE_RESOURCE D3D11::LiveResource liveResource;
 #else
@@ -63,14 +63,14 @@ namespace RHI::D3D11
     template <typename T>
     uint32 addRefImpl(T* object)
     {
-        return atomicIncrement(&object->refCount);
+        return AtomicIncrement(&object->refCount);
     }
 
     template <typename T>
     uint32 releaseImpl(T* object)
     {
         ASSERT(object->refCount > 0);
-        const uint32 result = atomicDecrement(&object->refCount);
+        const uint32 result = AtomicDecrement(&object->refCount);
         if (result == 0)
             delete object;
         return result;
@@ -157,7 +157,7 @@ namespace RHI::D3D11
             {
                 next = node->next;
                 node->~Node();
-                memFree(node);
+                MemFree(node);
             }
         }
 
@@ -168,7 +168,7 @@ namespace RHI::D3D11
                 if (node->key == key)
                     return node->view;
 
-            void* memory = memAlloc(sizeof(Node));
+            void* memory = MemAlloc(sizeof(Node));
             Node* node = new (PlacementTag{}, memory) Node();
             node->key = key;
             node->next = first;
