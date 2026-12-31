@@ -19,23 +19,23 @@ static DWORD WINAPI threadEntry(void* parameter)
     return 0;
 }
 
-void Thread::Start(void (*inFunction)(void*), void* inUserData)
+void ThreadStart(Thread* thread, void (*inFunction)(void*), void* inUserData)
 {
-    ASSERT(!handle);
-    function = inFunction;
-    userData = inUserData;
-    handle = CreateThread(nullptr, 0, threadEntry, this, 0, nullptr);
-    ASSERT(handle);
+    ASSERT(!thread->handle);
+    thread->function = inFunction;
+    thread->userData = inUserData;
+    thread->handle = CreateThread(nullptr, 0, threadEntry, thread, 0, nullptr);
+    ASSERT(thread->handle);
 }
 
-void Thread::Join()
+void ThreadJoin(Thread* thread)
 {
-    if (!handle)
+    if (!thread->handle)
         return;
 
-    WaitForSingleObject(handle, INFINITE);
-    CloseHandle(handle);
-    handle = nullptr;
+    WaitForSingleObject(thread->handle, INFINITE);
+    CloseHandle(thread->handle);
+    thread->handle = nullptr;
 }
 
 uint32 HardwareThreadCount() { return GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); }

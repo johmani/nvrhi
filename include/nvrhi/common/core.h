@@ -187,16 +187,16 @@ struct Mutex
     Mutex() {}
     Mutex(const Mutex&) = delete;
     Mutex& operator=(const Mutex&) = delete;
-
-    void Lock() { while (!AtomicCompareExchange(&state, 0, 1)) CpuPause(); }
-    void Unlock() { AtomicStore(&state, 0); }
 };
+
+inline void MutexLock(Mutex* m) { while (!AtomicCompareExchange(&m->state, 0, 1)) CpuPause(); }
+inline void MutexUnlock(Mutex* m) { AtomicStore(&m->state, 0); }
 
 struct LockGuard
 {
     Mutex* mutex;
-    LockGuard(Mutex& m) : mutex(&m) { mutex->Lock(); }
-    ~LockGuard() { mutex->Unlock(); }
+    LockGuard(Mutex& m) : mutex(&m) { MutexLock(mutex); }
+    ~LockGuard() { MutexUnlock(mutex); }
     LockGuard(const LockGuard&) = delete;
     LockGuard& operator=(const LockGuard&) = delete;
 };
@@ -212,10 +212,10 @@ struct Thread
     Thread(const Thread&) = delete;
     Thread& operator=(const Thread&) = delete;
     ~Thread() { ASSERT(!handle); }
-
-    void Start(void (*inFunction)(void*), void* inUserData);
-    void Join(); // does nothing if not started
 };
+
+void ThreadStart(Thread* thread, void (*inFunction)(void*), void* inUserData);
+void ThreadJoin(Thread* thread); // does nothing if not started
 
 uint32 HardwareThreadCount();
 
@@ -1000,19 +1000,19 @@ struct PCG32
 
     PCG32() {}
     PCG32(uint64 seed, uint64 sequence);
-
-    uint32 Next()
-    {
-        uint64 old = state;
-        state = old * 6364136223846793005ull + increment;
-        uint32 xorShifted = (uint32)(((old >> 18) ^ old) >> 27);
-        uint32 rotation = (uint32)(old >> 59);
-        return (xorShifted >> rotation) | (xorShifted << ((32 - rotation) & 31));
-    }
-
-    // [0, bound), bound must not be 0
-    uint32 Next(uint32 bound);
 };
+
+inline uint32 PCG32Next(PCG32* rng)
+{
+    uint64 old = rng->state;
+    rng->state = old * 6364136223846793005ull + rng->increment;
+    uint32 xorShifted = (uint32)(((old >> 18) ^ old) >> 27);
+    uint32 rotation = (uint32)(old >> 59);
+    return (xorShifted >> rotation) | (xorShifted << ((32 - rotation) & 31));
+}
+
+// [0, bound), bound must not be 0
+uint32 PCG32Next(PCG32* rng, uint32 bound);
 
 //////////////////////////////////////////////////////////////////////////
 // String and formatting

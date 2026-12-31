@@ -566,8 +566,8 @@ static void TestArena()
 
     Arena* other = nullptr;
     Thread thread;
-    thread.Start(ScratchOnThread, &other);
-    thread.Join();
+    ThreadStart(&thread, ScratchOnThread, &other);
+    ThreadJoin(&thread);
     Check("scratch is per thread", other && other != (Arena*)first && other != (Arena*)second);
 }
 
@@ -794,9 +794,9 @@ static void TestEngine()
     Counter counter;
     Thread threads[4];
     for (Thread& thread : threads)
-        thread.Start(Count, &counter);
+        ThreadStart(&thread, Count, &counter);
     for (Thread& thread : threads)
-        thread.Join();
+        ThreadJoin(&thread);
     Check("threads and mutex", counter.value == 40000);
 
     Check("test directory removed", fs::Delete(root) && !fs::Exists(root));

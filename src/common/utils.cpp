@@ -371,7 +371,7 @@ namespace RHI::Utils
     int BitSetAllocator::Allocate()
     {
         if (m_MultiThreaded)
-            m_Mutex.Lock();
+            MutexLock(&m_Mutex);
 
         int result = -1;
 
@@ -390,7 +390,7 @@ namespace RHI::Utils
         }
 
         if (m_MultiThreaded)
-            m_Mutex.Unlock();
+            MutexUnlock(&m_Mutex);
 
         return result;
     }
@@ -400,13 +400,13 @@ namespace RHI::Utils
         if (index >= 0 && index < static_cast<int>(m_Capacity))
         {
             if (m_MultiThreaded)
-                m_Mutex.Lock();
+                MutexLock(&m_Mutex);
 
             m_Allocated[index] = false;
             m_NextAvailable = min(m_NextAvailable, index);
 
             if (m_MultiThreaded)
-                m_Mutex.Unlock();
+                MutexUnlock(&m_Mutex);
         }
     }
 

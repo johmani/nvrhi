@@ -976,17 +976,17 @@ size_t HashValue(StringView v)
 
 PCG32::PCG32(uint64 seed, uint64 sequence) : state(0), increment((sequence << 1) | 1)
 {
-    Next();
+    PCG32Next(this);
     state += seed;
-    Next();
+    PCG32Next(this);
 }
 
-uint32 PCG32::Next(uint32 bound)
+uint32 PCG32Next(PCG32* rng, uint32 bound)
 {
     uint32 threshold = (0u - bound) % bound;
     for (;;)
     {
-        uint32 r = Next();
+        uint32 r = PCG32Next(rng);
         if (r >= threshold)
             return r % bound;
     }

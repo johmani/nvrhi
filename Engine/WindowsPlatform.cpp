@@ -1756,7 +1756,7 @@ void Core::FileSystem::FileWatcher::Start(StringView pTarget, bool pWatchSubtree
     }
 
     AtomicStore(&running, 1);
-    thread.Start([](void* watcher) { ((FileWatcher*)watcher)->Watch(); }, this);
+    ThreadStart(&thread, [](void* watcher) { ((FileWatcher*)watcher)->Watch(); }, this);
 }
 
 void Core::FileSystem::FileWatcher::Watch()
@@ -1861,7 +1861,7 @@ void Core::FileSystem::FileWatcher::Stop()
         return;
 
     SetEvent(stopEvent);
-    thread.Join();
+    ThreadJoin(&thread);
 
     CloseHandle(stopEvent);
     CloseHandle(dirHandle);

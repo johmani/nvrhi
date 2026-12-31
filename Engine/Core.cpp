@@ -421,8 +421,8 @@ namespace Core {
         }
     }
 
-    bool Random::Bool() { return GetGenerator().Next() >> 31; }
-    int Random::Int() { return (int)GetGenerator().Next(); }
+    bool Random::Bool() { return PCG32Next(&GetGenerator()) >> 31; }
+    int Random::Int() { return (int)PCG32Next(&GetGenerator()); }
 
     int Random::Int(int min, int max)
     {
@@ -430,24 +430,24 @@ namespace Core {
         return (int)((uint32)min + offset);
     }
 
-    uint32 Random::Uint() { return GetGenerator().Next(); }
+    uint32 Random::Uint() { return PCG32Next(&GetGenerator()); }
 
     uint32 Random::Uint(uint32 min, uint32 max)
     {
         uint32 bound = max - min + 1; // 0 for the full range
         PCG32& generator = GetGenerator();
-        return bound ? min + generator.Next(bound) : generator.Next();
+        return bound ? min + PCG32Next(&generator, bound) : PCG32Next(&generator);
     }
 
     uint64 Random::Uint64()
     {
         PCG32& generator = GetGenerator();
-        uint64 high = generator.Next();
-        uint64 low = generator.Next();
+        uint64 high = PCG32Next(&generator);
+        uint64 low = PCG32Next(&generator);
         return (high << 32) | low;
     }
 
-    float Random::Float() { return (GetGenerator().Next() >> 8) * 0x1p-24f; }
+    float Random::Float() { return (PCG32Next(&GetGenerator()) >> 8) * 0x1p-24f; }
     float Random::Float(float min, float max) { return min + Float() * (max - min); }
 
     double Random::Double() { return (Uint64() >> 11) * 0x1p-53; }
