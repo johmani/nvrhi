@@ -290,6 +290,78 @@ def cmd_strip_m_prefix(parsed, opts):
     return 0
 
 
+def cmd_method_to_free(parsed, opts):
+    """Rewrite Owner::method(args...) call sites to FreeName(obj, args...)."""
+    edits = {}
+    seen_locs = set()
+    file_cache = {}
+
+    def get_bytes(path):
+        if path not in file_cache:
+            with open(path, "rb") as f:
+                file_cache[path] = f.read()
+        return file_cache[path]
+
+    for _, tu in parsed:
+        for c in iter_repo_cursors(tu.cursor):
+            if c.kind != ci.CursorKind.CALL_EXPR:
+                continue
+            children = list(c.get_children())
+            if not children:
+                continue
+            callee = children[0]
+            if callee.kind != ci.CursorKind.MEMBER_REF_EXPR:
+                continue
+            if callee.spelling != opts.method:
+                continue
+            if get_owner_name(callee) != opts.owner:
+                continue
+            if not callee.referenced or callee.referenced.kind != ci.CursorKind.CXX_METHOD:
+                continue
+
+            abs_path = os.path.abspath(c.location.file.name)
+            key = (abs_path, c.extent.start.offset, c.extent.end.offset)
+            if key in seen_locs:
+                continue
+            seen_locs.add(key)
+
+            data = get_bytes(abs_path)
+            callee_children = list(callee.get_children())
+            if not callee_children:
+                # Implicit `this->method(...)` inside the struct itself — skip
+                continue
+            base = callee_children[0]
+            base_start = base.extent.start.offset
+            base_end = base.extent.end.offset
+            if base_start >= base_end:
+                continue
+            base_text = data[base_start:base_end].decode("utf-8", errors="replace").strip()
+
+            # Distinguish `obj.method(` vs `ptr->method(`
+            between = data[base_end:c.extent.end.offset].decode("utf-8", errors="replace")
+            is_arrow = between.lstrip().startswith("->")
+
+            if opts.ptr:
+                first_arg = base_text if is_arrow else f"&{base_text}"
+            else:
+                first_arg = f"*{base_text}" if is_arrow else base_text
+
+            # Find '(' of the call and ')' at the end of extent
+            lparen_idx = data.find(b"(", callee.extent.end.offset - 1)
+            rparen_idx = data.rfind(b")", lparen_idx, c.extent.end.offset) if lparen_idx != -1 else -1
+            if lparen_idx == -1 or rparen_idx == -1:
+                continue
+            args_text = data[lparen_idx + 1:rparen_idx].decode("utf-8", errors="replace").strip()
+            if args_text:
+                repl = f"{opts.free_name}({first_arg}, {args_text})"
+            else:
+                repl = f"{opts.free_name}({first_arg})"
+            edits.setdefault(abs_path, set()).add((base_start, rparen_idx + 1, repl))
+
+    apply_edits(edits, dry_run=not opts.apply)
+    return 0
+
+
 def cmd_check(parsed, _opts):
     return 0
 
@@ -796,6 +868,13 @@ def main():
     p_pm.add_argument("--map", action="append", help="Custom override old=new (repeatable).")
     p_pm.add_argument("--apply", action="store_true")
 
+    p_mtf = sub.add_parser("method-to-free", help="Rewrite Owner::method(args) call sites to FreeName(obj, args).")
+    p_mtf.add_argument("owner")
+    p_mtf.add_argument("method")
+    p_mtf.add_argument("free_name")
+    p_mtf.add_argument("--ptr", action="store_true", help="Pass pointer instead of value.")
+    p_mtf.add_argument("--apply", action="store_true")
+
     p_sm = sub.add_parser("strip-m-prefix", help="Rename m_* fields to camelBack without m_ prefix.")
     p_sm.add_argument("--header", action="append", help="Restrict discovery to declarations in these header(s).")
     p_sm.add_argument("--apply", action="store_true")
@@ -828,6 +907,8 @@ def main():
         return cmd_unscope_enum(parsed, opts)
     if opts.command == "pascal-funcs":
         return cmd_pascal_funcs(parsed, opts)
+    if opts.command == "method-to-free":
+        return cmd_method_to_free(parsed, opts)
     if opts.command == "strip-m-prefix":
         return cmd_strip_m_prefix(parsed, opts)
     if opts.command == "pascal-methods":
