@@ -393,107 +393,107 @@ struct Framebuffer
 	
 	operator bool() const { return framebufferHandle; }
 	operator RHI::Framebuffer*() const { return framebufferHandle.Get(); }
-
-	void Reset()
-	{
-		color.Reset();
-		resolvedColor.Reset();
-		depth.Reset();
-		entitiesID.Reset();
-		framebufferHandle.Reset();
-	}
-
-	void Init(RHI::Device* device, Math::int2 size, RHI::Format colorFormat, uint32 sampleCount)
-	{
-		Reset();
-
-		RHI::TextureDesc desc;
-
-		{
-			desc.width = size.x;
-			desc.height = size.y;
-			desc.initialState = RHI::ResourceStates_RenderTarget;
-			desc.isRenderTarget = true;
-			desc.useClearValue = true;
-			desc.clearValue = RHI::Color(0.f);
-			desc.sampleCount = sampleCount;
-			desc.dimension = sampleCount > 1 ? RHI::TextureDimension_Texture2DMS : RHI::TextureDimension_Texture2D;
-			desc.keepInitialState = true;
-			desc.isTypeless = false;
-			desc.mipLevels = 1;
-			desc.isUAV = sampleCount == 1;
-			desc.format = colorFormat;
-			desc.debugName = "color";
-			color = RHI::CreateTexture(device, desc);
-			ASSERT(color);
-		}
-
-		{
-			desc.format = RHI::Format_R32_UINT;
-			desc.debugName = "entitiesID";
-			entitiesID = RHI::CreateTexture(device, desc);
-			ASSERT(entitiesID);
-		}
-
-		{
-			const RHI::FormatSupport depthFeatures =
-				RHI::FormatSupport_Texture |
-				RHI::FormatSupport_DepthStencil |
-				RHI::FormatSupport_ShaderLoad;
-
-			const RHI::Format depthFormats[] = {
-				RHI::Format_D24S8,
-				RHI::Format_D32S8,
-				RHI::Format_D32,
-				RHI::Format_D16
-			};
-
-			desc.format = RHI::Utils::ChooseFormat(device, depthFeatures, depthFormats, 4);
-			desc.isTypeless = true;
-			desc.initialState = RHI::ResourceStates_DepthWrite;
-			desc.clearValue = RHI::Color(1.0f);
-			desc.debugName = "Depth";
-			depth = RHI::CreateTexture(device, desc);
-			ASSERT(depth);
-		}
-
-		if (sampleCount > 1)
-		{
-			desc.sampleCount = 1;
-			desc.initialState = RHI::ResourceStates_RenderTarget;
-			desc.dimension = RHI::TextureDimension_Texture2D;
-			desc.format = colorFormat;
-			desc.isUAV = false;
-			desc.isTypeless = false;
-			desc.debugName = "ResolvedColor";
-			resolvedColor = RHI::CreateTexture(device, desc);
-			ASSERT(resolvedColor);
-		}
-		else
-		{
-			resolvedColor = color;
-		}
-
-		{
-			RHI::FramebufferDesc fbDesc = {
-				.colorAttachments = { { .texture = color.Get() }, { .texture = entitiesID.Get() } },
-				.depthAttachment = { .texture = depth.Get() }
-			};
-			framebufferHandle = RHI::CreateFramebuffer(device, fbDesc);
-			ASSERT(framebufferHandle);
-		}
-	}
-
-	void Clear(RHI::CommandList* commandList)
-	{
-		const RHI::TextureDesc& depthDesc = RHI::GetDesc(depth.Get());
-		const RHI::FormatInfo& depthInfo = RHI::GetFormatInfo(depthDesc.format);
-
-		RHI::ClearDepthStencilTexture(commandList, depth.Get(), RHI::AllSubresources, true, 1.0f, depthInfo.hasStencil, 0);
-		RHI::ClearTextureFloat(commandList, color.Get(), RHI::AllSubresources, RHI::Color(0.f));
-		RHI::ClearTextureUInt(commandList, entitiesID.Get(), RHI::AllSubresources, ~0u);
-	}
 };
+
+void FramebufferReset(Framebuffer& fb)
+{
+	fb.color.Reset();
+	fb.resolvedColor.Reset();
+	fb.depth.Reset();
+	fb.entitiesID.Reset();
+	fb.framebufferHandle.Reset();
+}
+
+void FramebufferInit(Framebuffer& fb, RHI::Device* device, Math::int2 size, RHI::Format colorFormat, uint32 sampleCount)
+{
+	FramebufferReset(fb);
+
+	RHI::TextureDesc desc;
+
+	{
+		desc.width = size.x;
+		desc.height = size.y;
+		desc.initialState = RHI::ResourceStates_RenderTarget;
+		desc.isRenderTarget = true;
+		desc.useClearValue = true;
+		desc.clearValue = RHI::Color(0.f);
+		desc.sampleCount = sampleCount;
+		desc.dimension = sampleCount > 1 ? RHI::TextureDimension_Texture2DMS : RHI::TextureDimension_Texture2D;
+		desc.keepInitialState = true;
+		desc.isTypeless = false;
+		desc.mipLevels = 1;
+		desc.isUAV = sampleCount == 1;
+		desc.format = colorFormat;
+		desc.debugName = "color";
+		fb.color = RHI::CreateTexture(device, desc);
+		ASSERT(fb.color);
+	}
+
+	{
+		desc.format = RHI::Format_R32_UINT;
+		desc.debugName = "entitiesID";
+		fb.entitiesID = RHI::CreateTexture(device, desc);
+		ASSERT(fb.entitiesID);
+	}
+
+	{
+		const RHI::FormatSupport depthFeatures =
+			RHI::FormatSupport_Texture |
+			RHI::FormatSupport_DepthStencil |
+			RHI::FormatSupport_ShaderLoad;
+
+		const RHI::Format depthFormats[] = {
+			RHI::Format_D24S8,
+			RHI::Format_D32S8,
+			RHI::Format_D32,
+			RHI::Format_D16
+		};
+
+		desc.format = RHI::Utils::ChooseFormat(device, depthFeatures, depthFormats, 4);
+		desc.isTypeless = true;
+		desc.initialState = RHI::ResourceStates_DepthWrite;
+		desc.clearValue = RHI::Color(1.0f);
+		desc.debugName = "Depth";
+		fb.depth = RHI::CreateTexture(device, desc);
+		ASSERT(fb.depth);
+	}
+
+	if (sampleCount > 1)
+	{
+		desc.sampleCount = 1;
+		desc.initialState = RHI::ResourceStates_RenderTarget;
+		desc.dimension = RHI::TextureDimension_Texture2D;
+		desc.format = colorFormat;
+		desc.isUAV = false;
+		desc.isTypeless = false;
+		desc.debugName = "ResolvedColor";
+		fb.resolvedColor = RHI::CreateTexture(device, desc);
+		ASSERT(fb.resolvedColor);
+	}
+	else
+	{
+		fb.resolvedColor = fb.color;
+	}
+
+	{
+		RHI::FramebufferDesc fbDesc = {
+			.colorAttachments = { { .texture = fb.color.Get() }, { .texture = fb.entitiesID.Get() } },
+			.depthAttachment = { .texture = fb.depth.Get() }
+		};
+		fb.framebufferHandle = RHI::CreateFramebuffer(device, fbDesc);
+		ASSERT(fb.framebufferHandle);
+	}
+}
+
+void FramebufferClear(Framebuffer& fb, RHI::CommandList* commandList)
+{
+	const RHI::TextureDesc& depthDesc = RHI::GetDesc(fb.depth.Get());
+	const RHI::FormatInfo& depthInfo = RHI::GetFormatInfo(depthDesc.format);
+
+	RHI::ClearDepthStencilTexture(commandList, fb.depth.Get(), RHI::AllSubresources, true, 1.0f, depthInfo.hasStencil, 0);
+	RHI::ClearTextureFloat(commandList, fb.color.Get(), RHI::AllSubresources, RHI::Color(0.f));
+	RHI::ClearTextureUInt(commandList, fb.entitiesID.Get(), RHI::AllSubresources, ~0u);
+}
 
 //////////////////////////////////////////////////////////////////////////
 //  Font
@@ -644,136 +644,137 @@ struct LinePass
 	uint32 maxLinesCount = 1024;
 	uint32 vertexCount = 0;
 
-	void Init(RHI::Device* pDevice, RHI::Shader* vertexShader)
-	{
-		device = pDevice;
-
-		// vertex input
-		{
-			RHI::VertexAttributeDesc attributes[] = {
-				{ "POSITION",   RHI::Format_RGB32_FLOAT,  1, 0, offsetof(LineVertex, position) , sizeof(LineVertex), false },
-				{ "COLOR",      RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(LineVertex, color)    , sizeof(LineVertex), false },
-				{ "THICKNESS",  RHI::Format_R32_FLOAT,    1, 0, offsetof(LineVertex, thickness), sizeof(LineVertex), false },
-			};
-			inputLayout = RHI::CreateInputLayout(device, attributes, 3, vertexShader);
-		}
-
-		const size_t byteSize = sizeof(LineVertex) * maxLinesCount * 2;
-		RHI::BufferDesc vertexBufferDesc;
-		vertexBufferDesc.byteSize = byteSize;
-		vertexBufferDesc.isVertexBuffer = true;
-		vertexBufferDesc.debugName = "Line-VertexBuffer";
-		vertexBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
-		vertexBufferDesc.keepInitialState = true;
-		vertexBuffer = RHI::CreateBuffer(device, vertexBufferDesc);
-		ASSERT(vertexBuffer);
-		vertexBufferBase = (LineVertex*)MemAlloc(byteSize);
-		ASSERT(vertexBufferBase);
-		vertexBufferPtr = vertexBufferBase;
-	}
-
-	void ResizeBuffer(uint32 size = 0)
-	{
-		auto prevMaxLinesCount = maxLinesCount;
-
-		maxLinesCount = size ? size : maxLinesCount * 2;
-
-		LOG_INFO("resize MaxLinesCount LinePass %u -> %u", prevMaxLinesCount, maxLinesCount);
-
-		const size_t byteSize = sizeof(LineVertex) * maxLinesCount * 2;
-		RHI::BufferDesc vertexBufferDesc;
-		vertexBufferDesc.byteSize = byteSize;
-		vertexBufferDesc.isVertexBuffer = true;
-		vertexBufferDesc.debugName = "Line-VertexBuffer";
-		vertexBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
-		vertexBufferDesc.keepInitialState = true;
-
-		auto newVertexBuffer = RHI::CreateBuffer(device, vertexBufferDesc);
-		ASSERT(newVertexBuffer);
-		auto newBufferBase = (LineVertex*)MemAlloc(byteSize);
-		ASSERT(newBufferBase);
-
-		memcpy(newBufferBase, vertexBufferBase, sizeof(LineVertex) * vertexCount);
-		MemFree(vertexBufferBase);
-
-		vertexBufferBase = newBufferBase;
-		vertexBufferPtr = vertexBufferBase + vertexCount;
-		vertexBuffer = newVertexBuffer;
-	}
-
 	~LinePass()
 	{
 		if (vertexBufferBase)
 			MemFree(vertexBufferBase);
 	}
+};
 
-	void Begin()
+void LinePassInit(LinePass& pass, RHI::Device* pDevice, RHI::Shader* vertexShader)
+{
+	pass.device = pDevice;
+
+	// vertex input
 	{
-		vertexBufferPtr = vertexBufferBase;
-		vertexCount = 0;
+		RHI::VertexAttributeDesc attributes[] = {
+			{ "POSITION",   RHI::Format_RGB32_FLOAT,  1, 0, offsetof(LinePass::LineVertex, position) , sizeof(LinePass::LineVertex), false },
+			{ "COLOR",      RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(LinePass::LineVertex, color)    , sizeof(LinePass::LineVertex), false },
+			{ "THICKNESS",  RHI::Format_R32_FLOAT,    1, 0, offsetof(LinePass::LineVertex, thickness), sizeof(LinePass::LineVertex), false },
+		};
+		pass.inputLayout = RHI::CreateInputLayout(pass.device, attributes, 3, vertexShader);
 	}
 
-	void End(
-		RHI::CommandList* commandList,
+	const size_t byteSize = sizeof(LinePass::LineVertex) * pass.maxLinesCount * 2;
+	RHI::BufferDesc vertexBufferDesc;
+	vertexBufferDesc.byteSize = byteSize;
+	vertexBufferDesc.isVertexBuffer = true;
+	vertexBufferDesc.debugName = "Line-VertexBuffer";
+	vertexBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
+	vertexBufferDesc.keepInitialState = true;
+	pass.vertexBuffer = RHI::CreateBuffer(pass.device, vertexBufferDesc);
+	ASSERT(pass.vertexBuffer);
+	pass.vertexBufferBase = (LinePass::LineVertex*)MemAlloc(byteSize);
+	ASSERT(pass.vertexBufferBase);
+	pass.vertexBufferPtr = pass.vertexBufferBase;
+}
+
+void LinePassResizeBuffer(LinePass& pass, uint32 size = 0)
+{
+	auto prevMaxLinesCount = pass.maxLinesCount;
+
+	pass.maxLinesCount = size ? size : pass.maxLinesCount * 2;
+
+	LOG_INFO("resize MaxLinesCount LinePass %u -> %u", prevMaxLinesCount, pass.maxLinesCount);
+
+	const size_t byteSize = sizeof(LinePass::LineVertex) * pass.maxLinesCount * 2;
+	RHI::BufferDesc vertexBufferDesc;
+	vertexBufferDesc.byteSize = byteSize;
+	vertexBufferDesc.isVertexBuffer = true;
+	vertexBufferDesc.debugName = "Line-VertexBuffer";
+	vertexBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
+	vertexBufferDesc.keepInitialState = true;
+
+	auto newVertexBuffer = RHI::CreateBuffer(pass.device, vertexBufferDesc);
+	ASSERT(newVertexBuffer);
+	auto newBufferBase = (LinePass::LineVertex*)MemAlloc(byteSize);
+	ASSERT(newBufferBase);
+
+	memcpy(newBufferBase, pass.vertexBufferBase, sizeof(LinePass::LineVertex) * pass.vertexCount);
+	MemFree(pass.vertexBufferBase);
+
+	pass.vertexBufferBase = newBufferBase;
+	pass.vertexBufferPtr = pass.vertexBufferBase + pass.vertexCount;
+	pass.vertexBuffer = newVertexBuffer;
+}
+
+void LinePassBegin(LinePass& pass)
+{
+	pass.vertexBufferPtr = pass.vertexBufferBase;
+	pass.vertexCount = 0;
+}
+
+void LinePassEnd(
+	LinePass& pass,
+	RHI::CommandList* commandList,
 		RHI::BindingLayout* viewBindingLayout,
 		RHI::BindingSet* viewBindingSets,
 		RHI::Framebuffer* framebuffer,
 		RHI::Shader* vs,
 		RHI::Shader* ps,
 		RHI::Shader* gs
-	)
+)
+{
+	CORE_PROFILE_SCOPE_NC("Tiny2D::LinesPass::End", RENDERING_COLOR);
+
+	ASSERT(commandList);
+	ASSERT(framebuffer);
+	ASSERT(pass.vertexCount <= pass.maxLinesCount * 2);
+
+	if (pass.vertexCount <= 0)
+		return;
+
+	RHI::WriteBuffer(commandList, pass.vertexBuffer.Get(), pass.vertexBufferBase, sizeof(LinePass::LineVertex) * pass.vertexCount);
+
+	const RHI::FramebufferInfoEx& fbInfo = RHI::GetFramebufferInfo(framebuffer);
+
+	if (!pass.pso)
 	{
-		CORE_PROFILE_SCOPE_NC("Tiny2D::LinesPass::End", RENDERING_COLOR);
+		RHI::GraphicsPipelineDesc psoDesc;
+		psoDesc.VS = vs;
+		psoDesc.PS = ps;
+		psoDesc.GS = gs;
+		psoDesc.inputLayout = pass.inputLayout;
+		psoDesc.bindingLayouts = { viewBindingLayout };
+		psoDesc.primType = RHI::PrimitiveType_LineList;
+		psoDesc.renderState.blendState.alphaToCoverageEnable = true;
+		psoDesc.renderState.depthStencilState.depthTestEnable = true;
+		psoDesc.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
+		psoDesc.renderState.rasterState.frontCounterClockwise = true;
+		psoDesc.renderState.rasterState.multisampleEnable = true;
+		psoDesc.renderState.rasterState.antialiasedLineEnable = true;
 
-		ASSERT(commandList);
-		ASSERT(framebuffer);
-		ASSERT(vertexCount <= maxLinesCount * 2);
-
-		if (vertexCount <= 0)
-			return;
-
-		RHI::WriteBuffer(commandList, vertexBuffer.Get(), vertexBufferBase, sizeof(LineVertex) * vertexCount);
-
-		const RHI::FramebufferInfoEx& fbInfo = RHI::GetFramebufferInfo(framebuffer);
-
-		if (!pso)
-		{
-			RHI::GraphicsPipelineDesc psoDesc;
-			psoDesc.VS = vs;
-			psoDesc.PS = ps;
-			psoDesc.GS = gs;
-			psoDesc.inputLayout = inputLayout;
-			psoDesc.bindingLayouts = { viewBindingLayout };
-			psoDesc.primType = RHI::PrimitiveType_LineList;
-			psoDesc.renderState.blendState.alphaToCoverageEnable = true;
-			psoDesc.renderState.depthStencilState.depthTestEnable = true;
-			psoDesc.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
-			psoDesc.renderState.rasterState.frontCounterClockwise = true;
-			psoDesc.renderState.rasterState.multisampleEnable = true;
-			psoDesc.renderState.rasterState.antialiasedLineEnable = true;
-
-			pso = RHI::CreateGraphicsPipeline(device, psoDesc, fbInfo);
-			ASSERT(pso);
-		}
-
-		RHI::GraphicsState state;
-		state.pipeline = pso.Get();
-		state.framebuffer = framebuffer;
-		RHI::AddViewportAndScissorRect(state.viewport, RHI::GetViewport(fbInfo));
-
-		RHI::BeginMarker(commandList, "Lines");
-		{
-			state.bindings = { viewBindingSets };
-			state.vertexBuffers = { { .buffer = vertexBuffer.Get(), .slot = 0, .offset = 0 } };
-			RHI::SetGraphicsState(commandList, state);
-
-			RHI::DrawArguments args;
-			args.vertexCount = vertexCount;
-			RHI::Draw(commandList, args);
-		}
-		RHI::EndMarker(commandList);
+		pass.pso = RHI::CreateGraphicsPipeline(pass.device, psoDesc, fbInfo);
+		ASSERT(pass.pso);
 	}
-};
+
+	RHI::GraphicsState state;
+	state.pipeline = pass.pso.Get();
+	state.framebuffer = framebuffer;
+	RHI::AddViewportAndScissorRect(state.viewport, RHI::GetViewport(fbInfo));
+
+	RHI::BeginMarker(commandList, "Lines");
+	{
+		state.bindings = { viewBindingSets };
+		state.vertexBuffers = { { .buffer = pass.vertexBuffer.Get(), .slot = 0, .offset = 0 } };
+		RHI::SetGraphicsState(commandList, state);
+
+		RHI::DrawArguments args;
+		args.vertexCount = pass.vertexCount;
+		RHI::Draw(commandList, args);
+	}
+	RHI::EndMarker(commandList);
+}
 
 //////////////////////////////////////////////////////////////////////////
 //  Mesh instancing
@@ -918,79 +919,85 @@ struct InstancedPass
 
 	uint32 vertexCount = 6;
 
-	void Init(RHI::Device* pDevice, RHI::Shader* vertexShader)
+	~InstancedPass()
 	{
-		CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::init", RENDERING_COLOR);
-
-		device = pDevice;
-
-		// vertex input
-		{
-			inputLayout = T::CreateInputLayout(device, vertexShader);
-		}
-		
-		// vertex buffer
-		{
-			const size_t byteSize = sizeof(T) * maxInstanceCount;
-			RHI::BufferDesc instanceBufferDesc;
-			instanceBufferDesc.byteSize = byteSize;
-			instanceBufferDesc.isVertexBuffer = true;
-			instanceBufferDesc.debugName = T::GetName();
-			instanceBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
-			instanceBufferDesc.keepInitialState = true;
-			instanceBuffer = RHI::CreateBuffer(device, instanceBufferDesc);
-			ASSERT(instanceBuffer);
-
-			instanceDataBase = (T*)MemAlloc(byteSize);
-			ASSERT(instanceDataBase);
-			instanceDataPtr = instanceDataBase;
-		}
+		if (instanceDataBase)
+			MemFree(instanceDataBase);
 	}
+};
 
-	void ResizeBuffer(uint32 size = 0)
+template<typename T>
+void InstancedPassInit(InstancedPass<T>& pass, RHI::Device* pDevice, RHI::Shader* vertexShader)
+{
+	CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::init", RENDERING_COLOR);
+
+	pass.device = pDevice;
+
+	// vertex input
 	{
-		auto prevMaxQuadCount = maxInstanceCount;
-
-		maxInstanceCount = size ? size : maxInstanceCount * 2;
-
-		LOG_INFO("resize maxInstanceCount %s %u -> %u", T::GetName(), prevMaxQuadCount, maxInstanceCount);
-
-		const size_t byteSize = sizeof(T) * maxInstanceCount;
+		pass.inputLayout = T::CreateInputLayout(pass.device, vertexShader);
+	}
+	
+	// vertex buffer
+	{
+		const size_t byteSize = sizeof(T) * pass.maxInstanceCount;
 		RHI::BufferDesc instanceBufferDesc;
 		instanceBufferDesc.byteSize = byteSize;
 		instanceBufferDesc.isVertexBuffer = true;
 		instanceBufferDesc.debugName = T::GetName();
 		instanceBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
 		instanceBufferDesc.keepInitialState = true;
+		pass.instanceBuffer = RHI::CreateBuffer(pass.device, instanceBufferDesc);
+		ASSERT(pass.instanceBuffer);
 
-		auto newBuffer = RHI::CreateBuffer(device, instanceBufferDesc);
-		ASSERT(newBuffer);
-
-		auto newBufferBase = (T*)MemAlloc(byteSize);
-		ASSERT(newBufferBase);
-
-		memcpy(newBufferBase, instanceDataBase, sizeof(T) * instanceCount);
-		MemFree(instanceDataBase);
-
-		instanceDataBase = newBufferBase;
-		instanceDataPtr = instanceDataBase + instanceCount;
-		instanceBuffer = newBuffer;
+		pass.instanceDataBase = (T*)MemAlloc(byteSize);
+		ASSERT(pass.instanceDataBase);
+		pass.instanceDataPtr = pass.instanceDataBase;
 	}
+}
 
-	~InstancedPass()
-	{
-		if (instanceDataBase)
-			MemFree(instanceDataBase);
-	}
+template<typename T>
+void InstancedPassResizeBuffer(InstancedPass<T>& pass, uint32 size = 0)
+{
+	auto prevMaxQuadCount = pass.maxInstanceCount;
 
-	void Begin()
-	{
-		instanceDataPtr = instanceDataBase;
-		instanceCount = 0;
-	}
+	pass.maxInstanceCount = size ? size : pass.maxInstanceCount * 2;
 
-	void End(
-		RHI::CommandList* commandList,
+	LOG_INFO("resize maxInstanceCount %s %u -> %u", T::GetName(), prevMaxQuadCount, pass.maxInstanceCount);
+
+	const size_t byteSize = sizeof(T) * pass.maxInstanceCount;
+	RHI::BufferDesc instanceBufferDesc;
+	instanceBufferDesc.byteSize = byteSize;
+	instanceBufferDesc.isVertexBuffer = true;
+	instanceBufferDesc.debugName = T::GetName();
+	instanceBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
+	instanceBufferDesc.keepInitialState = true;
+
+	auto newBuffer = RHI::CreateBuffer(pass.device, instanceBufferDesc);
+	ASSERT(newBuffer);
+
+	auto newBufferBase = (T*)MemAlloc(byteSize);
+	ASSERT(newBufferBase);
+
+	memcpy(newBufferBase, pass.instanceDataBase, sizeof(T) * pass.instanceCount);
+	MemFree(pass.instanceDataBase);
+
+	pass.instanceDataBase = newBufferBase;
+	pass.instanceDataPtr = pass.instanceDataBase + pass.instanceCount;
+	pass.instanceBuffer = newBuffer;
+}
+
+template<typename T>
+void InstancedPassBegin(InstancedPass<T>& pass)
+{
+	pass.instanceDataPtr = pass.instanceDataBase;
+	pass.instanceCount = 0;
+}
+
+template<typename T>
+void InstancedPassEnd(
+	InstancedPass<T>& pass,
+	RHI::CommandList* commandList,
 		RHI::BindingLayout* bindingLayout,
 		RHI::BindingSet* bindings,
 		RHI::Framebuffer* fb,
@@ -999,82 +1006,81 @@ struct InstancedPass
 		RHI::Shader* gs = nullptr,
 		uint32 vertexCount = 6,
 		RHI::PrimitiveType primType = RHI::PrimitiveType_TriangleList
-	)
+)
+{
+	CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::Render", RENDERING_COLOR);
+
+	if (pass.instanceCount <= 0)
+		return;
+
+	RHI::WriteBuffer(commandList, pass.instanceBuffer.Get(), pass.instanceDataBase, sizeof(T) * pass.instanceCount);
+
+	const RHI::FramebufferInfoEx& fbInfo = RHI::GetFramebufferInfo(fb);
+
+	if (!pass.pso)
 	{
-		CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::Render", RENDERING_COLOR);
+		CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::CreatePipeline", RENDERING_COLOR);
+		RHI::GraphicsPipelineDesc psoDesc;
 
-		if (instanceCount <= 0)
-			return;
+		psoDesc.VS = vs;
+		psoDesc.PS = ps;
+		psoDesc.GS = gs;
+		psoDesc.inputLayout = pass.inputLayout;
+		psoDesc.bindingLayouts = { bindingLayout };
+		psoDesc.primType = primType;
+		psoDesc.renderState.blendState.alphaToCoverageEnable = true;
+		psoDesc.renderState.depthStencilState.depthTestEnable = true;
+		psoDesc.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
+		psoDesc.renderState.rasterState.frontCounterClockwise = true;
+		psoDesc.renderState.rasterState.multisampleEnable = true;
+		psoDesc.renderState.rasterState.antialiasedLineEnable = true;
 
-		RHI::WriteBuffer(commandList, instanceBuffer.Get(), instanceDataBase, sizeof(T) * instanceCount);
-
-		const RHI::FramebufferInfoEx& fbInfo = RHI::GetFramebufferInfo(fb);
-
-		if (!pso)
+		const RHI::FramebufferDesc& fbDesc = RHI::GetDesc(fb);
+		for (uint32 i = 0; i < fbDesc.colorAttachments.size; i++)
 		{
-			CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::CreatePipeline", RENDERING_COLOR);
-			RHI::GraphicsPipelineDesc psoDesc;
+			const RHI::TextureDesc& texDesc = RHI::GetDesc(fbDesc.colorAttachments[i].texture);
+			const RHI::FormatInfo& formatInfo = RHI::GetFormatInfo(texDesc.format);
 
-			psoDesc.VS = vs;
-			psoDesc.PS = ps;
-			psoDesc.GS = gs;
-			psoDesc.inputLayout = inputLayout;
-			psoDesc.bindingLayouts = { bindingLayout };
-			psoDesc.primType = primType;
-			psoDesc.renderState.blendState.alphaToCoverageEnable = true;
-			psoDesc.renderState.depthStencilState.depthTestEnable = true;
-			psoDesc.renderState.rasterState.cullMode = RHI::RasterCullMode_None;
-			psoDesc.renderState.rasterState.frontCounterClockwise = true;
-			psoDesc.renderState.rasterState.multisampleEnable = true;
-			psoDesc.renderState.rasterState.antialiasedLineEnable = true;
-
-			const RHI::FramebufferDesc& fbDesc = RHI::GetDesc(fb);
-			for (uint32 i = 0; i < fbDesc.colorAttachments.size; i++)
+			if (formatInfo.hasAlpha)
 			{
-				const RHI::TextureDesc& texDesc = RHI::GetDesc(fbDesc.colorAttachments[i].texture);
-				const RHI::FormatInfo& formatInfo = RHI::GetFormatInfo(texDesc.format);
-
-				if (formatInfo.hasAlpha)
-				{
-					RHI::BlendState::RenderTarget& target = psoDesc.renderState.blendState.targets[i];
-					target.blendEnable = true;
-					target.srcBlend = RHI::BlendFactor_SrcAlpha;
-					target.destBlend = RHI::BlendFactor_InvSrcAlpha;
-					target.blendOp = RHI::BlendOp_Add;
-					target.srcBlendAlpha = RHI::BlendFactor_One;
-					target.destBlendAlpha = RHI::BlendFactor_One;
-					target.blendOpAlpha = RHI::BlendOp_Add;
-					target.colorWriteMask = RHI::ColorMask_All;
-				}
+				RHI::BlendState::RenderTarget& target = psoDesc.renderState.blendState.targets[i];
+				target.blendEnable = true;
+				target.srcBlend = RHI::BlendFactor_SrcAlpha;
+				target.destBlend = RHI::BlendFactor_InvSrcAlpha;
+				target.blendOp = RHI::BlendOp_Add;
+				target.srcBlendAlpha = RHI::BlendFactor_One;
+				target.destBlendAlpha = RHI::BlendFactor_One;
+				target.blendOpAlpha = RHI::BlendOp_Add;
+				target.colorWriteMask = RHI::ColorMask_All;
 			}
-
-			pso = RHI::CreateGraphicsPipeline(device, psoDesc, fbInfo);
-			ASSERT(pso);
 		}
 
-		// draw
-		{
-			CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::draw", RENDERING_COLOR);
-
-			RHI::GraphicsState state;
-			state.pipeline = pso.Get();
-			state.framebuffer = fb;
-			RHI::AddViewportAndScissorRect(state.viewport, RHI::GetViewport(fbInfo));
-
-			RHI::BeginMarker(commandList, T::GetName());
-			{
-				state.bindings = { bindings };
-				state.vertexBuffers = { { .buffer = instanceBuffer.Get(), .slot = 0, .offset = 0 } };
-				RHI::SetGraphicsState(commandList, state);
-				RHI::DrawArguments args;
-				args.vertexCount = vertexCount;
-				args.instanceCount = instanceCount;
-				RHI::Draw(commandList, args);
-			}
-			RHI::EndMarker(commandList);
-		}
+		pass.pso = RHI::CreateGraphicsPipeline(pass.device, psoDesc, fbInfo);
+		ASSERT(pass.pso);
 	}
-};
+
+	// draw
+	{
+		CORE_PROFILE_SCOPE_NC("Tiny2D::InstancedPass::draw", RENDERING_COLOR);
+
+		RHI::GraphicsState state;
+		state.pipeline = pass.pso.Get();
+		state.framebuffer = fb;
+		RHI::AddViewportAndScissorRect(state.viewport, RHI::GetViewport(fbInfo));
+
+		RHI::BeginMarker(commandList, T::GetName());
+		{
+			state.bindings = { bindings };
+			state.vertexBuffers = { { .buffer = pass.instanceBuffer.Get(), .slot = 0, .offset = 0 } };
+			RHI::SetGraphicsState(commandList, state);
+			RHI::DrawArguments args;
+			args.vertexCount = vertexCount;
+			args.instanceCount = pass.instanceCount;
+			RHI::Draw(commandList, args);
+		}
+		RHI::EndMarker(commandList);
+	}
+}
 
 //////////////////////////////////////////////////////////////////////////
 // Renderer
@@ -1309,9 +1315,9 @@ void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, RHI::CommandList* comman
 	{
 		viewHandle = new ViewData();
 
-		viewHandle->line.Init(s_Data->device, s_Data->lineVertexShader.Get());
-		viewHandle->circle.Init(s_Data->device, s_Data->circleVertexShader.Get());
-		viewHandle->box.Init(s_Data->device, s_Data->boxVertexShader.Get());
+		LinePassInit(viewHandle->line, s_Data->device, s_Data->lineVertexShader.Get());
+		InstancedPassInit(viewHandle->circle, s_Data->device, s_Data->circleVertexShader.Get());
+		InstancedPassInit(viewHandle->box, s_Data->device, s_Data->boxVertexShader.Get());
 	}
 
 	ViewData* viewData = viewHandle;
@@ -1326,7 +1332,7 @@ void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, RHI::CommandList* comman
 
 	if (!viewData->framebuffer)
 	{
-		viewData->framebuffer.Init(s_Data->device, { desc.viewSize.x, desc.viewSize.y }, desc.renderTargetColorFormat, desc.sampleCount);
+		FramebufferInit(viewData->framebuffer, s_Data->device, { desc.viewSize.x, desc.viewSize.y }, desc.renderTargetColorFormat, desc.sampleCount);
 	}
 
 	// resize
@@ -1338,10 +1344,10 @@ void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, RHI::CommandList* comman
 		viewData->circle.pso.Reset();
 		viewData->box.pso.Reset();
 
-		viewData->framebuffer.Init(s_Data->device, { desc.viewSize.x, desc.viewSize.y }, desc.renderTargetColorFormat, desc.sampleCount);
+		FramebufferInit(viewData->framebuffer, s_Data->device, { desc.viewSize.x, desc.viewSize.y }, desc.renderTargetColorFormat, desc.sampleCount);
 	}
 
-	viewData->framebuffer.Clear(commandList);
+	FramebufferClear(viewData->framebuffer, commandList);
 
 	{
 		ViewBuffer viewBuffer = {};
@@ -1355,9 +1361,9 @@ void Tiny2D::BeginScene(Tiny2D::ViewHandle& viewHandle, RHI::CommandList* comman
 		viewData->stats.boxCount = viewData->box.instanceCount;
 		viewData->stats.LineCount = viewData->line.vertexCount / 2;
 
-		viewData->line.Begin();
-		viewData->circle.Begin();
-		viewData->box.Begin();
+		LinePassBegin(viewData->line);
+		InstancedPassBegin(viewData->circle);
+		InstancedPassBegin(viewData->box);
 	}
 }
 
@@ -1379,7 +1385,7 @@ void Tiny2D::EndScene()
 		ASSERT(viewData->bindingSet);
 	}
 
-	viewData->line.End(
+	LinePassEnd(viewData->line,
 		s_Data->commandList,
 		s_Data->bindingLayout.Get(),
 		viewData->bindingSet.Get(),
@@ -1390,7 +1396,7 @@ void Tiny2D::EndScene()
 	);
 
 #if defined(ENABLE_TINY2D_SPRITE)
-	viewData->sprite.End(
+	InstancedPassEnd(viewData->sprite,
 		s_Data->commandList,
 		{ s_Data->bindingLayout ,s_Data->bindlessLayout },
 		{ viewData->bindingSet, s_Data->descriptorTableManager.descriptorTable.Get() },
@@ -1400,7 +1406,7 @@ void Tiny2D::EndScene()
 #endif
 
 #if defined(ENABLE_TINY2D_TEXT)
-	viewData->text.End(
+	InstancedPassEnd(viewData->text,
 		s_Data->commandList,
 		{ s_Data->bindingLayout ,s_Data->bindlessLayout },
 		{ viewData->bindingSet, s_Data->descriptorTableManager.descriptorTable.Get() },
@@ -1409,7 +1415,7 @@ void Tiny2D::EndScene()
 	);
 #endif
 
-	viewData->circle.End(
+	InstancedPassEnd(viewData->circle,
 		s_Data->commandList,
 		s_Data->bindingLayout.Get(),
 		viewData->bindingSet.Get(),
@@ -1418,7 +1424,7 @@ void Tiny2D::EndScene()
 		s_Data->circlePixelShader.Get()
 	);
 
-	viewData->box.End(
+	InstancedPassEnd(viewData->box,
 		s_Data->commandList,
 		s_Data->bindingLayout.Get(),
 		viewData->bindingSet.Get(),
@@ -1460,7 +1466,7 @@ void Tiny2D::DrawLine(const Tiny2D::LineDesc& desc)
 	auto& lines = s_Data->fd->line;
 
 	if (lines.vertexCount + 2 > lines.maxLinesCount * 2)
-		lines.ResizeBuffer();
+		LinePassResizeBuffer(lines);
 
 	lines.vertexBufferPtr->position = desc.from;
 	lines.vertexBufferPtr->color = desc.fromColor;
@@ -1483,7 +1489,7 @@ void Tiny2D::DrawLineList(const Math::float3* points, uint32 size, const Math::f
 
 	uint32 requiredSize = lines.vertexCount + size;
 	if (requiredSize >= lines.maxLinesCount * 2)
-		lines.ResizeBuffer(requiredSize * 2);
+		LinePassResizeBuffer(lines, requiredSize * 2);
 
 	if (size % 2 != 0)
 	{
@@ -1521,7 +1527,7 @@ void Tiny2D::DrawLineStrip(const Math::float3* points, uint32 size, const Math::
 
 	uint32 requiredSize = lines.vertexCount + (size - 1) * 2;
 	if (requiredSize >= lines.maxLinesCount * 2)
-		lines.ResizeBuffer(requiredSize * 2);
+		LinePassResizeBuffer(lines, requiredSize * 2);
 
 	for (uint32 i = 0; i < size - 1; i++)
 	{
@@ -1782,7 +1788,7 @@ void Tiny2D::DrawBox(const Tiny2D::BoxDesc& desc)
 	auto& box = s_Data->fd->box;
 
 	if (box.instanceCount >= box.maxInstanceCount)
-		box.ResizeBuffer();
+		InstancedPassResizeBuffer(box);
 	{
 		box.instanceDataPtr->position = desc.position;
 		box.instanceDataPtr->rotation = desc.rotation;
@@ -1799,7 +1805,7 @@ void Tiny2D::DrawCircle(const Tiny2D::CircleDesc& desc)
 	auto& circle = s_Data->fd->circle;
 
 	if (circle.instanceCount >= circle.maxInstanceCount)
-		circle.ResizeBuffer();
+		InstancedPassResizeBuffer(circle);
 	{
 		circle.instanceDataPtr->position = desc.position;
 		circle.instanceDataPtr->radius = desc.radius;
@@ -1820,7 +1826,7 @@ void Tiny2D::DrawQuad(const Tiny2D::QuadDesc& desc)
 	auto& sprite = s_Data->fd->sprite;
 
 	if (sprite.instanceCount >= sprite.maxInstanceCount)
-		sprite.ResizeBuffer();
+		InstancedPassResizeBuffer(sprite);
 
 	{
 		sprite.instanceDataPtr->position = desc.position;
@@ -1847,7 +1853,7 @@ void Tiny2D::DrawText(const TextDesc& desc)
 
 	uint32_t requiredSize = text.instanceCount + (uint32_t)desc.text.size();
 	if (requiredSize >= text.maxInstanceCount)
-		text.ResizeBuffer(requiredSize * 2);
+		InstancedPassResizeBuffer(text, requiredSize * 2);
 
 	int textureID = s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItemTexture_SRV(0, font->atlasTexture));
 

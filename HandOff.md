@@ -170,11 +170,11 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Binding item methods to free functions (needs Windows build & run):** `BindingLayoutItemX` / `BindingSetItemX` factories, `GetArraySize`, `SetOverrideComponentMapping`.
+- **Tiny2D pass methods to free functions (needs Windows build & run):** `FramebufferX`, `LinePassX`, `InstancedPassX`.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes.
+- **Binding item methods to free functions (done, user confirmed builds & runs):** `BindingLayoutItemX` / `BindingSetItemX` factories, `GetArraySize`, `SetOverrideComponentMapping`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 - **Ray tracing setters to free functions (done, user confirmed builds & runs):** `SetTransform`, `SetTriangles`, `SetAABBs`, `SetSpheres`, `SetLss`. Same names, the desc is the first parameter.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **Comparison operators to free functions (done, user confirmed builds & runs):** `operator==` is free; `operator!=` is removed because C++20 derives it from `==`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 
 ## 7. Remaining backlog (outside arena plan)
@@ -192,24 +192,7 @@ Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion oper
 
 | File | Struct | Methods | Status |
 |---|---|---|---|
-| `include/nvrhi/nvrhi.h` | `Viewport` | `Width`, `Height` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `Rect` | `Width`, `Height` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `TextureSlice` | `Resolve` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `TextureSubresourceSet` | `Resolve`, `IsEntireTexture` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `BufferRange` | `Resolve`, `IsEntireBuffer` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `BlendState::RenderTarget` | `UsesConstantColor` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `BlendState` | `UsesConstantColor` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `FramebufferAttachment` | `Valid` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `FramebufferInfoEx` | `GetViewport` | done, user confirmed builds & runs |
-| `Libs/Camera.h` | `CameraTransform` | `GetRight`, `GetUp`, `GetForward`, `ToViewMatrix` | done, needs Windows build |
-| `Libs/Camera.h` | `CameraView` | `UpdateProjection`, `UpdateMatrices` | done, needs Windows build |
-| `Libs/Camera.h` | `OrbitCamera` | `ZoomSpeed`, `SetViewportSize`, `Focus`, `AddScroll`, `UpdateView`, `OnUpdate` | done, needs Windows build |
-| `Libs/Camera.h` | `FlyCamera` | `SetViewportSize`, `Focus`, `AddScroll`, `UpdateView`, `OnUpdate` | done, needs Windows build |
-| `Libs/Tiny2D/Tiny2D.h` | `DescriptorTableManager` | `Init`, `CreateDescriptor`, `ReleaseDescriptor` | pending |
-| `Libs/Tiny2D/Tiny2D.h` | `Framebuffer` | `Reset`, `Init`, `Clear` | pending |
-| `Libs/Tiny2D/Tiny2D.h` | `LinePass`, `InstancedPass` | `Init`, `ResizeBuffer`, `Begin`, `End` | pending |
-| `Libs/Tiny2D/Tiny2D.h` | `spriteAttributes`, `TextAttributes` | `GetVertexAttributeDesc`, `GetVertexBuffers` | pending |
-| `Libs/Tiny2D/Tiny2D.h` | `CircleAttributes`, `BoxAttributes` | `GetName`, `CreateInputLayout` | pending |
+| `Libs/Tiny2D/Tiny2D.h` | `Framebuffer`, `LinePass`, `InstancedPass` | `Reset`, `Init`, `Clear`, `ResizeBuffer`, `Begin`, `End` | done, needs Windows build |
 | `src/d3d11/d3d11-backend.h` | `Texture` | `getSRV`, `getRTV`, `getDSV`, `getUAV` | pending |
 | `src/d3d11/d3d11-backend.h` | `Buffer` | `getSRV`, `getUAV` | pending |
 | `src/d3d11/d3d11-backend.h` | `ViewCache` | `Get` | pending |
@@ -218,7 +201,7 @@ Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion oper
 | `src/d3d11/d3d11-backend.h` | `Device` | `createStagingBackingTexture`, `getRTVForAttachment`, `getDSVForAttachment`, `getBlendState`, `getDepthStencilState`, `getRasterizerState` | pending |
 | `src/d3d11/d3d11-backend.h` | `Context` | `error` | pending |
 
-Order is top to bottom, public API first. Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`, `ScopedBuffer`. `DX12SwapChain` waits for the DX12 port.
+Order is top to bottom, public API first. Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`, `ScopedBuffer`. `DX12SwapChain` waits for the DX12 port, `DescriptorTableManager` for the Tiny2D sprite/text port. The Tiny2D attribute structs keep their static members (`InstancedPass<T>` picks them through `T::`).
 
 ## 8. Open limits & risks
 
