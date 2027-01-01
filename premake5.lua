@@ -310,6 +310,36 @@ Build.workspace("Examples", {
     location = "Build",
 })
 
+-- the real sources, for editing and compile errors in place. Examples still use Libs/
+project "Engine"
+    kind "StaticLib"
+    language "C++"
+    cppdialect "C++latest"
+    rtti "Off"
+    exceptionhandling "Off"
+    defines { "ENABLE_MESSAGE", "NVRHI_HAS_D3D11=1", "NVRHI_IMPLEMENTATION", "NOMINMAX" }
+    if NoCRT then
+        Build.noCRT(true)
+    end
+    targetdir (binOutputDir)
+    objdir (IntermediatesOutputDir)
+
+    includedirs { "include", "Engine", "ThirdParty" }
+    files(ApiFiles)
+    files(ImplFiles)
+    files(EngineApiFiles)
+    files(EngineImplFiles)
+    files { EngineEntryPointFile }
+
+    postbuildmessage "Generating Libs/nvrhi.h and Libs/engine.h"
+    postbuildcommands { '"' .. _PREMAKE_COMMAND .. '" --file="' .. RootDir .. '/premake5.lua" amalgamate' }
+
+    filter "system:windows"
+        systemversion "latest"
+    filter {}
+
 for _, name in ipairs(Examples) do
     include (ExamplesDir .. "/" .. name)
+    project (name)
+        dependson { "Engine" }
 end

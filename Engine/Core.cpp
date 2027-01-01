@@ -1,7 +1,4 @@
-
-#define NOMINMAX
-
-#include "Core/Core.h"
+#include "Core.h"
 
 #include <ShaderMake/ShaderBlob.h>
 
@@ -15,8 +12,6 @@
 #endif
 
 #if defined(PLATFORM_WINDOWS)
-
-
 
 #include <windows.h>
 #include <timeapi.h>

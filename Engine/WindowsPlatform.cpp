@@ -1,6 +1,8 @@
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 
-#include "Core/Core.h"
+#include "Core.h"
 #ifdef ENABLE_NVRHI_VALIDATION
 #include "nvrhi/validation.h"
 #endif // ENABLE_NVRHI_VALIDATION

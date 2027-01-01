@@ -1,4 +1,4 @@
-#include "Core/Core.h"
+#include "Core.h"
 
 #include <sys/stat.h>
 #include <sys/wait.h>

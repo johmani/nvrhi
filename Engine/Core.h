@@ -1,7 +1,6 @@
 #pragma once
 
-#define NOMINMAX
-#include "Core/Base.h"
+#include "Base.h"
 
 
 #ifdef ENABLE_JOPES

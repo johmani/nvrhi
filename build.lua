@@ -35,16 +35,18 @@ function Build.findDxc()
     return Build.findSdkTool("dxc.exe")
 end
 
-function Build.noCRT()
+function Build.noCRT(isLib)
     defines "NO_CRT"
     flags { "NoBufferSecurityCheck", "NoRuntimeChecks" }
     justmycode "Off"
     buildoptions { "/Zc:threadSafeInit-", "/Gs1048576" }
-    linkoptions {
-        "/STACK:1048576,1048576",
-        "/NODEFAULTLIB:libcmt.lib", "/NODEFAULTLIB:libcmtd.lib",
-        "/NODEFAULTLIB:msvcrt.lib", "/NODEFAULTLIB:msvcrtd.lib",
-    }
+    if not isLib then
+        linkoptions {
+            "/STACK:1048576,1048576",
+            "/NODEFAULTLIB:libcmt.lib", "/NODEFAULTLIB:libcmtd.lib",
+            "/NODEFAULTLIB:msvcrt.lib", "/NODEFAULTLIB:msvcrtd.lib",
+        }
+    end
 end
 
 function Build.workspace(name, opts)
