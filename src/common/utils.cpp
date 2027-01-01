@@ -368,45 +368,45 @@ namespace RHI::Utils
         m_Capacity = capacity;
     }
 
-    int BitSetAllocator::Allocate()
+    int BitSetAllocate(BitSetAllocator& allocator)
     {
-        if (m_MultiThreaded)
-            MutexLock(&m_Mutex);
+        if (allocator.m_MultiThreaded)
+            MutexLock(&allocator.m_Mutex);
 
         int result = -1;
 
-        int capacity = static_cast<int>(m_Capacity);
+        int capacity = static_cast<int>(allocator.m_Capacity);
         for (int i = 0; i < capacity; i++)
         {
-            int ii = (m_NextAvailable + i) % capacity;
+            int ii = (allocator.m_NextAvailable + i) % capacity;
 
-            if (!m_Allocated[ii])
+            if (!allocator.m_Allocated[ii])
             {
                 result = ii;
-                m_NextAvailable = (ii + 1) % capacity;
-                m_Allocated[ii] = true;
+                allocator.m_NextAvailable = (ii + 1) % capacity;
+                allocator.m_Allocated[ii] = true;
                 break;
             }
         }
 
-        if (m_MultiThreaded)
-            MutexUnlock(&m_Mutex);
+        if (allocator.m_MultiThreaded)
+            MutexUnlock(&allocator.m_Mutex);
 
         return result;
     }
 
-    void BitSetAllocator::Release(const int index)
+    void BitSetRelease(BitSetAllocator& allocator, const int index)
     {
-        if (index >= 0 && index < static_cast<int>(m_Capacity))
+        if (index >= 0 && index < static_cast<int>(allocator.m_Capacity))
         {
-            if (m_MultiThreaded)
-                MutexLock(&m_Mutex);
+            if (allocator.m_MultiThreaded)
+                MutexLock(&allocator.m_Mutex);
 
-            m_Allocated[index] = false;
-            m_NextAvailable = min(m_NextAvailable, index);
+            allocator.m_Allocated[index] = false;
+            allocator.m_NextAvailable = min(allocator.m_NextAvailable, index);
 
-            if (m_MultiThreaded)
-                MutexUnlock(&m_Mutex);
+            if (allocator.m_MultiThreaded)
+                MutexUnlock(&allocator.m_Mutex);
         }
     }
 

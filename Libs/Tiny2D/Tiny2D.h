@@ -759,7 +759,7 @@ struct LinePass
 		RHI::GraphicsState state;
 		state.pipeline = pso.Get();
 		state.framebuffer = framebuffer;
-		state.viewport.AddViewportAndScissorRect(fbInfo.GetViewport());
+		RHI::AddViewportAndScissorRect(state.viewport, fbInfo.GetViewport());
 
 		RHI::BeginMarker(commandList, "Lines");
 		{
@@ -1059,7 +1059,7 @@ struct InstancedPass
 			RHI::GraphicsState state;
 			state.pipeline = pso.Get();
 			state.framebuffer = fb;
-			state.viewport.AddViewportAndScissorRect(fbInfo.GetViewport());
+			RHI::AddViewportAndScissorRect(state.viewport, fbInfo.GetViewport());
 
 			RHI::BeginMarker(commandList, T::GetName());
 			{

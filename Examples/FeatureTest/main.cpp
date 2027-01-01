@@ -286,7 +286,7 @@ static void RunTests(RHI::Device* dev)
         .bindings = { drawSet },
     };
     
-    gs.viewport.AddViewportAndScissorRect(RHI::Viewport(64.f, 64.f));
+    RHI::AddViewportAndScissorRect(gs.viewport, RHI::Viewport(64.f, 64.f));
 
     RHI::DrawArguments da;
     da.vertexCount = 3;
@@ -335,7 +335,7 @@ static void RunTests(RHI::Device* dev)
     is.pipeline = instanced.Get();
     is.framebuffer = fb.Get();
     is.indirectParams = drawArgs.Get();
-    is.viewport.AddViewportAndScissorRect(RHI::Viewport(64.f, 64.f));
+    RHI::AddViewportAndScissorRect(is.viewport, RHI::Viewport(64.f, 64.f));
 
     RHI::Open(cl);
     RHI::WriteBuffer(cl, drawArgs.Get(), &args, sizeof(args));

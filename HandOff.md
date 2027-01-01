@@ -170,14 +170,12 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Multi-field setters to free functions (needs Windows build & run):** `SetClearValue`, `EnableAutomaticStateTracking` (texture and buffer), `SetSamplePositions`, `SetArraySlice`, `SetMipLevel`, `SetTopLevelMaxInstances`, `SetRegisterSpaceAndDescriptorSet`, `EnableCaching`. Same names, the struct is the first parameter.
+- **Small struct methods to free functions (needs Windows build & run):** `ComponentMappingIsIdentity/Pack/Unpack`, `SpecializationUInt32/Int32/Float`, `FormatsEqual`, `AddViewportAndScissorRect`, `BitSetAllocate/Release/Capacity`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **`StaticArray` methods to free functions (needs Windows build & run):** `ArrayFront/Back/Empty/MaxSize/Fill/Push/Pop/Resize/Emplace`. Constructors, `operator[]` and `begin`/`end` stay members. `StaticArrayValue<T>` keeps the value argument non-deduced, so implicit conversions still work.
+- **Multi-field setters to free functions (done, user confirmed builds & runs):** `SetClearValue`, `EnableAutomaticStateTracking` (texture and buffer), `SetSamplePositions`, `SetArraySlice`, `SetMipLevel`, `SetTopLevelMaxInstances`, `SetRegisterSpaceAndDescriptorSet`, `EnableCaching`. Same names, the struct is the first parameter.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes.
+- **`StaticArray` methods to free functions (done, user confirmed builds & runs):** `ArrayFront/Back/Empty/MaxSize/Fill/Push/Pop/Resize/Emplace`. Constructors, `operator[]` and `begin`/`end` stay members. `StaticArrayValue<T>` keeps the value argument non-deduced, so implicit conversions still work.
   - *Checks:* `sandbox-check.sh` (syntax only) passes; Linux ASan/UBSan test of the new functions passes.
-- **`Engine` project (needs Windows build):** `premake5 vs2022` adds a static lib `Engine` to `Build\Examples.sln` that compiles `include/`, `src/` (D3D11) and `Engine/` directly, for editing with errors in the real files. Its post-build step runs `premake5 amalgamate`, and the examples depend on it; they still build against `Libs/`. `Engine/` includes are now `"Core.h"` / `"Base.h"`. A new source goes in `ImplFiles` / `EngineImplFiles`.
-  - *Checks:* `sandbox-check.sh` compiles each of its sources alone (syntax only).
-- **`SwapChain` & `DeviceManager` de-virtualization (needs Windows build & run):** One graphics backend per build, chosen at compile time like NVRHI. A backend implements `CreateDevice(dm)` / `DestroyDevice(dm)` plus the other free functions in `Engine/Core.h`; `CreateDeviceManager` owns the `DeviceManager` itself. The separate instance step (`CreateInstance*`, `instanceCreated`) is gone, `EnumerateAdapters` takes a `DeviceInstanceDesc` instead of a device manager (Vulkan must build a temporary instance from it), and `desc.api` does not select the backend.
-  - *Checks:* `bash Scripts/sandbox-check.sh` (syntax only) passes. Not linked or run.
 
 ## 7. Remaining backlog (outside arena plan)
 
@@ -194,11 +192,6 @@ Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, 
 
 | File | Struct | Methods | Status |
 |---|---|---|---|
-| `include/nvrhi/utils.h` | `BitSetAllocator` | `Allocate`, `Release`, `GetCapacity` | pending |
-| `include/nvrhi/nvrhi.h` | `ComponentMapping` | `IsIdentity`, `Pack`, `Unpack` | pending |
-| `include/nvrhi/nvrhi.h` | `ShaderSpecialization` | `UInt32`, `Int32`, `Float` | pending |
-| `include/nvrhi/nvrhi.h` | `ViewportState` | `AddViewportAndScissorRect` | pending |
-| `include/nvrhi/nvrhi.h` | `FramebufferInfo` | `FormatsEqual` | pending |
 | `include/nvrhi/nvrhi.h` | `GeometryDesc` | `SetTransform`, `SetTriangles`, `SetAABBs`, `SetSpheres`, `SetLss` | pending |
 | `include/nvrhi/nvrhi.h` | `InstanceDesc` | `SetTransform` | pending |
 | `include/nvrhi/nvrhi.h` | `BindingLayoutItem` | `GetArraySize`, `PushConstants`, etc. | pending |

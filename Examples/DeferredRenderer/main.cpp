@@ -582,7 +582,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
         gs.pipeline = gbufPSO.Get();
         gs.framebuffer = gbufFB.Get();
         gs.bindings = { gbufBS.Get() };
-        gs.viewport.AddViewportAndScissorRect(RHI::Viewport((float)W, (float)H));
+        RHI::AddViewportAndScissorRect(gs.viewport, RHI::Viewport((float)W, (float)H));
 
         // Ground
         {
@@ -676,7 +676,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
         lgs.pipeline = lightPSO.Get();
         lgs.framebuffer = finalFB.Get();
         lgs.bindings = { lightBS.Get() };
-        lgs.viewport.AddViewportAndScissorRect(RHI::Viewport((float)W, (float)H));
+        RHI::AddViewportAndScissorRect(lgs.viewport, RHI::Viewport((float)W, (float)H));
         RHI::SetGraphicsState(cl, lgs);
 
         RHI::DrawArguments lda;

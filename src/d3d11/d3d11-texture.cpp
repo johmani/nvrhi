@@ -53,10 +53,13 @@ namespace RHI
         case ObjectTypes::c_D3D11_DepthStencilView:
             return texture->getDSV(subresources, isReadOnlyDSV);
         case ObjectTypes::c_D3D11_ShaderResourceView:
-            // D3D11_SHADER_RESOURCE_VIEW_DESC has no component-mapping field.
-            if (!ResolveComponentMapping(overrideComponentMapping, texture->desc.defaultComponentMapping).IsIdentity())
-                Utils::NotSupported();
-            return texture->getSRV(format, subresources, dimension);
+        {
+                // D3D11_SHADER_RESOURCE_VIEW_DESC has no component-mapping field.
+                ComponentMapping mapping = ResolveComponentMapping(overrideComponentMapping, texture->desc.defaultComponentMapping);
+                if (!ComponentMappingIsIdentity(mapping))
+                    Utils::NotSupported();
+                return texture->getSRV(format, subresources, dimension);
+        }
         case ObjectTypes::c_D3D11_UnorderedAccessView:
             return texture->getUAV(format, subresources, dimension);
         default:

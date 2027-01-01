@@ -378,7 +378,7 @@ struct CubeLayer : Core::Layer
             .vertexBuffers = { { .buffer = vb.Get(), .slot = 0, .offset = 0 } },
             .indexBuffer = { .buffer = ib.Get(), .format = RHI::Format_R32_UINT, .offset = 0 }
         };
-        gs.viewport.AddViewportAndScissorRect(RHI::Viewport((float)width, (float)height));
+        RHI::AddViewportAndScissorRect(gs.viewport, RHI::Viewport((float)width, (float)height));
 
         RHI::DrawArguments da;
         da.vertexCount = c_IndexCount;

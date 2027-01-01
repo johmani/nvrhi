@@ -114,16 +114,16 @@ namespace RHI::Utils
 
         ~BitSetAllocator() { MemFree(m_Allocated); }
 
-        int Allocate();
-        void Release(int index);
-        [[nodiscard]] size_t GetCapacity() const { return m_Capacity; }
-
         int m_NextAvailable = 0;
         bool* m_Allocated = nullptr;
         size_t m_Capacity = 0;
         bool m_MultiThreaded;
         Mutex m_Mutex;
     };
+
+    int BitSetAllocate(BitSetAllocator& allocator);
+    void BitSetRelease(BitSetAllocator& allocator, int index);
+    [[nodiscard]] inline size_t BitSetCapacity(const BitSetAllocator& allocator) { return allocator.m_Capacity; }
 
     // Automatic begin/end marker for command list
     struct ScopedMarker

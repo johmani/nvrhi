@@ -417,33 +417,28 @@ namespace RHI
         ComponentSwizzle b = ComponentSwizzle_B;
         ComponentSwizzle a = ComponentSwizzle_A;
 
-        constexpr bool IsIdentity() const
-        {
-            return r == ComponentSwizzle_R && g == ComponentSwizzle_G
-                && b == ComponentSwizzle_B && a == ComponentSwizzle_A;
-        }
         constexpr bool operator==(const ComponentMapping& o) const
         {
             return r == o.r && g == o.g && b == o.b && a == o.a;
         }
         constexpr bool operator!=(const ComponentMapping& o) const { return !(*this == o); }
-
-        // Pack into 16 bits (3 bits per channel) for compact storage in BindingSetItem.
-        constexpr uint16 Pack() const
-        {
-            return uint16(uint32(r) | (uint32(g) << 3) | (uint32(b) << 6) | (uint32(a) << 9));
-        }
-        static constexpr ComponentMapping Unpack(uint16 v)
-        {
-            return ComponentMapping{
-                ComponentSwizzle(v & 0x7),
-                ComponentSwizzle((v >> 3) & 0x7),
-                ComponentSwizzle((v >> 6) & 0x7),
-                ComponentSwizzle((v >> 9) & 0x7) };
-        }
     };
 
-    // pack() only uses bits 0-11, so bit 15 marks a BindingSetItem's mapping as
+    constexpr bool ComponentMappingIsIdentity(const ComponentMapping& m) { return m.r == ComponentSwizzle_R && m.g == ComponentSwizzle_G && m.b == ComponentSwizzle_B && m.a == ComponentSwizzle_A; }
+
+    // Pack into 16 bits (3 bits per channel) for compact storage in BindingSetItem.
+    constexpr uint16 ComponentMappingPack(const ComponentMapping& m) { return uint16(uint32(m.r) | (uint32(m.g) << 3) | (uint32(m.b) << 6) | (uint32(m.a) << 9)); }
+
+    constexpr ComponentMapping ComponentMappingUnpack(uint16 v)
+    {
+        return ComponentMapping{
+            ComponentSwizzle(v & 0x7),
+            ComponentSwizzle((v >> 3) & 0x7),
+            ComponentSwizzle((v >> 6) & 0x7),
+            ComponentSwizzle((v >> 9) & 0x7) };
+    }
+
+    // ComponentMappingPack() only uses bits 0-11, so bit 15 marks a BindingSetItem's mapping as
     // explicitly set rather than inherited from the texture.
     constexpr uint16 c_ComponentMappingExplicit = 0x8000;
 
@@ -451,9 +446,9 @@ namespace RHI
     constexpr uint16 c_ComponentMappingInherit = 0;
 
     // Encodes a BindingSetItem override.
-    constexpr uint16 PackComponentMapping(const ComponentMapping& mapping)
+    constexpr uint16 ComponentMappingPackOverride(const ComponentMapping& mapping)
     {
-        return uint16(mapping.Pack() | c_ComponentMappingExplicit);
+        return uint16(ComponentMappingPack(mapping) | c_ComponentMappingExplicit);
     }
 
     // An explicit binding-level mapping replaces the texture's default, which lets a
@@ -461,7 +456,7 @@ namespace RHI
     constexpr ComponentMapping ResolveComponentMapping(uint16 overrideMapping, const ComponentMapping& textureDefault)
     {
         return (overrideMapping & c_ComponentMappingExplicit)
-            ? ComponentMapping::Unpack(overrideMapping)
+            ? ComponentMappingUnpack(overrideMapping)
             : textureDefault;
     }
 
@@ -837,31 +832,31 @@ namespace RHI
             int32 i;
             float f;
         } value;
-
-        static ShaderSpecialization UInt32(uint32 constantID, uint32 u)
-        {
-            ShaderSpecialization s;
-            s.constantID = constantID;
-            s.value.u = u;
-            return s;
-        }
-
-        static ShaderSpecialization Int32(uint32 constantID, int32 i)
-        {
-            ShaderSpecialization s;
-            s.constantID = constantID;
-            s.value.i = i;
-            return s;
-        }
-
-        static ShaderSpecialization Float(uint32 constantID, float f)
-        {
-            ShaderSpecialization s;
-            s.constantID = constantID;
-            s.value.f = f;
-            return s;
-        }
     };
+
+    inline ShaderSpecialization SpecializationUInt32(uint32 constantID, uint32 u)
+    {
+        ShaderSpecialization s;
+        s.constantID = constantID;
+        s.value.u = u;
+        return s;
+    }
+
+    inline ShaderSpecialization SpecializationInt32(uint32 constantID, int32 i)
+    {
+        ShaderSpecialization s;
+        s.constantID = constantID;
+        s.value.i = i;
+        return s;
+    }
+
+    inline ShaderSpecialization SpecializationFloat(uint32 constantID, float f)
+    {
+        ShaderSpecialization s;
+        s.constantID = constantID;
+        s.value.f = f;
+        return s;
+    }
 
     struct Shader;
     uint32 AddRef(Shader* resource);
@@ -1106,9 +1101,9 @@ namespace RHI
         // leaving these vectors empty means no state is set
         StaticArray<Viewport, c_MaxViewports> viewports;
         StaticArray<Rect, c_MaxViewports> scissorRects;
-
-        void AddViewportAndScissorRect(const Viewport& v) { ArrayPush(viewports, v); ArrayPush(scissorRects, Rect(v)); }
     };
+
+    inline void AddViewportAndScissorRect(ViewportState& state, const Viewport& v) { ArrayPush(state.viewports, v); ArrayPush(state.scissorRects, Rect(v)); }
 
     //////////////////////////////////////////////////////////////////////////
     // Sampler
@@ -1186,6 +1181,13 @@ namespace RHI
         FramebufferAttachment shadingRateAttachment;
     };
 
+    inline bool FormatsEqual(const StaticArray<Format, c_MaxRenderTargets>& a, const StaticArray<Format, c_MaxRenderTargets>& b)
+    {
+        if (a.size != b.size) return false;
+        for (size_t i = 0; i < a.size; i++) if (a[i] != b[i]) return false;
+        return true;
+    }
+
     // Describes the parameters of a framebuffer that can be used to determine if a given framebuffer
     // is compatible with a certain graphics or meshlet pipeline object. All fields of FramebufferInfo
     // must match between the framebuffer and the pipeline for them to be compatible.
@@ -1207,13 +1209,6 @@ namespace RHI
                 && sampleQuality == other.sampleQuality;
         }
         bool operator!=(const FramebufferInfo& other) const { return !(*this == other); }
-
-        static bool FormatsEqual(const StaticArray<Format, c_MaxRenderTargets>& a, const StaticArray<Format, c_MaxRenderTargets>& b)
-        {
-            if (a.size != b.size) return false;
-            for (size_t i = 0; i < a.size; i++) if (a[i] != b[i]) return false;
-            return true;
-        }
     };
 
     // An extended version of FramebufferInfo that also contains the framebuffer dimensions.
@@ -2160,7 +2155,7 @@ namespace RHI
         // c_ComponentMappingInherit to inherit. Only valid on Texture_SRV.
         void SetOverrideComponentMapping(const ComponentMapping& value)
         {
-            overrideComponentMapping = PackComponentMapping(value);
+            overrideComponentMapping = ComponentMappingPackOverride(value);
         }
     };
 

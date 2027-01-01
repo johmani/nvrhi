@@ -142,7 +142,8 @@ BindingSetHandle CreateBindingSet(Device* device, const BindingSetDesc& desc, Bi
             const auto texture = static_cast<Texture*>(binding.resourceHandle);
 
             // D3D11_SHADER_RESOURCE_VIEW_DESC has no component-mapping field.
-            if (!ResolveComponentMapping(binding.overrideComponentMapping, texture->desc.defaultComponentMapping).IsIdentity())
+            ComponentMapping mapping = ResolveComponentMapping(binding.overrideComponentMapping, texture->desc.defaultComponentMapping);
+            if (!ComponentMappingIsIdentity(mapping))
                 Utils::NotSupported();
 
             ASSERT(ret->SRVs[slot] == nullptr);
