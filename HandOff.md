@@ -170,11 +170,11 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Tiny2D pass methods to free functions (needs Windows build & run):** `FramebufferX`, `LinePassX`, `InstancedPassX`.
+- **D3D11 backend methods to free functions (done, user confirmed builds & runs):** object first, PascalCase names (`GetSRV`, `GetBlendState`, `BindGraphicsPipeline`), plus `ViewCacheGet` and `ContextError`.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes; NVAPI blocks are not compiled by it.
+- **Tiny2D pass methods to free functions (done, user confirmed builds & runs):** `FramebufferX`, `LinePassX`, `InstancedPassX`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 - **Binding item methods to free functions (done, user confirmed builds & runs):** `BindingLayoutItemX` / `BindingSetItemX` factories, `GetArraySize`, `SetOverrideComponentMapping`.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **Ray tracing setters to free functions (done, user confirmed builds & runs):** `SetTransform`, `SetTriangles`, `SetAABBs`, `SetSpheres`, `SetLss`. Same names, the desc is the first parameter.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 
 ## 7. Remaining backlog (outside arena plan)
@@ -190,18 +190,9 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 ### Struct methods → free functions
 Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
 
-| File | Struct | Methods | Status |
-|---|---|---|---|
-| `Libs/Tiny2D/Tiny2D.h` | `Framebuffer`, `LinePass`, `InstancedPass` | `Reset`, `Init`, `Clear`, `ResizeBuffer`, `Begin`, `End` | done, needs Windows build |
-| `src/d3d11/d3d11-backend.h` | `Texture` | `getSRV`, `getRTV`, `getDSV`, `getUAV` | pending |
-| `src/d3d11/d3d11-backend.h` | `Buffer` | `getSRV`, `getUAV` | pending |
-| `src/d3d11/d3d11-backend.h` | `ViewCache` | `Get` | pending |
-| `src/d3d11/d3d11-backend.h` | `BindingSet` | `isSupersetOf` | pending |
-| `src/d3d11/d3d11-backend.h` | `CommandList` | `enterUAVOverlapSection`, `leaveUAVOverlapSection`, `copyTextureResource`, `bindGraphicsPipeline`, `prepareToBindGraphicsResourceSets`, `bindGraphicsResourceSets`, `bindComputeResourceSets` | pending |
-| `src/d3d11/d3d11-backend.h` | `Device` | `createStagingBackingTexture`, `getRTVForAttachment`, `getDSVForAttachment`, `getBlendState`, `getDepthStencilState`, `getRasterizerState` | pending |
-| `src/d3d11/d3d11-backend.h` | `Context` | `error` | pending |
+All listed structs are converted and confirmed.
 
-Order is top to bottom, public API first. Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`, `ScopedBuffer`. `DX12SwapChain` waits for the DX12 port, `DescriptorTableManager` for the Tiny2D sprite/text port. The Tiny2D attribute structs keep their static members (`InstancedPass<T>` picks them through `T::`).
+Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`, `ScopedBuffer`. `DX12SwapChain` waits for the DX12 port, `DescriptorTableManager` for the Tiny2D sprite/text port. The Tiny2D attribute structs keep their static members (`InstancedPass<T>` picks them through `T::`).
 
 ## 8. Open limits & risks
 

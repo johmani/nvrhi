@@ -28,12 +28,12 @@
 
 namespace RHI::D3D11
 {
-    void Context::error(StringView message) const
+    void ContextError(const Context& context, StringView message)
     {
         // the callback needs a terminator, which a view may not have
         ArenaScope scratch(ScratchBegin());
         const StringView text = PushString(scratch, message);
-        ReportMessage(messageCallback, MessageSeverity_Error, text.data);
+        ReportMessage(context.messageCallback, MessageSeverity_Error, text.data);
     }
 
     void Context::errorf(const char* fmt, ...) const
@@ -159,13 +159,13 @@ namespace RHI
     {
         if (!params.enableImmediateExecution)
         {
-            device->m_Context.error("Deferred command lists are not supported by the D3D11 backend.");
+            ContextError(device->m_Context, "Deferred command lists are not supported by the D3D11 backend.");
             return nullptr;
         }
 
         if (params.queueType != CommandQueue_Graphics)
         {
-            device->m_Context.error("Non-graphics queues are not supported by the D3D11 backend.");
+            ContextError(device->m_Context, "Non-graphics queues are not supported by the D3D11 backend.");
             return nullptr;
         }
 
@@ -365,7 +365,7 @@ namespace RHI
     CommandListLifetimeTrackerHandle CreateCommandListLifetimeTracker(Device* device, CommandQueue executionQueue)
     {
         (void)executionQueue;
-        device->m_Context.error("CommandListLifetimeTracker is not supported by the D3D11 backend.");
+        ContextError(device->m_Context, "CommandListLifetimeTracker is not supported by the D3D11 backend.");
         return nullptr;
     }
 

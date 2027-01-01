@@ -59,7 +59,7 @@ namespace RHI
     void Close(CommandList* commandList)
     {
         while (commandList->m_NumUAVOverlapCommands > 0)
-            commandList->leaveUAVOverlapSection();
+            LeaveUAVOverlapSection(commandList);
 
         ClearState(commandList);
     }
@@ -94,9 +94,9 @@ namespace RHI
         (void)texture;
 
         if (enableBarriers)
-            commandList->leaveUAVOverlapSection();
+            LeaveUAVOverlapSection(commandList);
         else
-            commandList->enterUAVOverlapSection();
+            EnterUAVOverlapSection(commandList);
     }
 
     void SetEnableUavBarriersForBuffer(CommandList* commandList, Buffer* buffer, bool enableBarriers)
@@ -104,29 +104,29 @@ namespace RHI
         (void)buffer;
 
         if (enableBarriers)
-            commandList->leaveUAVOverlapSection();
+            LeaveUAVOverlapSection(commandList);
         else
-            commandList->enterUAVOverlapSection();
+            EnterUAVOverlapSection(commandList);
     }
 
-    void CommandList::enterUAVOverlapSection()
+    void EnterUAVOverlapSection(CommandList* commandList)
     {
 #if NVRHI_D3D11_WITH_NVAPI
-        if (m_NumUAVOverlapCommands == 0)
-            NvAPI_D3D11_BeginUAVOverlap(m_Context.immediateContext);
+        if (commandList->m_NumUAVOverlapCommands == 0)
+            NvAPI_D3D11_BeginUAVOverlap(commandList->m_Context.immediateContext);
 #endif
 
-        m_NumUAVOverlapCommands += 1;
+        commandList->m_NumUAVOverlapCommands += 1;
     }
 
-    void CommandList::leaveUAVOverlapSection()
+    void LeaveUAVOverlapSection(CommandList* commandList)
     {
 #if NVRHI_D3D11_WITH_NVAPI
-        if (m_NumUAVOverlapCommands == 1)
-            NvAPI_D3D11_EndUAVOverlap(m_Context.immediateContext);
+        if (commandList->m_NumUAVOverlapCommands == 1)
+            NvAPI_D3D11_EndUAVOverlap(commandList->m_Context.immediateContext);
 #endif
 
-        m_NumUAVOverlapCommands = max(0, m_NumUAVOverlapCommands - 1);
+        commandList->m_NumUAVOverlapCommands = max(0, commandList->m_NumUAVOverlapCommands - 1);
     }
 
     void BeginMarker(CommandList* commandList, const char* name)

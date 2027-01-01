@@ -181,7 +181,7 @@ namespace RHI
             : (bufferDesc.canHaveRawViews && bufferDesc.format == Format_UNKNOWN)
                 ? ResourceType_RawBuffer_UAV
                 : ResourceType_TypedBuffer_UAV;
-        ID3D11UnorderedAccessView* uav = buffer->getUAV(Format_UNKNOWN, EntireBuffer, viewType);
+        ID3D11UnorderedAccessView* uav = GetUAV(buffer, Format_UNKNOWN, EntireBuffer, viewType);
 
         UINT clearValues[4] = { clearValue, clearValue, clearValue, clearValue };
         commandList->m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
@@ -219,7 +219,7 @@ namespace RHI
                 break;
 
             default:
-                device->m_Context.error("Unsupported CpuAccessMode in mapBuffer");
+                ContextError(device->m_Context, "Unsupported CpuAccessMode in mapBuffer");
                 return nullptr;
         }
 
@@ -264,16 +264,16 @@ namespace RHI
         return BufferHandle::Create(buffer);
     }
 
-    ID3D11ShaderResourceView* Buffer::getSRV(Format format, BufferRange range, ResourceType type)
+    ID3D11ShaderResourceView* GetSRV(Buffer* buffer, Format format, BufferRange range, ResourceType type)
     {
         if (format == Format_UNKNOWN)
         {
-            format = desc.format;
+            format = buffer->desc.format;
         }
 
-        range = Resolve(range, desc);
+        range = Resolve(range, buffer->desc);
 
-        D3D11::ComPtr<ID3D11ShaderResourceView>& srv = m_ShaderResourceViews.Get(BufferBindingKey(range, format, type));
+        D3D11::ComPtr<ID3D11ShaderResourceView>& srv = ViewCacheGet(buffer->m_ShaderResourceViews, BufferBindingKey(range, format, type));
         if (srv)
             return srv;
 
@@ -285,10 +285,10 @@ namespace RHI
         switch (type)  // NOLINT(clang-diagnostic-switch-enum)
         {
         case ResourceType_StructuredBuffer_SRV:
-            ASSERT(desc.structStride != 0);
+            ASSERT(buffer->desc.structStride != 0);
             desc11.Format = DXGI_FORMAT_UNKNOWN;
-            desc11.BufferEx.FirstElement = (UINT)(range.byteOffset / desc.structStride);
-            desc11.BufferEx.NumElements = (UINT)(range.byteSize / desc.structStride);
+            desc11.BufferEx.FirstElement = (UINT)(range.byteOffset / buffer->desc.structStride);
+            desc11.BufferEx.NumElements = (UINT)(range.byteSize / buffer->desc.structStride);
             break;
 
         case ResourceType_RawBuffer_SRV:
@@ -315,26 +315,26 @@ namespace RHI
             return nullptr;
         }
 
-        const HRESULT res = m_Context.device->CreateShaderResourceView(resource, &desc11, &srv);
+        const HRESULT res = buffer->m_Context.device->CreateShaderResourceView(buffer->resource, &desc11, &srv);
         if (FAILED(res))
         {
-            const StringView debugName = Utils::DebugNameToString(desc.debugName);
-            m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
+            buffer->m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return srv;
     }
 
-    ID3D11UnorderedAccessView* Buffer::getUAV(Format format, BufferRange range, ResourceType type)
+    ID3D11UnorderedAccessView* GetUAV(Buffer* buffer, Format format, BufferRange range, ResourceType type)
     {
         if (format == Format_UNKNOWN)
         {
-            format = desc.format;
+            format = buffer->desc.format;
         }
 
-        range = Resolve(range, desc);
+        range = Resolve(range, buffer->desc);
 
-        D3D11::ComPtr<ID3D11UnorderedAccessView>& uav = m_UnorderedAccessViews.Get(BufferBindingKey(range, format, type));
+        D3D11::ComPtr<ID3D11UnorderedAccessView>& uav = ViewCacheGet(buffer->m_UnorderedAccessViews, BufferBindingKey(range, format, type));
         if (uav)
             return uav;
         
@@ -345,10 +345,10 @@ namespace RHI
         switch (type)  // NOLINT(clang-diagnostic-switch-enum)
         {
         case ResourceType_StructuredBuffer_UAV:
-            ASSERT(desc.structStride != 0);
+            ASSERT(buffer->desc.structStride != 0);
             desc11.Format = DXGI_FORMAT_UNKNOWN;
-            desc11.Buffer.FirstElement = (UINT)(range.byteOffset / desc.structStride);
-            desc11.Buffer.NumElements = (UINT)(range.byteSize / desc.structStride);
+            desc11.Buffer.FirstElement = (UINT)(range.byteOffset / buffer->desc.structStride);
+            desc11.Buffer.NumElements = (UINT)(range.byteSize / buffer->desc.structStride);
             break;
 
         case ResourceType_RawBuffer_UAV:
@@ -375,11 +375,11 @@ namespace RHI
             return nullptr;
         }
 
-        const HRESULT res = m_Context.device->CreateUnorderedAccessView(resource, &desc11, &uav);
+        const HRESULT res = buffer->m_Context.device->CreateUnorderedAccessView(buffer->resource, &desc11, &uav);
         if (FAILED(res))
         {
-            const StringView debugName = Utils::DebugNameToString(desc.debugName);
-            m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
+            buffer->m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return uav;

@@ -162,20 +162,22 @@ namespace RHI::D3D11
         }
 
         // the view for this key, empty when it is new
-        ComPtr<TView>& Get(const TKey& key)
-        {
-            for (Node* node = first; node; node = node->next)
-                if (node->key == key)
-                    return node->view;
-
-            void* memory = MemAlloc(sizeof(Node));
-            Node* node = new (PlacementTag{}, memory) Node();
-            node->key = key;
-            node->next = first;
-            first = node;
-            return node->view;
-        }
     };
+
+    template <typename TKey, typename TView>
+    ComPtr<TView>& ViewCacheGet(ViewCache<TKey, TView>& cache, const TKey& key)
+    {
+        for (typename ViewCache<TKey, TView>::Node* node = cache.first; node; node = node->next)
+            if (node->key == key)
+                return node->view;
+
+        void* memory = MemAlloc(sizeof(typename ViewCache<TKey, TView>::Node));
+        typename ViewCache<TKey, TView>::Node* node = new (PlacementTag{}, memory) typename ViewCache<TKey, TView>::Node();
+        node->key = key;
+        node->next = cache.first;
+        cache.first = node;
+        return node->view;
+    }
 
     void SetDebugName(ID3D11DeviceChild* pObject, StringView name);
 
@@ -196,13 +198,13 @@ namespace RHI::D3D11
         MessageCallback messageCallback;
         bool nvapiAvailable = false;
 
-        void error(StringView message) const;
-
 #if defined(__GNUC__) || defined(__clang__)
         __attribute__((format(printf, 2, 3)))
 #endif
         void errorf(const char* fmt, ...) const;
     };
+
+    void ContextError(const Context& context, StringView message);
 
     struct DX11_ViewportState
     {
@@ -227,17 +229,17 @@ namespace RHI
 
         Texture(const D3D11::Context& context) : m_Context(context) { }
 
-        ID3D11ShaderResourceView* getSRV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
-        ID3D11RenderTargetView* getRTV(Format format, TextureSubresourceSet subresources);
-        ID3D11DepthStencilView* getDSV(TextureSubresourceSet subresources, bool isReadOnly = false);
-        ID3D11UnorderedAccessView* getUAV(Format format, TextureSubresourceSet subresources, TextureDimension dimension);
-
         const D3D11::Context& m_Context;
         D3D11::ViewCache<TextureBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
         D3D11::ViewCache<TextureBindingKey, ID3D11RenderTargetView> m_RenderTargetViews;
         D3D11::ViewCache<TextureBindingKey, ID3D11DepthStencilView> m_DepthStencilViews;
         D3D11::ViewCache<TextureBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
     };
+
+    ID3D11ShaderResourceView* GetSRV(Texture* texture, Format format, TextureSubresourceSet subresources, TextureDimension dimension);
+    ID3D11RenderTargetView* GetRTV(Texture* texture, Format format, TextureSubresourceSet subresources);
+    ID3D11DepthStencilView* GetDSV(Texture* texture, TextureSubresourceSet subresources, bool isReadOnly = false);
+    ID3D11UnorderedAccessView* GetUAV(Texture* texture, Format format, TextureSubresourceSet subresources, TextureDimension dimension);
 
     struct StagingTexture
     {
@@ -260,13 +262,13 @@ namespace RHI
 
         Buffer(const D3D11::Context& context) : m_Context(context) { }
 
-        ID3D11ShaderResourceView* getSRV(Format format, BufferRange range, ResourceType type);
-        ID3D11UnorderedAccessView* getUAV(Format format, BufferRange range, ResourceType type);
-
         const D3D11::Context& m_Context;
         D3D11::ViewCache<BufferBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
         D3D11::ViewCache<BufferBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
     };
+
+    ID3D11ShaderResourceView* GetSRV(Buffer* buffer, Format format, BufferRange range, ResourceType type);
+    ID3D11UnorderedAccessView* GetUAV(Buffer* buffer, Format format, BufferRange range, ResourceType type);
 
     struct Shader
     {
@@ -411,9 +413,9 @@ namespace RHI
 
         BindingSet() = default;
         ~BindingSet();
-
-        bool isSupersetOf(const BindingSet& other) const;
     };
+
+    bool IsSupersetOf(const BindingSet& set, const BindingSet& other);
 
     struct CommandList
     {
@@ -430,8 +432,6 @@ namespace RHI
         D3D11::ComPtr<ID3DUserDefinedAnnotation> m_UserDefinedAnnotation;
 
         int m_NumUAVOverlapCommands = 0;
-        void enterUAVOverlapSection();
-        void leaveUAVOverlapSection();
 
         // State cache.
         // Use strong references (handles) instead of just a copy of GraphicsState etc.
@@ -453,22 +453,15 @@ namespace RHI
         uint8 m_CurrentStencilRefValue = 0;
         bool m_CurrentGraphicsStateValid = false;
         bool m_CurrentComputeStateValid = false;
-
-        void copyTextureResource(ID3D11Resource* dst, const TextureDesc& dstDesc, const TextureSlice& dstSlice,
-            ID3D11Resource* src, const TextureDesc& srcDesc, const TextureSlice& srcSlice);
-
-        void bindGraphicsPipeline(const GraphicsPipeline* pso) const;
-
-        void prepareToBindGraphicsResourceSets(
-            const BindingSetVector& resourceSets,
-            const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets,
-            const GraphicsPipeline* currentPipeline,
-            const GraphicsPipeline* newPipeline,
-            bool updateFramebuffer,
-            BindingSetVector& outSetsToBind) const;
-        void bindGraphicsResourceSets(const BindingSetVector& setsToBind, const GraphicsPipeline* newPipeline) const;
-        void bindComputeResourceSets(const BindingSetVector& resourceSets, const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets) const;
     };
+
+    void EnterUAVOverlapSection(CommandList* commandList);
+    void LeaveUAVOverlapSection(CommandList* commandList);
+    void CopyTextureResource(CommandList* commandList, ID3D11Resource* dst, const TextureDesc& dstDesc, const TextureSlice& dstSlice, ID3D11Resource* src, const TextureDesc& srcDesc, const TextureSlice& srcSlice);
+    void BindGraphicsPipeline(const CommandList* commandList, const GraphicsPipeline* pso);
+    void PrepareToBindGraphicsResourceSets(const CommandList* commandList, const BindingSetVector& resourceSets, const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets, const GraphicsPipeline* currentPipeline, const GraphicsPipeline* newPipeline, bool updateFramebuffer, BindingSetVector& outSetsToBind);
+    void BindGraphicsResourceSets(const CommandList* commandList, const BindingSetVector& setsToBind, const GraphicsPipeline* newPipeline);
+    void BindComputeResourceSets(const CommandList* commandList, const BindingSetVector& resourceSets, const StaticArray<BindingSetHandle, c_MaxBindingLayouts>* currentResourceSets);
 
     // A texture or buffer with the debug name of its desc in the same heap block
     template <typename T, typename TDesc>
@@ -503,16 +496,14 @@ namespace RHI
         bool m_SinglePassStereoSupported = false;
         bool m_HlslExtensionsSupported = false;
         bool m_FastGeometryShaderSupported = false;
-
-        TextureHandle createStagingBackingTexture(const TextureDesc& d, CpuAccessMode cpuAccess) const;
-
-        ID3D11RenderTargetView* getRTVForAttachment(const FramebufferAttachment& attachment);
-        ID3D11DepthStencilView* getDSVForAttachment(const FramebufferAttachment& attachment);
-
-        ID3D11BlendState* getBlendState(const BlendState& blendState);
-        ID3D11DepthStencilState* getDepthStencilState(const DepthStencilState& depthStencilState);
-        ID3D11RasterizerState* getRasterizerState(const RasterState& rasterState);
     };
+
+    TextureHandle CreateStagingBackingTexture(const Device* device, const TextureDesc& d, CpuAccessMode cpuAccess);
+    ID3D11RenderTargetView* GetRTVForAttachment(Device* device, const FramebufferAttachment& attachment);
+    ID3D11DepthStencilView* GetDSVForAttachment(Device* device, const FramebufferAttachment& attachment);
+    ID3D11BlendState* GetBlendState(Device* device, const BlendState& blendState);
+    ID3D11DepthStencilState* GetDepthStencilState(Device* device, const DepthStencilState& depthStencilState);
+    ID3D11RasterizerState* GetRasterizerState(Device* device, const RasterState& rasterState);
 
 } // namespace nvrhi
 

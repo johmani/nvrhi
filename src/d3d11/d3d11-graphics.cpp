@@ -39,12 +39,12 @@ namespace RHI
         for(auto colorAttachment : desc.colorAttachments)
         {
             ASSERT(Valid(colorAttachment));
-            ArrayPush(ret->RTVs, device->getRTVForAttachment(colorAttachment));
+            ArrayPush(ret->RTVs, GetRTVForAttachment(device, colorAttachment));
         }
 
         if (Valid(desc.depthAttachment))
         {
-            ret->DSV = device->getDSVForAttachment(desc.depthAttachment);
+            ret->DSV = GetDSVForAttachment(device, desc.depthAttachment);
         }
 
         return FramebufferHandle::Create(ret);
@@ -56,7 +56,7 @@ namespace RHI
 
         if (desc.renderState.singlePassStereo.enabled && !device->m_SinglePassStereoSupported)
         {
-            device->m_Context.error("Single-pass stereo is not supported by this device");
+            ContextError(device->m_Context, "Single-pass stereo is not supported by this device");
             return nullptr;
         }
 
@@ -67,9 +67,9 @@ namespace RHI
         pso->primitiveTopology = D3D11::convertPrimType(desc.primType, desc.patchControlPoints);
         pso->inputLayout = desc.inputLayout.Get();
 
-        pso->pRS = device->getRasterizerState(renderState.rasterState);
-        pso->pBlendState = device->getBlendState(renderState.blendState);
-        pso->pDepthStencilState = device->getDepthStencilState(renderState.depthStencilState);
+        pso->pRS = GetRasterizerState(device, renderState.rasterState);
+        pso->pBlendState = GetBlendState(device, renderState.blendState);
+        pso->pDepthStencilState = GetDepthStencilState(device, renderState.depthStencilState);
         pso->requiresBlendFactor = UsesConstantColor(renderState.blendState, uint32(pso->framebufferInfo.colorFormats.size));
         
         pso->shaderMask = ShaderType_None;
@@ -111,18 +111,18 @@ namespace RHI
         return CreateGraphicsPipeline(device, desc, framebufferInfo);
     }
 
-    void CommandList::bindGraphicsPipeline(const GraphicsPipeline* pso) const
+    void BindGraphicsPipeline(const CommandList* commandList, const GraphicsPipeline* pso)
     {
-        m_Context.immediateContext->IASetPrimitiveTopology(pso->primitiveTopology);
-        m_Context.immediateContext->IASetInputLayout(pso->inputLayout ? pso->inputLayout->layout : nullptr);
+        commandList->m_Context.immediateContext->IASetPrimitiveTopology(pso->primitiveTopology);
+        commandList->m_Context.immediateContext->IASetInputLayout(pso->inputLayout ? pso->inputLayout->layout : nullptr);
 
-        m_Context.immediateContext->RSSetState(pso->pRS);
+        commandList->m_Context.immediateContext->RSSetState(pso->pRS);
 
-        m_Context.immediateContext->VSSetShader(pso->pVS, nullptr, 0);
-        m_Context.immediateContext->HSSetShader(pso->pHS, nullptr, 0);
-        m_Context.immediateContext->DSSetShader(pso->pDS, nullptr, 0);
-        m_Context.immediateContext->GSSetShader(pso->pGS, nullptr, 0);
-        m_Context.immediateContext->PSSetShader(pso->pPS, nullptr, 0);
+        commandList->m_Context.immediateContext->VSSetShader(pso->pVS, nullptr, 0);
+        commandList->m_Context.immediateContext->HSSetShader(pso->pHS, nullptr, 0);
+        commandList->m_Context.immediateContext->DSSetShader(pso->pDS, nullptr, 0);
+        commandList->m_Context.immediateContext->GSSetShader(pso->pGS, nullptr, 0);
+        commandList->m_Context.immediateContext->PSSetShader(pso->pPS, nullptr, 0);
     }
 
     static D3D11::DX11_ViewportState convertViewportState(const ViewportState& vpState)
@@ -185,7 +185,7 @@ namespace RHI
         BindingSetVector setsToBind;
         if (updateBindings)
         {
-            commandList->prepareToBindGraphicsResourceSets(state.bindings, commandList->m_CurrentGraphicsStateValid ? &commandList->m_CurrentBindings : nullptr, commandList->m_CurrentGraphicsPipeline, state.pipeline, updateFramebuffer, setsToBind);
+            PrepareToBindGraphicsResourceSets(commandList, state.bindings, commandList->m_CurrentGraphicsStateValid ? &commandList->m_CurrentBindings : nullptr, commandList->m_CurrentGraphicsPipeline, state.pipeline, updateFramebuffer, setsToBind);
         }
 
         if (updateFramebuffer || commandList->m_CurrentGraphicsPipeline->pixelShaderHasUAVs != pipeline->pixelShaderHasUAVs)
@@ -213,7 +213,7 @@ namespace RHI
 
         if (updatePipeline)
         {
-            commandList->bindGraphicsPipeline(pipeline);
+            BindGraphicsPipeline(commandList, pipeline);
         }
 
         if (updatePipeline || updateStencilRef)
@@ -232,7 +232,7 @@ namespace RHI
 
         if (updateBindings)
         {
-            commandList->bindGraphicsResourceSets(setsToBind, state.pipeline);
+            BindGraphicsResourceSets(commandList, setsToBind, state.pipeline);
 
             if (pipeline->pixelShaderHasUAVs)
             {
@@ -284,7 +284,7 @@ namespace RHI
 
             if (Status != NVAPI_OK)
             {
-                commandList->m_Context.error("NvAPI_D3D_SetSinglePassStereoMode call failed");
+                ContextError(commandList->m_Context, "NvAPI_D3D_SetSinglePassStereoMode call failed");
             }
 
             commandList->m_CurrentSinglePassStereoState = spsState;
@@ -419,7 +419,7 @@ namespace RHI
         DrawIndexedIndirect(commandList, paramOffsetBytes, maxDrawCount);
     }
 
-    ID3D11BlendState* Device::getBlendState(const BlendState& blendState)
+    ID3D11BlendState* GetBlendState(Device* device, const BlendState& blendState)
     {
         size_t hash = 0;
         HashCombine(hash, blendState.alphaToCoverageEnable);
@@ -436,7 +436,7 @@ namespace RHI
             HashCombine(hash, target.colorWriteMask);
         }
 
-        ID3D11BlendState** cached = MapFind(m_BlendStates, hash);
+        ID3D11BlendState** cached = MapFind(device->m_BlendStates, hash);
         if (cached)
             return *cached;
 
@@ -444,7 +444,7 @@ namespace RHI
 
         D3D11_BLEND_DESC desc11New;
         desc11New.AlphaToCoverageEnable = blendState.alphaToCoverageEnable ? TRUE : FALSE;
-        //we always use this and set the states for each target explicitly
+        //we always use device and set the states for each target explicitly
         desc11New.IndependentBlendEnable = TRUE;
 
         for (uint32 i = 0; i < c_MaxRenderTargets; i++)
@@ -462,18 +462,18 @@ namespace RHI
             dst.RenderTargetWriteMask = (UINT8)src.colorWriteMask;
         }
 
-        const HRESULT res = m_Context.device->CreateBlendState(&desc11New, &d3dBlendState);
+        const HRESULT res = device->m_Context.device->CreateBlendState(&desc11New, &d3dBlendState);
         if (FAILED(res))
         {
-            m_Context.errorf("CreateBlendState call failed, HRESULT = 0x%08x", (unsigned)res);
+            device->m_Context.errorf("CreateBlendState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
-        MapSet(m_CacheArena, m_BlendStates, hash, d3dBlendState);
+        MapSet(device->m_CacheArena, device->m_BlendStates, hash, d3dBlendState);
         return d3dBlendState;
     }
 
-    ID3D11DepthStencilState* Device::getDepthStencilState(const DepthStencilState& depthState)
+    ID3D11DepthStencilState* GetDepthStencilState(Device* device, const DepthStencilState& depthState)
     {
         size_t hash = 0;
         HashCombine(hash, depthState.depthTestEnable);
@@ -491,7 +491,7 @@ namespace RHI
         HashCombine(hash, depthState.backFaceStencil.passOp);
         HashCombine(hash, depthState.backFaceStencil.stencilFunc);
         
-        ID3D11DepthStencilState** cached = MapFind(m_DepthStencilStates, hash);
+        ID3D11DepthStencilState** cached = MapFind(device->m_DepthStencilStates, hash);
         if (cached)
             return *cached;
 
@@ -513,18 +513,18 @@ namespace RHI
         desc11New.BackFace.StencilPassOp = D3D11::convertStencilOp(depthState.backFaceStencil.passOp);
         desc11New.BackFace.StencilFunc = D3D11::convertComparisonFunc(depthState.backFaceStencil.stencilFunc);
 
-        const HRESULT res = m_Context.device->CreateDepthStencilState(&desc11New, &d3dDepthStencilState);
+        const HRESULT res = device->m_Context.device->CreateDepthStencilState(&desc11New, &d3dDepthStencilState);
         if (FAILED(res))
         {
-            m_Context.errorf("CreateDepthStencilState call failed, HRESULT = 0x%08x", (unsigned)res);
+            device->m_Context.errorf("CreateDepthStencilState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
-        MapSet(m_CacheArena, m_DepthStencilStates, hash, d3dDepthStencilState);
+        MapSet(device->m_CacheArena, device->m_DepthStencilStates, hash, d3dDepthStencilState);
         return d3dDepthStencilState;
     }
 
-    ID3D11RasterizerState* Device::getRasterizerState(const RasterState& rasterState)
+    ID3D11RasterizerState* GetRasterizerState(Device* device, const RasterState& rasterState)
     {
         size_t hash = 0;
         HashCombine(hash, rasterState.fillMode);
@@ -551,7 +551,7 @@ namespace RHI
             }
         }
 
-        ID3D11RasterizerState** cached = MapFind(m_RasterizerStates, hash);
+        ID3D11RasterizerState** cached = MapFind(device->m_RasterizerStates, hash);
         if (cached)
             return *cached;
 
@@ -614,28 +614,28 @@ namespace RHI
             memcpy(descEx.SamplePositionsX, rasterState.samplePositionsX, sizeof(rasterState.samplePositionsX));
             memcpy(descEx.SamplePositionsY, rasterState.samplePositionsY, sizeof(rasterState.samplePositionsY));
 
-            if (NVAPI_OK != NvAPI_D3D11_CreateRasterizerState(m_Context.device, &descEx, &d3dRasterizerState))
+            if (NVAPI_OK != NvAPI_D3D11_CreateRasterizerState(device->m_Context.device, &descEx, &d3dRasterizerState))
             {
-                m_Context.error("NvAPI_D3D11_CreateRasterizerState call failed");
+                ContextError(device->m_Context, "NvAPI_D3D11_CreateRasterizerState call failed");
                 return nullptr;
             }
 #else
-            m_Context.error("Cannot create an extended rasterizer state without NVAPI support");
+            ContextError(device->m_Context, "Cannot create an extended rasterizer state without NVAPI support");
             return nullptr;
 #endif
         }
         else
         {
-            const HRESULT res = m_Context.device->CreateRasterizerState(&desc11New, &d3dRasterizerState);
+            const HRESULT res = device->m_Context.device->CreateRasterizerState(&desc11New, &d3dRasterizerState);
 
             if (FAILED(res))
             {
-                m_Context.errorf("CreateRasterizerState call failed, HRESULT = 0x%08x", (unsigned)res);
+                device->m_Context.errorf("CreateRasterizerState call failed, HRESULT = 0x%08x", (unsigned)res);
                 return nullptr;
             }
         }
 
-        MapSet(m_CacheArena, m_RasterizerStates, hash, d3dRasterizerState);
+        MapSet(device->m_CacheArena, device->m_RasterizerStates, hash, d3dRasterizerState);
         return d3dRasterizerState;
     }
 

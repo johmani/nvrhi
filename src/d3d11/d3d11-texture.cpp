@@ -49,25 +49,25 @@ namespace RHI
         switch (objectType)
         {
         case ObjectTypes::c_D3D11_RenderTargetView:
-            return texture->getRTV(format, subresources);
+            return GetRTV(texture, format, subresources);
         case ObjectTypes::c_D3D11_DepthStencilView:
-            return texture->getDSV(subresources, isReadOnlyDSV);
+            return GetDSV(texture, subresources, isReadOnlyDSV);
         case ObjectTypes::c_D3D11_ShaderResourceView:
         {
                 // D3D11_SHADER_RESOURCE_VIEW_DESC has no component-mapping field.
                 ComponentMapping mapping = ResolveComponentMapping(overrideComponentMapping, texture->desc.defaultComponentMapping);
                 if (!ComponentMappingIsIdentity(mapping))
                     Utils::NotSupported();
-                return texture->getSRV(format, subresources, dimension);
+                return GetSRV(texture, format, subresources, dimension);
         }
         case ObjectTypes::c_D3D11_UnorderedAccessView:
-            return texture->getUAV(format, subresources, dimension);
+            return GetUAV(texture, format, subresources, dimension);
         default:
             return nullptr;
         }
     }
 
-    TextureHandle Device::createStagingBackingTexture(const TextureDesc& d, CpuAccessMode cpuAccess) const
+    TextureHandle CreateStagingBackingTexture(const Device* device, const TextureDesc& d, CpuAccessMode cpuAccess)
     {
         if (d.isVirtual)
         {
@@ -128,11 +128,11 @@ namespace RHI
             desc11.MiscFlags = miscFlags;
 
             D3D11::ComPtr<ID3D11Texture1D> newTexture;
-            const HRESULT res = m_Context.device->CreateTexture1D(&desc11, nullptr, &newTexture);
+            const HRESULT res = device->m_Context.device->CreateTexture1D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
                 const StringView debugName = Utils::DebugNameToString(d.debugName);
-                m_Context.errorf("CreateTexture1D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                device->m_Context.errorf("CreateTexture1D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return nullptr;
             }
 
@@ -164,11 +164,11 @@ namespace RHI
                 desc11.MiscFlags = miscFlags;
 
             D3D11::ComPtr<ID3D11Texture2D> newTexture;
-            const HRESULT res = m_Context.device->CreateTexture2D(&desc11, nullptr, &newTexture);
+            const HRESULT res = device->m_Context.device->CreateTexture2D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
                 const StringView debugName = Utils::DebugNameToString(d.debugName);
-                m_Context.errorf("CreateTexture2D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                device->m_Context.errorf("CreateTexture2D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return nullptr;
             }
 
@@ -190,11 +190,11 @@ namespace RHI
             desc11.MiscFlags = miscFlags;
 
             D3D11::ComPtr<ID3D11Texture3D> newTexture;
-            HRESULT res = m_Context.device->CreateTexture3D(&desc11, nullptr, &newTexture);
+            HRESULT res = device->m_Context.device->CreateTexture3D(&desc11, nullptr, &newTexture);
             if (FAILED(res))
             {
                 const StringView debugName = Utils::DebugNameToString(d.debugName);
-                m_Context.errorf("CreateTexture3D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                device->m_Context.errorf("CreateTexture3D call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return nullptr;
             }
 
@@ -219,7 +219,7 @@ namespace RHI
                 pDxgiResource1->GetSharedHandle(&sharedHandle);    
         }
 
-        Texture* texture = NewNamedResource<Texture>(m_Context, d);
+        Texture* texture = NewNamedResource<Texture>(device->m_Context, d);
         texture->resource = pResource;
         texture->sharedHandle = sharedHandle;
         return TextureHandle::Create(texture);
@@ -227,7 +227,7 @@ namespace RHI
 
     TextureHandle CreateTexture(Device* device, const TextureDesc& d)
     {
-        return device->createStagingBackingTexture(d, CpuAccessMode_None);
+        return CreateStagingBackingTexture(device, d, CpuAccessMode_None);
     }
 
     MemoryRequirements GetTextureMemoryRequirements(Device* device, Texture*)
@@ -260,7 +260,7 @@ namespace RHI
     {
         ASSERT(cpuAccess != CpuAccessMode_None);
         StagingTexture *ret = new StagingTexture();
-        ret->texture = device->createStagingBackingTexture(d, cpuAccess);
+        ret->texture = CreateStagingBackingTexture(device, d, cpuAccess);
         ret->cpuAccess = cpuAccess;
         return StagingTextureHandle::Create(ret);
     }
@@ -282,13 +282,13 @@ namespace RHI
             
             if (texture->desc.isUAV)
             {
-                ID3D11UnorderedAccessView* uav = texture->getUAV(Format_UNKNOWN, currentMipSlice, TextureDimension_Unknown);
+                ID3D11UnorderedAccessView* uav = GetUAV(texture, Format_UNKNOWN, currentMipSlice, TextureDimension_Unknown);
 
                 commandList->m_Context.immediateContext->ClearUnorderedAccessViewFloat(uav, &clearColor.r);
             }
             else if (texture->desc.isRenderTarget)
             {
-                ID3D11RenderTargetView* rtv = texture->getRTV(Format_UNKNOWN, currentMipSlice);
+                ID3D11RenderTargetView* rtv = GetRTV(texture, Format_UNKNOWN, currentMipSlice);
 
                 commandList->m_Context.immediateContext->ClearRenderTargetView(rtv, &clearColor.r);
             }
@@ -318,7 +318,7 @@ namespace RHI
         {
             TextureSubresourceSet currentMipSlice = TextureSubresourceSet(mipLevel, 1, subresources.baseArraySlice, subresources.numArraySlices);
 
-            ID3D11DepthStencilView* dsv = texture->getDSV(currentMipSlice);
+            ID3D11DepthStencilView* dsv = GetDSV(texture, currentMipSlice);
 
             if (dsv)
             {
@@ -376,14 +376,14 @@ namespace RHI
 
             if (texture->desc.isUAV)
             {
-                ID3D11UnorderedAccessView* uav = texture->getUAV(interpretFormat, currentMipSlice, TextureDimension_Unknown);
+                ID3D11UnorderedAccessView* uav = GetUAV(texture, interpretFormat, currentMipSlice, TextureDimension_Unknown);
 
                 uint32 clearValues[4] = { clearColor, clearColor, clearColor, clearColor };
                 commandList->m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
             }
             else if (texture->desc.isRenderTarget)
             {
-                ID3D11RenderTargetView* rtv = texture->getRTV(Format_UNKNOWN, currentMipSlice);
+                ID3D11RenderTargetView* rtv = GetRTV(texture, Format_UNKNOWN, currentMipSlice);
 
                 float clearValues[4] = { float(clearColor), float(clearColor), float(clearColor), float(clearColor) };
                 commandList->m_Context.immediateContext->ClearRenderTargetView(rtv, clearValues);
@@ -419,7 +419,8 @@ namespace RHI
         Utils::NotSupported();
     }
 
-    void CommandList::copyTextureResource(ID3D11Resource *dst, const TextureDesc& dstDesc, const TextureSlice& dstSlice,
+    void CopyTextureResource(CommandList* commandList,
+        ID3D11Resource *dst, const TextureDesc& dstDesc, const TextureSlice& dstSlice,
                                              ID3D11Resource *src, const TextureDesc& srcDesc, const TextureSlice& srcSlice)
     {
         auto resolvedSrcSlice = Resolve(srcSlice, srcDesc);
@@ -439,7 +440,7 @@ namespace RHI
         srcBox.bottom = resolvedSrcSlice.y + resolvedSrcSlice.height;
         srcBox.back = resolvedSrcSlice.z + resolvedSrcSlice.depth;
 
-        m_Context.immediateContext->CopySubresourceRegion(dst,
+        commandList->m_Context.immediateContext->CopySubresourceRegion(dst,
                                        dstSubresource,
                                        resolvedDstSlice.x, resolvedDstSlice.y, resolvedDstSlice.z,
                                        src,
@@ -449,19 +450,19 @@ namespace RHI
 
     void CopyTexture(CommandList* commandList, Texture* dst, const TextureSlice& dstSlice, Texture* src, const TextureSlice& srcSlice)
     {
-        commandList->copyTextureResource(dst->resource, dst->desc, dstSlice,
+        CopyTextureResource(commandList, dst->resource, dst->desc, dstSlice,
                     src->resource, src->desc, srcSlice);
     }
 
     void CopyTexture(CommandList* commandList, StagingTexture* dst, const TextureSlice& dstSlice, Texture* src, const TextureSlice& srcSlice)
     {
-        commandList->copyTextureResource(dst->texture->resource, dst->texture->desc, dstSlice,
+        CopyTextureResource(commandList, dst->texture->resource, dst->texture->desc, dstSlice,
                     src->resource, src->desc, srcSlice);
     }
 
     void CopyTexture(CommandList* commandList, Texture* dst, const TextureSlice& dstSlice, StagingTexture* src, const TextureSlice& srcSlice)
     {
-        commandList->copyTextureResource(dst->resource, dst->desc, dstSlice,
+        CopyTextureResource(commandList, dst->resource, dst->desc, dstSlice,
                     src->texture->resource, src->texture->desc, srcSlice);
     }
 
@@ -517,7 +518,7 @@ namespace RHI
                 break;
 
             default:
-                device->m_Context.error("Unsupported CpuAccessMode in mapStagingTexture");
+                ContextError(device->m_Context, "Unsupported CpuAccessMode in mapStagingTexture");
                 return nullptr;
         }
 
@@ -541,24 +542,24 @@ namespace RHI
         t->mappedSubresource = UINT(-1);
     }
     
-    ID3D11ShaderResourceView* Texture::getSRV(Format format, TextureSubresourceSet subresources, TextureDimension dimension)
+    ID3D11ShaderResourceView* GetSRV(Texture* texture, Format format, TextureSubresourceSet subresources, TextureDimension dimension)
     {
         if (format == Format_UNKNOWN)
         {
-            format = desc.format;
+            format = texture->desc.format;
         }
 
         if (dimension == TextureDimension_Unknown)
         {
-            dimension = desc.dimension;
+            dimension = texture->desc.dimension;
         }
 
-        subresources = Resolve(subresources, desc, false);
+        subresources = Resolve(subresources, texture->desc, false);
 
-        D3D11::ComPtr<ID3D11ShaderResourceView>& srvPtr = m_ShaderResourceViews.Get(TextureBindingKey(subresources, format));
+        D3D11::ComPtr<ID3D11ShaderResourceView>& srvPtr = ViewCacheGet(texture->m_ShaderResourceViews, TextureBindingKey(subresources, format));
         if (srvPtr == nullptr)
         {
-            //we haven't seen this one before
+            //we haven't seen texture one before
             D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc;
             viewDesc.Format = getDxgiFormatMapping(format).srvFormat;
 
@@ -614,50 +615,50 @@ namespace RHI
                 viewDesc.Texture3D.MipLevels = subresources.numMipLevels;
                 break;
             default: {
-                const StringView debugName = Utils::DebugNameToString(desc.debugName);
-                const char* dimension = Utils::TextureDimensionToString(desc.dimension);
-                m_Context.errorf("Texture %.*s has unsupported dimension for SRV: %s", int(debugName.size), debugName.data, dimension);
+                const StringView debugName = Utils::DebugNameToString(texture->desc.debugName);
+                const char* dimension = Utils::TextureDimensionToString(texture->desc.dimension);
+                texture->m_Context.errorf("Texture %.*s has unsupported dimension for SRV: %s", int(debugName.size), debugName.data, dimension);
                 return nullptr;
             }
             }
 
-            const HRESULT res = m_Context.device->CreateShaderResourceView(resource, &viewDesc, &srvPtr);
+            const HRESULT res = texture->m_Context.device->CreateShaderResourceView(texture->resource, &viewDesc, &srvPtr);
             if (FAILED(res))
             {
-                const StringView debugName = Utils::DebugNameToString(desc.debugName);
-                m_Context.errorf("CreateShaderResourceView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                const StringView debugName = Utils::DebugNameToString(texture->desc.debugName);
+                texture->m_Context.errorf("CreateShaderResourceView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             }
         }
         return srvPtr;
     }
 
-    ID3D11RenderTargetView* Device::getRTVForAttachment(const FramebufferAttachment& attachment)
+    ID3D11RenderTargetView* GetRTVForAttachment(Device* device, const FramebufferAttachment& attachment)
     {
         Texture* texture = attachment.texture;
 
         if (texture)
-            return texture->getRTV(attachment.format, attachment.subresources);
+            return GetRTV(texture, attachment.format, attachment.subresources);
 
         return nullptr;
     }
 
-    ID3D11RenderTargetView* Texture::getRTV(Format format, TextureSubresourceSet subresources)
+    ID3D11RenderTargetView* GetRTV(Texture* texture, Format format, TextureSubresourceSet subresources)
     {
         if (format == Format_UNKNOWN)
         {
-            format = desc.format;
+            format = texture->desc.format;
         }
 
-        subresources = Resolve(subresources, desc, true);
+        subresources = Resolve(subresources, texture->desc, true);
 
-        D3D11::ComPtr<ID3D11RenderTargetView>& rtvPtr = m_RenderTargetViews.Get(TextureBindingKey(subresources, format));
+        D3D11::ComPtr<ID3D11RenderTargetView>& rtvPtr = ViewCacheGet(texture->m_RenderTargetViews, TextureBindingKey(subresources, format));
         if (rtvPtr == nullptr)
         {
-            //we haven't seen this one before
+            //we haven't seen texture one before
             D3D11_RENDER_TARGET_VIEW_DESC viewDesc;
             viewDesc.Format = getDxgiFormatMapping(format).rtvFormat;
 
-            switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
+            switch (texture->desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
             {
             case TextureDimension_Texture1D:
                 viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE1D;
@@ -696,44 +697,44 @@ namespace RHI
                 viewDesc.Texture3D.MipSlice = subresources.baseMipLevel;
                 break;
             default: {
-                const StringView debugName = Utils::DebugNameToString(desc.debugName);
-                const char* dimension = Utils::TextureDimensionToString(desc.dimension);
-                m_Context.errorf("Texture %.*s has unsupported dimension for RTV: %s", int(debugName.size), debugName.data, dimension);
+                const StringView debugName = Utils::DebugNameToString(texture->desc.debugName);
+                const char* dimension = Utils::TextureDimensionToString(texture->desc.dimension);
+                texture->m_Context.errorf("Texture %.*s has unsupported dimension for RTV: %s", int(debugName.size), debugName.data, dimension);
                 return nullptr;
             }
             }
 
-            const HRESULT res = m_Context.device->CreateRenderTargetView(resource, &viewDesc, &rtvPtr);
+            const HRESULT res = texture->m_Context.device->CreateRenderTargetView(texture->resource, &viewDesc, &rtvPtr);
             if (FAILED(res))
             {
-                const StringView debugName = Utils::DebugNameToString(desc.debugName);
-                m_Context.errorf("CreateRenderTargetView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                const StringView debugName = Utils::DebugNameToString(texture->desc.debugName);
+                texture->m_Context.errorf("CreateRenderTargetView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             }
         }
         return rtvPtr;
     }
 
-    ID3D11DepthStencilView* Device::getDSVForAttachment(const FramebufferAttachment& attachment)
+    ID3D11DepthStencilView* GetDSVForAttachment(Device* device, const FramebufferAttachment& attachment)
     {
         Texture* texture = attachment.texture;
 
         if (texture)
-            return texture->getDSV(attachment.subresources, attachment.isReadOnly);
+            return GetDSV(texture, attachment.subresources, attachment.isReadOnly);
 
         return nullptr;
     }
 
-    ID3D11DepthStencilView* Texture::getDSV(TextureSubresourceSet subresources, bool isReadOnly)
+    ID3D11DepthStencilView* GetDSV(Texture* texture, TextureSubresourceSet subresources, bool isReadOnly)
     {
-        subresources = Resolve(subresources, desc, true);
+        subresources = Resolve(subresources, texture->desc, true);
 
 
-        D3D11::ComPtr<ID3D11DepthStencilView>& dsvPtr = m_DepthStencilViews.Get(TextureBindingKey(subresources, desc.format, isReadOnly));
+        D3D11::ComPtr<ID3D11DepthStencilView>& dsvPtr = ViewCacheGet(texture->m_DepthStencilViews, TextureBindingKey(subresources, texture->desc.format, isReadOnly));
         if (dsvPtr == nullptr)
         {
-            //we haven't seen this one before
+            //we haven't seen texture one before
             D3D11_DEPTH_STENCIL_VIEW_DESC viewDesc;
-            viewDesc.Format = getDxgiFormatMapping(desc.format).rtvFormat;
+            viewDesc.Format = getDxgiFormatMapping(texture->desc.format).rtvFormat;
             viewDesc.Flags = 0;
 
             if (isReadOnly)
@@ -743,7 +744,7 @@ namespace RHI
                     viewDesc.Flags |= D3D11_DSV_READ_ONLY_STENCIL;
             }
 
-            switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
+            switch (texture->desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
             {
             case TextureDimension_Texture1D:
                 viewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE1D;
@@ -776,38 +777,38 @@ namespace RHI
                 viewDesc.Texture2DMSArray.ArraySize = subresources.numArraySlices;
                 break;
             default: {
-                const StringView debugName = Utils::DebugNameToString(desc.debugName);
-                const char* dimension = Utils::TextureDimensionToString(desc.dimension);
-                m_Context.errorf("Texture %.*s has unsupported dimension for DSV: %s", int(debugName.size), debugName.data, dimension);
+                const StringView debugName = Utils::DebugNameToString(texture->desc.debugName);
+                const char* dimension = Utils::TextureDimensionToString(texture->desc.dimension);
+                texture->m_Context.errorf("Texture %.*s has unsupported dimension for DSV: %s", int(debugName.size), debugName.data, dimension);
                 return nullptr;
             }
             }
 
-            const HRESULT res = m_Context.device->CreateDepthStencilView(resource, &viewDesc, &dsvPtr);
+            const HRESULT res = texture->m_Context.device->CreateDepthStencilView(texture->resource, &viewDesc, &dsvPtr);
             if (FAILED(res))
             {
-                const StringView debugName = Utils::DebugNameToString(desc.debugName);
-                m_Context.errorf("CreateDepthStencilView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                const StringView debugName = Utils::DebugNameToString(texture->desc.debugName);
+                texture->m_Context.errorf("CreateDepthStencilView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             }
         }
         return dsvPtr;
     }
 
-    ID3D11UnorderedAccessView* Texture::getUAV(Format format, TextureSubresourceSet subresources, TextureDimension dimension)
+    ID3D11UnorderedAccessView* GetUAV(Texture* texture, Format format, TextureSubresourceSet subresources, TextureDimension dimension)
     {
         if (format == Format_UNKNOWN)
         {
-            format = desc.format;
+            format = texture->desc.format;
         }
 
         if (dimension == TextureDimension_Unknown)
         {
-            dimension = desc.dimension;
+            dimension = texture->desc.dimension;
         }
 
-        subresources = Resolve(subresources, desc, true);
+        subresources = Resolve(subresources, texture->desc, true);
 
-        D3D11::ComPtr<ID3D11UnorderedAccessView>& uavPtr = m_UnorderedAccessViews.Get(TextureBindingKey(subresources, format));
+        D3D11::ComPtr<ID3D11UnorderedAccessView>& uavPtr = ViewCacheGet(texture->m_UnorderedAccessViews, TextureBindingKey(subresources, format));
         if (uavPtr == nullptr)
         {
             D3D11_UNORDERED_ACCESS_VIEW_DESC viewDesc;
@@ -840,22 +841,22 @@ namespace RHI
             case TextureDimension_Texture3D:
                 viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE3D;
                 viewDesc.Texture3D.FirstWSlice = 0;
-                viewDesc.Texture3D.WSize = desc.depth;
+                viewDesc.Texture3D.WSize = texture->desc.depth;
                 viewDesc.Texture3D.MipSlice = subresources.baseMipLevel;
                 break;
             default: {
-                const StringView debugName = Utils::DebugNameToString(desc.debugName);
-                const char* dimension = Utils::TextureDimensionToString(desc.dimension);
-                m_Context.errorf("Texture %.*s has unsupported dimension for UAV: %s", int(debugName.size), debugName.data, dimension);
+                const StringView debugName = Utils::DebugNameToString(texture->desc.debugName);
+                const char* dimension = Utils::TextureDimensionToString(texture->desc.dimension);
+                texture->m_Context.errorf("Texture %.*s has unsupported dimension for UAV: %s", int(debugName.size), debugName.data, dimension);
                 return nullptr;
             }
             }
 
-            const HRESULT res = m_Context.device->CreateUnorderedAccessView(resource, &viewDesc, &uavPtr);
+            const HRESULT res = texture->m_Context.device->CreateUnorderedAccessView(texture->resource, &viewDesc, &uavPtr);
             if (FAILED(res))
             {
-                const StringView debugName = Utils::DebugNameToString(desc.debugName);
-                m_Context.errorf("CreateUnorderedAccessView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                const StringView debugName = Utils::DebugNameToString(texture->desc.debugName);
+                texture->m_Context.errorf("CreateUnorderedAccessView call failed for texture %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             }
         }
         return uavPtr;

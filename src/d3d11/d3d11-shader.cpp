@@ -297,7 +297,7 @@ namespace RHI
         break;
 
         default:
-            device->m_Context.error("Unsupported shaderType provided to createShader");
+            ContextError(device->m_Context, "Unsupported shaderType provided to createShader");
             return nullptr;
         }
 
@@ -318,13 +318,13 @@ namespace RHI
     {
         if (vertexShader == nullptr)
         {
-            device->m_Context.error("No vertex shader provided to createInputLayout");
+            ContextError(device->m_Context, "No vertex shader provided to createInputLayout");
             return nullptr;
         }
 
         if (vertexShader->desc.shaderType != ShaderType_Vertex)
         {
-            device->m_Context.error("A non-vertex shader provided to createInputLayout");
+            ContextError(device->m_Context, "A non-vertex shader provided to createInputLayout");
             return nullptr;
         }
 
