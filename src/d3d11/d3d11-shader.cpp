@@ -111,10 +111,10 @@ namespace RHI
 
             if (d.numCustomSemantics == 0)
             {
-                const HRESULT res = device->m_Context.device->CreateVertexShader(binary, binarySize, nullptr, &shader->VS);
+                const HRESULT res = device->context.device->CreateVertexShader(binary, binarySize, nullptr, &shader->VS);
                 if (FAILED(res))
                 {
-                    createShaderFailed("CreateVertexShader", res, d, device->m_Context);
+                    createShaderFailed("CreateVertexShader", res, d, device->context);
                     return nullptr;
                 }
             }
@@ -131,7 +131,7 @@ namespace RHI
                 Args.pCustomSemantics = nvapiSemantics;
                 Args.UseSpecificShaderExt = d.useSpecificShaderExt;
 
-                if (NvAPI_D3D11_CreateVertexShaderEx(device->m_Context.device, binary, binarySize, nullptr, &Args, &shader->VS) != NVAPI_OK)
+                if (NvAPI_D3D11_CreateVertexShaderEx(device->context.device, binary, binarySize, nullptr, &Args, &shader->VS) != NVAPI_OK)
                     return nullptr;
 #else
                 return nullptr;
@@ -143,10 +143,10 @@ namespace RHI
         {
             if (d.numCustomSemantics == 0)
             {
-                const HRESULT res = device->m_Context.device->CreateHullShader(binary, binarySize, nullptr, &shader->HS);
+                const HRESULT res = device->context.device->CreateHullShader(binary, binarySize, nullptr, &shader->HS);
                 if (FAILED(res))
                 {
-                    createShaderFailed("CreateHullShader", res, d, device->m_Context);
+                    createShaderFailed("CreateHullShader", res, d, device->context);
                     return nullptr;
                 }
             }
@@ -163,7 +163,7 @@ namespace RHI
                 Args.pCustomSemantics = nvapiSemantics;
                 Args.UseSpecificShaderExt = d.useSpecificShaderExt;
 
-                if (NvAPI_D3D11_CreateHullShaderEx(device->m_Context.device, binary, binarySize, nullptr, &Args, &shader->HS) != NVAPI_OK)
+                if (NvAPI_D3D11_CreateHullShaderEx(device->context.device, binary, binarySize, nullptr, &Args, &shader->HS) != NVAPI_OK)
                     return nullptr;
 #else
                 return nullptr;
@@ -175,10 +175,10 @@ namespace RHI
         {
             if (d.numCustomSemantics == 0)
             {
-                const HRESULT res = device->m_Context.device->CreateDomainShader(binary, binarySize, nullptr, &shader->DS);
+                const HRESULT res = device->context.device->CreateDomainShader(binary, binarySize, nullptr, &shader->DS);
                 if (FAILED(res))
                 {
-                    createShaderFailed("CreateDomainShader", res, d, device->m_Context);
+                    createShaderFailed("CreateDomainShader", res, d, device->context);
                     return nullptr;
                 }
             }
@@ -195,7 +195,7 @@ namespace RHI
                 Args.pCustomSemantics = nvapiSemantics;
                 Args.UseSpecificShaderExt = d.useSpecificShaderExt;
 
-                if (NvAPI_D3D11_CreateDomainShaderEx(device->m_Context.device, binary, binarySize, nullptr, &Args, &shader->DS) != NVAPI_OK)
+                if (NvAPI_D3D11_CreateDomainShaderEx(device->context.device, binary, binarySize, nullptr, &Args, &shader->DS) != NVAPI_OK)
                     return nullptr;
 #else
                 return nullptr;
@@ -207,10 +207,10 @@ namespace RHI
         {
             if (d.numCustomSemantics == 0 && uint32(d.fastGSFlags) == 0 && d.pCoordinateSwizzling == nullptr)
             {
-                const HRESULT res = device->m_Context.device->CreateGeometryShader(binary, binarySize, nullptr, &shader->GS);
+                const HRESULT res = device->context.device->CreateGeometryShader(binary, binarySize, nullptr, &shader->GS);
                 if (FAILED(res))
                 {
-                    createShaderFailed("CreateGeometryShader", res, d, device->m_Context);
+                    createShaderFailed("CreateGeometryShader", res, d, device->context);
                     return nullptr;
                 }
             }
@@ -233,7 +233,7 @@ namespace RHI
                 Args.DontUseViewportOrder = (d.fastGSFlags & FastGeometryShaderFlags::StrictApiOrder) != 0;
                 Args.UseSpecificShaderExt = d.useSpecificShaderExt;
 
-                if (NvAPI_D3D11_CreateGeometryShaderEx_2(device->m_Context.device, binary, binarySize, nullptr, &Args, &shader->GS) != NVAPI_OK)
+                if (NvAPI_D3D11_CreateGeometryShaderEx_2(device->context.device, binary, binarySize, nullptr, &Args, &shader->GS) != NVAPI_OK)
                     return nullptr;
 #else
                  return nullptr;
@@ -246,24 +246,24 @@ namespace RHI
             if (d.hlslExtensionsUAV >= 0)
             {
 #if NVRHI_D3D11_WITH_NVAPI
-                if (NvAPI_D3D11_SetNvShaderExtnSlot(device->m_Context.device, d.hlslExtensionsUAV) != NVAPI_OK)
+                if (NvAPI_D3D11_SetNvShaderExtnSlot(device->context.device, d.hlslExtensionsUAV) != NVAPI_OK)
                     return nullptr;
 #else
                 return nullptr;
 #endif
             }
 
-            const HRESULT res = device->m_Context.device->CreatePixelShader(binary, binarySize, nullptr, &shader->PS);
+            const HRESULT res = device->context.device->CreatePixelShader(binary, binarySize, nullptr, &shader->PS);
             if (FAILED(res))
             {
-                createShaderFailed("CreatePixelShader", res, d, device->m_Context);
+                createShaderFailed("CreatePixelShader", res, d, device->context);
                 return nullptr;
             }
 
 #if NVRHI_D3D11_WITH_NVAPI
             if (d.hlslExtensionsUAV >= 0)
             {
-                NvAPI_D3D11_SetNvShaderExtnSlot(device->m_Context.device, ~0u);
+                NvAPI_D3D11_SetNvShaderExtnSlot(device->context.device, ~0u);
             }
 #endif
         }
@@ -273,31 +273,31 @@ namespace RHI
             if (d.hlslExtensionsUAV >= 0)
             {
 #if NVRHI_D3D11_WITH_NVAPI
-                if (NvAPI_D3D11_SetNvShaderExtnSlot(device->m_Context.device, d.hlslExtensionsUAV) != NVAPI_OK)
+                if (NvAPI_D3D11_SetNvShaderExtnSlot(device->context.device, d.hlslExtensionsUAV) != NVAPI_OK)
                     return nullptr;
 #else
                 return nullptr;
 #endif
             }
 
-            const HRESULT res = device->m_Context.device->CreateComputeShader(binary, binarySize, nullptr, &shader->CS);
+            const HRESULT res = device->context.device->CreateComputeShader(binary, binarySize, nullptr, &shader->CS);
             if (FAILED(res))
             {
-                createShaderFailed("CreateComputeShader", res, d, device->m_Context);
+                createShaderFailed("CreateComputeShader", res, d, device->context);
                 return nullptr;
             }
 
 #if NVRHI_D3D11_WITH_NVAPI
             if (d.hlslExtensionsUAV >= 0)
             {
-                NvAPI_D3D11_SetNvShaderExtnSlot(device->m_Context.device, ~0u);
+                NvAPI_D3D11_SetNvShaderExtnSlot(device->context.device, ~0u);
             }
 #endif
         }
         break;
 
         default:
-            ContextError(device->m_Context, "Unsupported shaderType provided to createShader");
+            ContextError(device->context, "Unsupported shaderType provided to createShader");
             return nullptr;
         }
 
@@ -318,13 +318,13 @@ namespace RHI
     {
         if (vertexShader == nullptr)
         {
-            ContextError(device->m_Context, "No vertex shader provided to createInputLayout");
+            ContextError(device->context, "No vertex shader provided to createInputLayout");
             return nullptr;
         }
 
         if (vertexShader->desc.shaderType != ShaderType_Vertex)
         {
-            ContextError(device->m_Context, "A non-vertex shader provided to createInputLayout");
+            ContextError(device->context, "A non-vertex shader provided to createInputLayout");
             return nullptr;
         }
 
@@ -366,11 +366,11 @@ namespace RHI
             }
         }
 
-        const HRESULT res = device->m_Context.device->CreateInputLayout(elementDesc.data, uint32(elementDesc.size), vertexShader->bytecode.data, vertexShader->bytecode.count, &inputLayout->layout);
+        const HRESULT res = device->context.device->CreateInputLayout(elementDesc.data, uint32(elementDesc.size), vertexShader->bytecode.data, vertexShader->bytecode.count, &inputLayout->layout);
         if (FAILED(res))
         {
             const StringView debugName = Utils::DebugNameToString(vertexShader->desc.debugName);
-            ContextErrorf(device->m_Context, "CreateInputLayout call failed for shader %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            ContextErrorf(device->context, "CreateInputLayout call failed for shader %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         for(uint32 i = 0; i < attributeCount; i++)

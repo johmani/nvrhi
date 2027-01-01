@@ -227,13 +227,13 @@ namespace RHI
         D3D11::ComPtr<ID3D11Resource> resource;
         HANDLE sharedHandle = nullptr;
 
-        Texture(const D3D11::Context& context) : m_Context(context) { }
+        Texture(const D3D11::Context& context) : context(context) { }
 
-        const D3D11::Context& m_Context;
-        D3D11::ViewCache<TextureBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
-        D3D11::ViewCache<TextureBindingKey, ID3D11RenderTargetView> m_RenderTargetViews;
-        D3D11::ViewCache<TextureBindingKey, ID3D11DepthStencilView> m_DepthStencilViews;
-        D3D11::ViewCache<TextureBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
+        const D3D11::Context& context;
+        D3D11::ViewCache<TextureBindingKey, ID3D11ShaderResourceView> shaderResourceViews;
+        D3D11::ViewCache<TextureBindingKey, ID3D11RenderTargetView> renderTargetViews;
+        D3D11::ViewCache<TextureBindingKey, ID3D11DepthStencilView> depthStencilViews;
+        D3D11::ViewCache<TextureBindingKey, ID3D11UnorderedAccessView> unorderedAccessViews;
     };
 
     ID3D11ShaderResourceView* GetSRV(Texture* texture, Format format, TextureSubresourceSet subresources, TextureDimension dimension);
@@ -260,11 +260,11 @@ namespace RHI
         D3D11::ComPtr<ID3D11Buffer> resource;
         HANDLE sharedHandle = nullptr;
 
-        Buffer(const D3D11::Context& context) : m_Context(context) { }
+        Buffer(const D3D11::Context& context) : context(context) { }
 
-        const D3D11::Context& m_Context;
-        D3D11::ViewCache<BufferBindingKey, ID3D11ShaderResourceView> m_ShaderResourceViews;
-        D3D11::ViewCache<BufferBindingKey, ID3D11UnorderedAccessView> m_UnorderedAccessViews;
+        const D3D11::Context& context;
+        D3D11::ViewCache<BufferBindingKey, ID3D11ShaderResourceView> shaderResourceViews;
+        D3D11::ViewCache<BufferBindingKey, ID3D11UnorderedAccessView> unorderedAccessViews;
     };
 
     ID3D11ShaderResourceView* GetSRV(Buffer* buffer, Format format, BufferRange range, ResourceType type);
@@ -425,34 +425,34 @@ namespace RHI
         explicit CommandList(const D3D11::Context& context, Device* device, const CommandListParameters& params);
         ~CommandList();
 
-        const D3D11::Context& m_Context;
-        Device* m_Device; // weak reference - to avoid a cyclic reference between Device and its ImmediateCommandList
-        CommandListParameters m_Desc;
+        const D3D11::Context& context;
+        Device* device; // weak reference - to avoid a cyclic reference between Device and its ImmediateCommandList
+        CommandListParameters desc;
 
-        D3D11::ComPtr<ID3DUserDefinedAnnotation> m_UserDefinedAnnotation;
+        D3D11::ComPtr<ID3DUserDefinedAnnotation> userDefinedAnnotation;
 
-        int m_NumUAVOverlapCommands = 0;
+        int numUAVOverlapCommands = 0;
 
         // State cache.
         // Use strong references (handles) instead of just a copy of GraphicsState etc.
         // If user code creates some object, draws using it, and releases it, a weak pointer would become invalid.
         // Using strong references in all state objects would solve this problem, but it means there will be an extra AddRef/Release cost everywhere.
 
-        GraphicsPipelineHandle m_CurrentGraphicsPipeline;
-        FramebufferHandle m_CurrentFramebuffer;
-        ViewportState m_CurrentViewports{};
-        StaticArray<BindingSetHandle, c_MaxBindingLayouts> m_CurrentBindings;
-        StaticArray<VertexBufferBinding, c_MaxVertexAttributes> m_CurrentVertexBufferBindings;
-        IndexBufferBinding m_CurrentIndexBufferBinding{};
-        StaticArray<BufferHandle, c_MaxVertexAttributes> m_CurrentVertexBuffers;
-        BufferHandle m_CurrentIndexBuffer;
-        ComputePipelineHandle m_CurrentComputePipeline;
-        SinglePassStereoState m_CurrentSinglePassStereoState{};
-        BufferHandle m_CurrentIndirectBuffer;
-        Color m_CurrentBlendConstantColor{};
-        uint8 m_CurrentStencilRefValue = 0;
-        bool m_CurrentGraphicsStateValid = false;
-        bool m_CurrentComputeStateValid = false;
+        GraphicsPipelineHandle currentGraphicsPipeline;
+        FramebufferHandle currentFramebuffer;
+        ViewportState currentViewports{};
+        StaticArray<BindingSetHandle, c_MaxBindingLayouts> currentBindings;
+        StaticArray<VertexBufferBinding, c_MaxVertexAttributes> currentVertexBufferBindings;
+        IndexBufferBinding currentIndexBufferBinding{};
+        StaticArray<BufferHandle, c_MaxVertexAttributes> currentVertexBuffers;
+        BufferHandle currentIndexBuffer;
+        ComputePipelineHandle currentComputePipeline;
+        SinglePassStereoState currentSinglePassStereoState{};
+        BufferHandle currentIndirectBuffer;
+        Color currentBlendConstantColor{};
+        uint8 currentStencilRefValue = 0;
+        bool currentGraphicsStateValid = false;
+        bool currentComputeStateValid = false;
     };
 
     void EnterUAVOverlapSection(CommandList* commandList);
@@ -484,18 +484,18 @@ namespace RHI
         explicit Device(const D3D11::DeviceDesc& desc);
         ~Device();
 
-        D3D11::Context m_Context;
-        EventQueryHandle m_WaitForIdleQuery;
-        CommandListHandle m_ImmediateCommandList;
+        D3D11::Context context;
+        EventQueryHandle waitForIdleQuery;
+        CommandListHandle immediateCommandList;
 
-        Arena* m_CacheArena = nullptr; // nodes of the state caches
-        Map<size_t, ID3D11BlendState*> m_BlendStates; // one reference each, released by ~Device
-        Map<size_t, ID3D11DepthStencilState*> m_DepthStencilStates; // one reference each, released by ~Device
-        Map<size_t, ID3D11RasterizerState*> m_RasterizerStates; // one reference each, released by ~Device
+        Arena* cacheArena = nullptr; // nodes of the state caches
+        Map<size_t, ID3D11BlendState*> blendStates; // one reference each, released by ~Device
+        Map<size_t, ID3D11DepthStencilState*> depthStencilStates; // one reference each, released by ~Device
+        Map<size_t, ID3D11RasterizerState*> rasterizerStates; // one reference each, released by ~Device
 
-        bool m_SinglePassStereoSupported = false;
-        bool m_HlslExtensionsSupported = false;
-        bool m_FastGeometryShaderSupported = false;
+        bool singlePassStereoSupported = false;
+        bool hlslExtensionsSupported = false;
+        bool fastGeometryShaderSupported = false;
     };
 
     TextureHandle CreateStagingBackingTexture(const Device* device, const TextureDesc& d, CpuAccessMode cpuAccess);

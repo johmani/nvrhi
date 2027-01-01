@@ -54,7 +54,7 @@ EventQueryHandle CreateEventQuery(Device* device)
     queryDesc.Query = D3D11_QUERY_EVENT;
     queryDesc.MiscFlags = 0;
 
-    if (!checkedCreateQuery(queryDesc, "EventQuery", device->m_Context, &ret->query))
+    if (!checkedCreateQuery(queryDesc, "EventQuery", device->context, &ret->query))
     {
         delete ret;
         return nullptr;
@@ -67,7 +67,7 @@ void SetEventQuery(Device* device, EventQuery* query, CommandQueue queue)
 {
     (void)queue;
 
-    device->m_Context.immediateContext->End(query->query.Get());
+    device->context.immediateContext->End(query->query.Get());
 }
 
 bool PollEventQuery(Device* device, EventQuery* query)
@@ -77,7 +77,7 @@ bool PollEventQuery(Device* device, EventQuery* query)
         return true;
     }
 
-    const HRESULT hr = device->m_Context.immediateContext->GetData(query->query.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+    const HRESULT hr = device->context.immediateContext->GetData(query->query.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
 
     if (SUCCEEDED(hr))
     {
@@ -98,7 +98,7 @@ void WaitEventQuery(Device* device, EventQuery* query)
     HRESULT hr;
 
     do {
-        hr = device->m_Context.immediateContext->GetData(query->query.Get(), nullptr, 0, 0);
+        hr = device->context.immediateContext->GetData(query->query.Get(), nullptr, 0, 0);
     } while (hr == S_FALSE);
 
     ASSERT(SUCCEEDED(hr));
@@ -118,7 +118,7 @@ TimerQueryHandle CreateTimerQuery(Device* device)
     queryDesc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
     queryDesc.MiscFlags = 0;
 
-    if (!checkedCreateQuery(queryDesc, "TimerQuery Disjoint", device->m_Context, &ret->disjoint))
+    if (!checkedCreateQuery(queryDesc, "TimerQuery Disjoint", device->context, &ret->disjoint))
     {
         delete ret;
         return nullptr;
@@ -127,13 +127,13 @@ TimerQueryHandle CreateTimerQuery(Device* device)
     queryDesc.Query = D3D11_QUERY_TIMESTAMP;
     queryDesc.MiscFlags = 0;
 
-    if (!checkedCreateQuery(queryDesc, "TimerQuery Start", device->m_Context, &ret->start))
+    if (!checkedCreateQuery(queryDesc, "TimerQuery Start", device->context, &ret->start))
     {
         delete ret;
         return nullptr;
     }
 
-    if (!checkedCreateQuery(queryDesc, "TimerQuery End", device->m_Context, &ret->end))
+    if (!checkedCreateQuery(queryDesc, "TimerQuery End", device->context, &ret->end))
     {
         delete ret;
         return nullptr;
@@ -145,15 +145,15 @@ TimerQueryHandle CreateTimerQuery(Device* device)
 void BeginTimerQuery(CommandList* commandList, TimerQuery* query)
 {
     ASSERT(!query->resolved);
-    commandList->m_Context.immediateContext->Begin(query->disjoint.Get());
-    commandList->m_Context.immediateContext->End(query->start.Get());
+    commandList->context.immediateContext->Begin(query->disjoint.Get());
+    commandList->context.immediateContext->End(query->start.Get());
 }
 
 void EndTimerQuery(CommandList* commandList, TimerQuery* query)
 {
     ASSERT(!query->resolved);
-    commandList->m_Context.immediateContext->End(query->end.Get());
-    commandList->m_Context.immediateContext->End(query->disjoint.Get());
+    commandList->context.immediateContext->End(query->end.Get());
+    commandList->context.immediateContext->End(query->disjoint.Get());
 }
 
 bool PollTimerQuery(Device* device, TimerQuery* query)
@@ -163,7 +163,7 @@ bool PollTimerQuery(Device* device, TimerQuery* query)
         return true;
     }
 
-    const HRESULT hr = device->m_Context.immediateContext->GetData(query->disjoint.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+    const HRESULT hr = device->context.immediateContext->GetData(query->disjoint.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
 
     if (SUCCEEDED(hr))
     {
@@ -184,7 +184,7 @@ float GetTimerQueryTime(Device* device, TimerQuery* query)
         D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjointData;
 
         do {
-            hr = device->m_Context.immediateContext->GetData(query->disjoint.Get(), &disjointData, sizeof(disjointData), 0);
+            hr = device->context.immediateContext->GetData(query->disjoint.Get(), &disjointData, sizeof(disjointData), 0);
         } while (hr == S_FALSE);
         ASSERT(SUCCEEDED(hr));
 
@@ -197,12 +197,12 @@ float GetTimerQueryTime(Device* device, TimerQuery* query)
         } else {
             UINT64 startTime = 0, endTime = 0;
             do {
-                hr = device->m_Context.immediateContext->GetData(query->start.Get(), &startTime, sizeof(startTime), 0);
+                hr = device->context.immediateContext->GetData(query->start.Get(), &startTime, sizeof(startTime), 0);
             } while (hr == S_FALSE);
             ASSERT(SUCCEEDED(hr));
 
             do {
-                hr = device->m_Context.immediateContext->GetData(query->end.Get(), &endTime, sizeof(endTime), 0);
+                hr = device->context.immediateContext->GetData(query->end.Get(), &endTime, sizeof(endTime), 0);
             } while (hr == S_FALSE);
             ASSERT(SUCCEEDED(hr));
 

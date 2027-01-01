@@ -29,11 +29,11 @@
 namespace RHI
 {
     CommandList::CommandList(const D3D11::Context& context, Device* device, const CommandListParameters& params)
-        : m_Context(context)
-        , m_Device(device)
-        , m_Desc(params)
+        : context(context)
+        , device(device)
+        , desc(params)
     {
-        m_Context.immediateContext->QueryInterface(IID_PPV_ARGS(&m_UserDefinedAnnotation));
+        context.immediateContext->QueryInterface(IID_PPV_ARGS(&userDefinedAnnotation));
     }
 
     CommandList::~CommandList()
@@ -45,7 +45,7 @@ namespace RHI
         switch (objectType)
         {
         case ObjectTypes::c_D3D11_DeviceContext:
-            return Object(object->m_Context.immediateContext);
+            return Object(object->context.immediateContext);
         default:
             return nullptr;
         }
@@ -58,7 +58,7 @@ namespace RHI
 
     void Close(CommandList* commandList)
     {
-        while (commandList->m_NumUAVOverlapCommands > 0)
+        while (commandList->numUAVOverlapCommands > 0)
             LeaveUAVOverlapSection(commandList);
 
         ClearState(commandList);
@@ -66,27 +66,27 @@ namespace RHI
 
     void ClearState(CommandList* commandList)
     {
-        commandList->m_Context.immediateContext->ClearState();
+        commandList->context.immediateContext->ClearState();
 
 #if NVRHI_D3D11_WITH_NVAPI
-        if (commandList->m_CurrentGraphicsStateValid && commandList->m_CurrentSinglePassStereoState.enabled)
+        if (commandList->currentGraphicsStateValid && commandList->currentSinglePassStereoState.enabled)
         {
-            NvAPI_D3D_SetSinglePassStereoMode(commandList->m_Context.immediateContext, 1, 0, 0);
+            NvAPI_D3D_SetSinglePassStereoMode(commandList->context.immediateContext, 1, 0, 0);
         }
 #endif
 
-        commandList->m_CurrentGraphicsStateValid = false;
-        commandList->m_CurrentComputeStateValid = false;
+        commandList->currentGraphicsStateValid = false;
+        commandList->currentComputeStateValid = false;
 
         // Release the strong references to pipeline objects
-        commandList->m_CurrentGraphicsPipeline = nullptr;
-        commandList->m_CurrentFramebuffer = nullptr;
-        ArrayResize(commandList->m_CurrentBindings, 0);
-        ArrayResize(commandList->m_CurrentVertexBuffers, 0);
-        commandList->m_CurrentIndexBuffer = nullptr;
-        commandList->m_CurrentComputePipeline = nullptr;
-        commandList->m_CurrentIndirectBuffer = nullptr;
-        commandList->m_CurrentBlendConstantColor = Color{};
+        commandList->currentGraphicsPipeline = nullptr;
+        commandList->currentFramebuffer = nullptr;
+        ArrayResize(commandList->currentBindings, 0);
+        ArrayResize(commandList->currentVertexBuffers, 0);
+        commandList->currentIndexBuffer = nullptr;
+        commandList->currentComputePipeline = nullptr;
+        commandList->currentIndirectBuffer = nullptr;
+        commandList->currentBlendConstantColor = Color{};
     }
 
     void SetEnableUavBarriersForTexture(CommandList* commandList, Texture* texture, bool enableBarriers)
@@ -112,39 +112,39 @@ namespace RHI
     void EnterUAVOverlapSection(CommandList* commandList)
     {
 #if NVRHI_D3D11_WITH_NVAPI
-        if (commandList->m_NumUAVOverlapCommands == 0)
-            NvAPI_D3D11_BeginUAVOverlap(commandList->m_Context.immediateContext);
+        if (commandList->numUAVOverlapCommands == 0)
+            NvAPI_D3D11_BeginUAVOverlap(commandList->context.immediateContext);
 #endif
 
-        commandList->m_NumUAVOverlapCommands += 1;
+        commandList->numUAVOverlapCommands += 1;
     }
 
     void LeaveUAVOverlapSection(CommandList* commandList)
     {
 #if NVRHI_D3D11_WITH_NVAPI
-        if (commandList->m_NumUAVOverlapCommands == 1)
-            NvAPI_D3D11_EndUAVOverlap(commandList->m_Context.immediateContext);
+        if (commandList->numUAVOverlapCommands == 1)
+            NvAPI_D3D11_EndUAVOverlap(commandList->context.immediateContext);
 #endif
 
-        commandList->m_NumUAVOverlapCommands = max(0, commandList->m_NumUAVOverlapCommands - 1);
+        commandList->numUAVOverlapCommands = max(0, commandList->numUAVOverlapCommands - 1);
     }
 
     void BeginMarker(CommandList* commandList, const char* name)
     {
-        if (commandList->m_UserDefinedAnnotation)
+        if (commandList->userDefinedAnnotation)
         {
             wchar_t bufW[1024] = {};
             MultiByteToWideChar(CP_UTF8, 0, name, -1, bufW, ARRAYSIZE(bufW) - 1);
 
-            commandList->m_UserDefinedAnnotation->BeginEvent(bufW);
+            commandList->userDefinedAnnotation->BeginEvent(bufW);
         }
     }
 
     void EndMarker(CommandList* commandList)
     {
-        if (commandList->m_UserDefinedAnnotation)
+        if (commandList->userDefinedAnnotation)
         {
-            commandList->m_UserDefinedAnnotation->EndEvent();
+            commandList->userDefinedAnnotation->EndEvent();
         }
     }
     
@@ -157,8 +157,8 @@ namespace RHI
 
         memcpy(g_PushConstantPaddingBuffer, data, byteSize);
 
-        commandList->m_Context.immediateContext->UpdateSubresource(
-            commandList->m_Context.pushConstantBuffer, 0, nullptr, 
+        commandList->context.immediateContext->UpdateSubresource(
+            commandList->context.pushConstantBuffer, 0, nullptr, 
             g_PushConstantPaddingBuffer, 0, 0);
     }
 
@@ -244,8 +244,8 @@ namespace RHI
     void CommitBarriers(CommandList*) { }
     ResourceStates GetTextureSubresourceState(CommandList*, Texture*, ArraySlice, MipLevel) { return ResourceStates_Common; }
     ResourceStates GetBufferState(CommandList*, Buffer*) { return ResourceStates_Common; }
-    Device* GetDevice(CommandList* commandList) { return commandList->m_Device; }
-    const CommandListParameters& GetDesc(CommandList* commandList) { return commandList->m_Desc; }
+    Device* GetDevice(CommandList* commandList) { return commandList->device; }
+    const CommandListParameters& GetDesc(CommandList* commandList) { return commandList->desc; }
     CommandListMemoryUsage GetInternalMemoryUsage(CommandList*) { return CommandListMemoryUsage(); }
 } // namespace nvrhi
 

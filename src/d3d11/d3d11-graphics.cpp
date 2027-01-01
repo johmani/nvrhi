@@ -54,9 +54,9 @@ namespace RHI
     {
         const RenderState& renderState = desc.renderState;
 
-        if (desc.renderState.singlePassStereo.enabled && !device->m_SinglePassStereoSupported)
+        if (desc.renderState.singlePassStereo.enabled && !device->singlePassStereoSupported)
         {
-            ContextError(device->m_Context, "Single-pass stereo is not supported by this device");
+            ContextError(device->context, "Single-pass stereo is not supported by this device");
             return nullptr;
         }
 
@@ -113,16 +113,16 @@ namespace RHI
 
     void BindGraphicsPipeline(const CommandList* commandList, const GraphicsPipeline* pso)
     {
-        commandList->m_Context.immediateContext->IASetPrimitiveTopology(pso->primitiveTopology);
-        commandList->m_Context.immediateContext->IASetInputLayout(pso->inputLayout ? pso->inputLayout->layout : nullptr);
+        commandList->context.immediateContext->IASetPrimitiveTopology(pso->primitiveTopology);
+        commandList->context.immediateContext->IASetInputLayout(pso->inputLayout ? pso->inputLayout->layout : nullptr);
 
-        commandList->m_Context.immediateContext->RSSetState(pso->pRS);
+        commandList->context.immediateContext->RSSetState(pso->pRS);
 
-        commandList->m_Context.immediateContext->VSSetShader(pso->pVS, nullptr, 0);
-        commandList->m_Context.immediateContext->HSSetShader(pso->pHS, nullptr, 0);
-        commandList->m_Context.immediateContext->DSSetShader(pso->pDS, nullptr, 0);
-        commandList->m_Context.immediateContext->GSSetShader(pso->pGS, nullptr, 0);
-        commandList->m_Context.immediateContext->PSSetShader(pso->pPS, nullptr, 0);
+        commandList->context.immediateContext->VSSetShader(pso->pVS, nullptr, 0);
+        commandList->context.immediateContext->HSSetShader(pso->pHS, nullptr, 0);
+        commandList->context.immediateContext->DSSetShader(pso->pDS, nullptr, 0);
+        commandList->context.immediateContext->GSSetShader(pso->pGS, nullptr, 0);
+        commandList->context.immediateContext->PSSetShader(pso->pPS, nullptr, 0);
     }
 
     static D3D11::DX11_ViewportState convertViewportState(const ViewportState& vpState)
@@ -157,7 +157,7 @@ namespace RHI
         GraphicsPipeline* pipeline = state.pipeline;
         Framebuffer* framebuffer = state.framebuffer;
 
-        if (commandList->m_CurrentComputeStateValid)
+        if (commandList->currentComputeStateValid)
         {
             // If the previous operation has been a Dispatch call, there is a possibility of RT/UAV/SRV hazards.
             // Unbind everything to be sure, and to avoid checking the binding sets against each other. 
@@ -166,29 +166,29 @@ namespace RHI
             ClearState(commandList);
         }
 
-        const bool updateFramebuffer = !commandList->m_CurrentGraphicsStateValid || commandList->m_CurrentFramebuffer != state.framebuffer;
-        const bool updatePipeline = !commandList->m_CurrentGraphicsStateValid || commandList->m_CurrentGraphicsPipeline != state.pipeline;
-        const bool updateBindings = updateFramebuffer || ArraysAreDifferent(commandList->m_CurrentBindings, state.bindings);
+        const bool updateFramebuffer = !commandList->currentGraphicsStateValid || commandList->currentFramebuffer != state.framebuffer;
+        const bool updatePipeline = !commandList->currentGraphicsStateValid || commandList->currentGraphicsPipeline != state.pipeline;
+        const bool updateBindings = updateFramebuffer || ArraysAreDifferent(commandList->currentBindings, state.bindings);
 
-        const bool updateViewports = !commandList->m_CurrentGraphicsStateValid ||
-            ArraysAreDifferent(commandList->m_CurrentViewports.viewports, state.viewport.viewports) ||
-            ArraysAreDifferent(commandList->m_CurrentViewports.scissorRects, state.viewport.scissorRects);
+        const bool updateViewports = !commandList->currentGraphicsStateValid ||
+            ArraysAreDifferent(commandList->currentViewports.viewports, state.viewport.viewports) ||
+            ArraysAreDifferent(commandList->currentViewports.scissorRects, state.viewport.scissorRects);
 
-        const bool updateBlendState = !commandList->m_CurrentGraphicsStateValid || 
-            (pipeline->requiresBlendFactor && state.blendConstantColor != commandList->m_CurrentBlendConstantColor);
-        const bool updateStencilRef = !commandList->m_CurrentGraphicsStateValid ||
-            (pipeline->desc.renderState.depthStencilState.dynamicStencilRef && state.dynamicStencilRefValue != commandList->m_CurrentStencilRefValue);
+        const bool updateBlendState = !commandList->currentGraphicsStateValid || 
+            (pipeline->requiresBlendFactor && state.blendConstantColor != commandList->currentBlendConstantColor);
+        const bool updateStencilRef = !commandList->currentGraphicsStateValid ||
+            (pipeline->desc.renderState.depthStencilState.dynamicStencilRef && state.dynamicStencilRefValue != commandList->currentStencilRefValue);
             
-        const bool updateIndexBuffer = !commandList->m_CurrentGraphicsStateValid || commandList->m_CurrentIndexBufferBinding != state.indexBuffer;
-        const bool updateVertexBuffers = !commandList->m_CurrentGraphicsStateValid || ArraysAreDifferent(commandList->m_CurrentVertexBufferBindings, state.vertexBuffers);
+        const bool updateIndexBuffer = !commandList->currentGraphicsStateValid || commandList->currentIndexBufferBinding != state.indexBuffer;
+        const bool updateVertexBuffers = !commandList->currentGraphicsStateValid || ArraysAreDifferent(commandList->currentVertexBufferBindings, state.vertexBuffers);
 
         BindingSetVector setsToBind;
         if (updateBindings)
         {
-            PrepareToBindGraphicsResourceSets(commandList, state.bindings, commandList->m_CurrentGraphicsStateValid ? &commandList->m_CurrentBindings : nullptr, commandList->m_CurrentGraphicsPipeline, state.pipeline, updateFramebuffer, setsToBind);
+            PrepareToBindGraphicsResourceSets(commandList, state.bindings, commandList->currentGraphicsStateValid ? &commandList->currentBindings : nullptr, commandList->currentGraphicsPipeline, state.pipeline, updateFramebuffer, setsToBind);
         }
 
-        if (updateFramebuffer || commandList->m_CurrentGraphicsPipeline->pixelShaderHasUAVs != pipeline->pixelShaderHasUAVs)
+        if (updateFramebuffer || commandList->currentGraphicsPipeline->pixelShaderHasUAVs != pipeline->pixelShaderHasUAVs)
         {
             StaticArray<ID3D11RenderTargetView*, c_MaxRenderTargets> RTVs;
 
@@ -198,14 +198,14 @@ namespace RHI
 
             if (pipeline->pixelShaderHasUAVs)
             {
-                commandList->m_Context.immediateContext->OMSetRenderTargetsAndUnorderedAccessViews(
+                commandList->context.immediateContext->OMSetRenderTargetsAndUnorderedAccessViews(
                     UINT(RTVs.size), RTVs.data,
                     framebuffer->DSV,
                     D3D11_KEEP_UNORDERED_ACCESS_VIEWS, 0, nullptr, nullptr);
             }
             else
             {
-                commandList->m_Context.immediateContext->OMSetRenderTargets(
+                commandList->context.immediateContext->OMSetRenderTargets(
                     UINT(RTVs.size),RTVs.data,
                     framebuffer->DSV);
             }
@@ -218,16 +218,16 @@ namespace RHI
 
         if (updatePipeline || updateStencilRef)
         {
-            commandList->m_CurrentStencilRefValue = pipeline->desc.renderState.depthStencilState.dynamicStencilRef
+            commandList->currentStencilRefValue = pipeline->desc.renderState.depthStencilState.dynamicStencilRef
                 ? state.dynamicStencilRefValue
                 : pipeline->desc.renderState.depthStencilState.stencilRefValue;
-            commandList->m_Context.immediateContext->OMSetDepthStencilState(pipeline->pDepthStencilState, commandList->m_CurrentStencilRefValue);
+            commandList->context.immediateContext->OMSetDepthStencilState(pipeline->pDepthStencilState, commandList->currentStencilRefValue);
         }
 
         if (updatePipeline || updateBlendState)
         {
             float blendFactor[4]{ state.blendConstantColor.r, state.blendConstantColor.g, state.blendConstantColor.b, state.blendConstantColor.a };
-            commandList->m_Context.immediateContext->OMSetBlendState(pipeline->pBlendState, blendFactor, D3D11_DEFAULT_SAMPLE_MASK);
+            commandList->context.immediateContext->OMSetBlendState(pipeline->pBlendState, blendFactor, D3D11_DEFAULT_SAMPLE_MASK);
         }
 
         if (updateBindings)
@@ -254,7 +254,7 @@ namespace RHI
                 }
 
                 if(minUAVSlot <= maxUAVSlot)
-                    commandList->m_Context.immediateContext->OMSetRenderTargetsAndUnorderedAccessViews(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL, nullptr, nullptr, minUAVSlot, maxUAVSlot - minUAVSlot + 1, UAVs + minUAVSlot, initialCounts);
+                    commandList->context.immediateContext->OMSetRenderTargetsAndUnorderedAccessViews(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL, nullptr, nullptr, minUAVSlot, maxUAVSlot - minUAVSlot + 1, UAVs + minUAVSlot, initialCounts);
             }
         }
 
@@ -264,30 +264,30 @@ namespace RHI
 
             if (vpState.numViewports)
             {
-                commandList->m_Context.immediateContext->RSSetViewports(vpState.numViewports, vpState.viewports);
+                commandList->context.immediateContext->RSSetViewports(vpState.numViewports, vpState.viewports);
             }
 
             if (vpState.numScissorRects)
             {
-                commandList->m_Context.immediateContext->RSSetScissorRects(vpState.numScissorRects, vpState.scissorRects);
+                commandList->context.immediateContext->RSSetScissorRects(vpState.numScissorRects, vpState.scissorRects);
             }
         }
 
 #if NVRHI_D3D11_WITH_NVAPI
-        bool updateSPS = commandList->m_CurrentSinglePassStereoState != pipeline->desc.renderState.singlePassStereo;
+        bool updateSPS = commandList->currentSinglePassStereoState != pipeline->desc.renderState.singlePassStereo;
 
         if (updateSPS)
         {
             const SinglePassStereoState& spsState = pipeline->desc.renderState.singlePassStereo;
 
-            NvAPI_Status Status = NvAPI_D3D_SetSinglePassStereoMode(commandList->m_Context.immediateContext, spsState.enabled ? 2 : 1, spsState.renderTargetIndexOffset, spsState.independentViewportMask);
+            NvAPI_Status Status = NvAPI_D3D_SetSinglePassStereoMode(commandList->context.immediateContext, spsState.enabled ? 2 : 1, spsState.renderTargetIndexOffset, spsState.independentViewportMask);
 
             if (Status != NVAPI_OK)
             {
-                ContextError(commandList->m_Context, "NvAPI_D3D_SetSinglePassStereoMode call failed");
+                ContextError(commandList->context, "NvAPI_D3D_SetSinglePassStereoMode call failed");
             }
 
-            commandList->m_CurrentSinglePassStereoState = spsState;
+            commandList->currentSinglePassStereoState = spsState;
         }
 #endif
 
@@ -315,16 +315,16 @@ namespace RHI
                 maxVbIndex = max(maxVbIndex, binding.slot);
             }
 
-            if (commandList->m_CurrentGraphicsStateValid)
+            if (commandList->currentGraphicsStateValid)
             {
-                for (const VertexBufferBinding& binding : commandList->m_CurrentVertexBufferBindings)
+                for (const VertexBufferBinding& binding : commandList->currentVertexBufferBindings)
                 {
                     if (binding.slot < c_MaxVertexAttributes)
                         maxVbIndex = max(maxVbIndex, binding.slot);
                 }
             }
 
-            commandList->m_Context.immediateContext->IASetVertexBuffers(0, maxVbIndex + 1,
+            commandList->context.immediateContext->IASetVertexBuffers(0, maxVbIndex + 1,
                 pVertexBuffers,
                 pVertexBufferStrides,
                 pVertexBufferOffsets);
@@ -334,64 +334,64 @@ namespace RHI
         {
             if (state.indexBuffer.buffer)
             {
-                commandList->m_Context.immediateContext->IASetIndexBuffer(state.indexBuffer.buffer->resource,
+                commandList->context.immediateContext->IASetIndexBuffer(state.indexBuffer.buffer->resource,
                     getDxgiFormatMapping(state.indexBuffer.format).srvFormat,
                     state.indexBuffer.offset);
             }
             else
             {
-                commandList->m_Context.immediateContext->IASetIndexBuffer(nullptr, DXGI_FORMAT_UNKNOWN, 0);
+                commandList->context.immediateContext->IASetIndexBuffer(nullptr, DXGI_FORMAT_UNKNOWN, 0);
             }
         }
 
-        commandList->m_CurrentIndirectBuffer = state.indirectParams;
+        commandList->currentIndirectBuffer = state.indirectParams;
 
-        commandList->m_CurrentGraphicsStateValid = true;
+        commandList->currentGraphicsStateValid = true;
         if (updatePipeline || updateFramebuffer || updateBindings || updateViewports || updateVertexBuffers || updateIndexBuffer || updateBlendState)
         {
-            commandList->m_CurrentGraphicsPipeline = state.pipeline;
-            commandList->m_CurrentFramebuffer = state.framebuffer;
-            commandList->m_CurrentViewports = state.viewport;
-            commandList->m_CurrentBlendConstantColor = state.blendConstantColor;
+            commandList->currentGraphicsPipeline = state.pipeline;
+            commandList->currentFramebuffer = state.framebuffer;
+            commandList->currentViewports = state.viewport;
+            commandList->currentBlendConstantColor = state.blendConstantColor;
 
-            ArrayResize(commandList->m_CurrentBindings, state.bindings.size);
+            ArrayResize(commandList->currentBindings, state.bindings.size);
             for(size_t i = 0; i < state.bindings.size; i++)
             {
-                commandList->m_CurrentBindings[i] = state.bindings[i];
+                commandList->currentBindings[i] = state.bindings[i];
             }
 
-            commandList->m_CurrentVertexBufferBindings = state.vertexBuffers;
-            commandList->m_CurrentIndexBufferBinding = state.indexBuffer;
+            commandList->currentVertexBufferBindings = state.vertexBuffers;
+            commandList->currentIndexBufferBinding = state.indexBuffer;
 
-            ArrayResize(commandList->m_CurrentVertexBuffers, state.vertexBuffers.size);
+            ArrayResize(commandList->currentVertexBuffers, state.vertexBuffers.size);
             for (size_t i = 0; i < state.vertexBuffers.size; i++)
             {
-                commandList->m_CurrentVertexBuffers[i] = state.vertexBuffers[i].buffer;
+                commandList->currentVertexBuffers[i] = state.vertexBuffers[i].buffer;
             }
-            commandList->m_CurrentIndexBuffer = state.indexBuffer.buffer;
+            commandList->currentIndexBuffer = state.indexBuffer.buffer;
         }
     }
 
     void Draw(CommandList* commandList, const DrawArguments& args)
     {
-        commandList->m_Context.immediateContext->DrawInstanced(args.vertexCount, args.instanceCount, args.startVertexLocation, args.startInstanceLocation);
+        commandList->context.immediateContext->DrawInstanced(args.vertexCount, args.instanceCount, args.startVertexLocation, args.startInstanceLocation);
     }
 
     void DrawIndexed(CommandList* commandList, const DrawArguments& args)
     {
-        commandList->m_Context.immediateContext->DrawIndexedInstanced(args.vertexCount, args.instanceCount, args.startIndexLocation, args.startVertexLocation, args.startInstanceLocation);
+        commandList->context.immediateContext->DrawIndexedInstanced(args.vertexCount, args.instanceCount, args.startIndexLocation, args.startVertexLocation, args.startInstanceLocation);
     }
 
     void DrawIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount)
     {
-        Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
+        Buffer* indirectParams = commandList->currentIndirectBuffer.Get();
         
         if (indirectParams) // validation layer will issue an error otherwise
         {
             // Simulate multi-command D3D12 ExecuteIndirect or Vulkan vkCmdDrawIndirect with a loop
             for (uint32 drawIndex = 0; drawIndex < drawCount; ++drawIndex)
             {
-                commandList->m_Context.immediateContext->DrawInstancedIndirect(indirectParams->resource, offsetBytes);
+                commandList->context.immediateContext->DrawInstancedIndirect(indirectParams->resource, offsetBytes);
                 offsetBytes += sizeof(DrawIndirectArguments);
             }
         }
@@ -399,14 +399,14 @@ namespace RHI
 
     void DrawIndexedIndirect(CommandList* commandList, uint32 offsetBytes, uint32 drawCount)
     {
-        Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
+        Buffer* indirectParams = commandList->currentIndirectBuffer.Get();
 
         if (indirectParams)
         {
             // Simulate multi-command D3D12 ExecuteIndirect or Vulkan vkCmdDrawIndirect with a loop
             for (uint32 drawIndex = 0; drawIndex < drawCount; ++drawIndex)
             {
-                commandList->m_Context.immediateContext->DrawIndexedInstancedIndirect(indirectParams->resource, offsetBytes);
+                commandList->context.immediateContext->DrawIndexedInstancedIndirect(indirectParams->resource, offsetBytes);
                 offsetBytes += sizeof(DrawIndexedIndirectArguments);
             }
         }
@@ -436,7 +436,7 @@ namespace RHI
             HashCombine(hash, target.colorWriteMask);
         }
 
-        ID3D11BlendState** cached = MapFind(device->m_BlendStates, hash);
+        ID3D11BlendState** cached = MapFind(device->blendStates, hash);
         if (cached)
             return *cached;
 
@@ -462,14 +462,14 @@ namespace RHI
             dst.RenderTargetWriteMask = (UINT8)src.colorWriteMask;
         }
 
-        const HRESULT res = device->m_Context.device->CreateBlendState(&desc11New, &d3dBlendState);
+        const HRESULT res = device->context.device->CreateBlendState(&desc11New, &d3dBlendState);
         if (FAILED(res))
         {
-            ContextErrorf(device->m_Context, "CreateBlendState call failed, HRESULT = 0x%08x", (unsigned)res);
+            ContextErrorf(device->context, "CreateBlendState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
-        MapSet(device->m_CacheArena, device->m_BlendStates, hash, d3dBlendState);
+        MapSet(device->cacheArena, device->blendStates, hash, d3dBlendState);
         return d3dBlendState;
     }
 
@@ -491,7 +491,7 @@ namespace RHI
         HashCombine(hash, depthState.backFaceStencil.passOp);
         HashCombine(hash, depthState.backFaceStencil.stencilFunc);
         
-        ID3D11DepthStencilState** cached = MapFind(device->m_DepthStencilStates, hash);
+        ID3D11DepthStencilState** cached = MapFind(device->depthStencilStates, hash);
         if (cached)
             return *cached;
 
@@ -513,14 +513,14 @@ namespace RHI
         desc11New.BackFace.StencilPassOp = D3D11::convertStencilOp(depthState.backFaceStencil.passOp);
         desc11New.BackFace.StencilFunc = D3D11::convertComparisonFunc(depthState.backFaceStencil.stencilFunc);
 
-        const HRESULT res = device->m_Context.device->CreateDepthStencilState(&desc11New, &d3dDepthStencilState);
+        const HRESULT res = device->context.device->CreateDepthStencilState(&desc11New, &d3dDepthStencilState);
         if (FAILED(res))
         {
-            ContextErrorf(device->m_Context, "CreateDepthStencilState call failed, HRESULT = 0x%08x", (unsigned)res);
+            ContextErrorf(device->context, "CreateDepthStencilState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
-        MapSet(device->m_CacheArena, device->m_DepthStencilStates, hash, d3dDepthStencilState);
+        MapSet(device->cacheArena, device->depthStencilStates, hash, d3dDepthStencilState);
         return d3dDepthStencilState;
     }
 
@@ -551,7 +551,7 @@ namespace RHI
             }
         }
 
-        ID3D11RasterizerState** cached = MapFind(device->m_RasterizerStates, hash);
+        ID3D11RasterizerState** cached = MapFind(device->rasterizerStates, hash);
         if (cached)
             return *cached;
 
@@ -614,28 +614,28 @@ namespace RHI
             memcpy(descEx.SamplePositionsX, rasterState.samplePositionsX, sizeof(rasterState.samplePositionsX));
             memcpy(descEx.SamplePositionsY, rasterState.samplePositionsY, sizeof(rasterState.samplePositionsY));
 
-            if (NVAPI_OK != NvAPI_D3D11_CreateRasterizerState(device->m_Context.device, &descEx, &d3dRasterizerState))
+            if (NVAPI_OK != NvAPI_D3D11_CreateRasterizerState(device->context.device, &descEx, &d3dRasterizerState))
             {
-                ContextError(device->m_Context, "NvAPI_D3D11_CreateRasterizerState call failed");
+                ContextError(device->context, "NvAPI_D3D11_CreateRasterizerState call failed");
                 return nullptr;
             }
 #else
-            ContextError(device->m_Context, "Cannot create an extended rasterizer state without NVAPI support");
+            ContextError(device->context, "Cannot create an extended rasterizer state without NVAPI support");
             return nullptr;
 #endif
         }
         else
         {
-            const HRESULT res = device->m_Context.device->CreateRasterizerState(&desc11New, &d3dRasterizerState);
+            const HRESULT res = device->context.device->CreateRasterizerState(&desc11New, &d3dRasterizerState);
 
             if (FAILED(res))
             {
-                ContextErrorf(device->m_Context, "CreateRasterizerState call failed, HRESULT = 0x%08x", (unsigned)res);
+                ContextErrorf(device->context, "CreateRasterizerState call failed, HRESULT = 0x%08x", (unsigned)res);
                 return nullptr;
             }
         }
 
-        MapSet(device->m_CacheArena, device->m_RasterizerStates, hash, d3dRasterizerState);
+        MapSet(device->cacheArena, device->rasterizerStates, hash, d3dRasterizerState);
         return d3dRasterizerState;
     }
 

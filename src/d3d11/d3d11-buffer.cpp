@@ -116,11 +116,11 @@ namespace RHI
         }
 
         D3D11::ComPtr<ID3D11Buffer> newBuffer;
-        const HRESULT res = device->m_Context.device->CreateBuffer(&desc11, nullptr, &newBuffer);
+        const HRESULT res = device->context.device->CreateBuffer(&desc11, nullptr, &newBuffer);
         if (FAILED(res))
         {
             const StringView debugName = Utils::DebugNameToString(d.debugName);
-            ContextErrorf(device->m_Context, "CreataeBuffer call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            ContextErrorf(device->context, "CreataeBuffer call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             return nullptr;
         }
 
@@ -135,7 +135,7 @@ namespace RHI
         if (!StrEmpty(d.debugName))
             D3D11::SetDebugName(newBuffer, d.debugName);
 
-        Buffer* buffer = NewNamedResource<Buffer>(device->m_Context, d);
+        Buffer* buffer = NewNamedResource<Buffer>(device->context, d);
         buffer->resource = newBuffer;
         buffer->sharedHandle = sharedHandle;
         return BufferHandle::Create(buffer);
@@ -153,23 +153,23 @@ namespace RHI
             if (destOffsetBytes > 0 || dataSize + destOffsetBytes < buffer->desc.byteSize)
                 mapType = D3D11_MAP_WRITE;
 
-            const HRESULT res = commandList->m_Context.immediateContext->Map(buffer->resource, 0, mapType, 0, &mappedData);
+            const HRESULT res = commandList->context.immediateContext->Map(buffer->resource, 0, mapType, 0, &mappedData);
             if (FAILED(res))
             {
                 const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
-                ContextErrorf(commandList->m_Context, "Map call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                ContextErrorf(commandList->context, "Map call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return;
             }
 
             memcpy((char*)mappedData.pData + destOffsetBytes, data, dataSize);
-            commandList->m_Context.immediateContext->Unmap(buffer->resource, 0);
+            commandList->context.immediateContext->Unmap(buffer->resource, 0);
         }
         else
         {
             D3D11_BOX box = { UINT(destOffsetBytes), 0, 0, UINT(destOffsetBytes + dataSize), 1, 1 };
             bool useBox = destOffsetBytes > 0 || dataSize < buffer->desc.byteSize;
 
-            commandList->m_Context.immediateContext->UpdateSubresource(buffer->resource, 0, useBox ? &box : nullptr, data, (UINT)dataSize, 0);
+            commandList->context.immediateContext->UpdateSubresource(buffer->resource, 0, useBox ? &box : nullptr, data, (UINT)dataSize, 0);
         }
     }
 
@@ -184,7 +184,7 @@ namespace RHI
         ID3D11UnorderedAccessView* uav = GetUAV(buffer, Format_UNKNOWN, EntireBuffer, viewType);
 
         UINT clearValues[4] = { clearValue, clearValue, clearValue, clearValue };
-        commandList->m_Context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
+        commandList->context.immediateContext->ClearUnorderedAccessViewUint(uav, clearValues);
     }
 
     void CopyBuffer(CommandList* commandList, Buffer* dest, uint64 destOffsetBytes, Buffer* src, uint64 srcOffsetBytes, uint64 dataSizeBytes)
@@ -200,7 +200,7 @@ namespace RHI
         srcBox.top = 0;
         srcBox.front = 0;
         srcBox.back = 1;
-        commandList->m_Context.immediateContext->CopySubresourceRegion(dest->resource, 0, (UINT)destOffsetBytes, 0, 0, src->resource, 0, &srcBox);
+        commandList->context.immediateContext->CopySubresourceRegion(dest->resource, 0, (UINT)destOffsetBytes, 0, 0, src->resource, 0, &srcBox);
     }
     
     void * MapBuffer(Device* device, Buffer* buffer, CpuAccessMode flags)
@@ -219,12 +219,12 @@ namespace RHI
                 break;
 
             default:
-                ContextError(device->m_Context, "Unsupported CpuAccessMode in mapBuffer");
+                ContextError(device->context, "Unsupported CpuAccessMode in mapBuffer");
                 return nullptr;
         }
 
         D3D11_MAPPED_SUBRESOURCE res;
-        if (SUCCEEDED(device->m_Context.immediateContext->Map(buffer->resource, 0, mapType, 0, &res)))
+        if (SUCCEEDED(device->context.immediateContext->Map(buffer->resource, 0, mapType, 0, &res)))
         {
             return res.pData;
         } else {
@@ -234,7 +234,7 @@ namespace RHI
 
     void UnmapBuffer(Device* device, Buffer* buffer)
     {
-        device->m_Context.immediateContext->Unmap(buffer->resource, 0);
+        device->context.immediateContext->Unmap(buffer->resource, 0);
     }
 
     MemoryRequirements GetBufferMemoryRequirements(Device* device, Buffer*)
@@ -259,7 +259,7 @@ namespace RHI
 
         ID3D11Buffer* pBuffer = static_cast<ID3D11Buffer*>(_buffer.pointer);
 
-        Buffer* buffer = NewNamedResource<Buffer>(device->m_Context, desc);
+        Buffer* buffer = NewNamedResource<Buffer>(device->context, desc);
         buffer->resource = pBuffer;
         return BufferHandle::Create(buffer);
     }
@@ -273,7 +273,7 @@ namespace RHI
 
         range = Resolve(range, buffer->desc);
 
-        D3D11::ComPtr<ID3D11ShaderResourceView>& srv = ViewCacheGet(buffer->m_ShaderResourceViews, BufferBindingKey(range, format, type));
+        D3D11::ComPtr<ID3D11ShaderResourceView>& srv = ViewCacheGet(buffer->shaderResourceViews, BufferBindingKey(range, format, type));
         if (srv)
             return srv;
 
@@ -315,11 +315,11 @@ namespace RHI
             return nullptr;
         }
 
-        const HRESULT res = buffer->m_Context.device->CreateShaderResourceView(buffer->resource, &desc11, &srv);
+        const HRESULT res = buffer->context.device->CreateShaderResourceView(buffer->resource, &desc11, &srv);
         if (FAILED(res))
         {
             const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
-            ContextErrorf(buffer->m_Context, "CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            ContextErrorf(buffer->context, "CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return srv;
@@ -334,7 +334,7 @@ namespace RHI
 
         range = Resolve(range, buffer->desc);
 
-        D3D11::ComPtr<ID3D11UnorderedAccessView>& uav = ViewCacheGet(buffer->m_UnorderedAccessViews, BufferBindingKey(range, format, type));
+        D3D11::ComPtr<ID3D11UnorderedAccessView>& uav = ViewCacheGet(buffer->unorderedAccessViews, BufferBindingKey(range, format, type));
         if (uav)
             return uav;
         
@@ -375,11 +375,11 @@ namespace RHI
             return nullptr;
         }
 
-        const HRESULT res = buffer->m_Context.device->CreateUnorderedAccessView(buffer->resource, &desc11, &uav);
+        const HRESULT res = buffer->context.device->CreateUnorderedAccessView(buffer->resource, &desc11, &uav);
         if (FAILED(res))
         {
             const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
-            ContextErrorf(buffer->m_Context, "CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            ContextErrorf(buffer->context, "CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return uav;

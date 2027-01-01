@@ -231,7 +231,7 @@ BindingSetHandle CreateBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         case ResourceType_PushConstants:
         {
-            ret->constantBuffers[slot] = device->m_Context.pushConstantBuffer;
+            ret->constantBuffers[slot] = device->context.pushConstantBuffer;
             // Set the offset and size of the CB range, in 16-byte constants, same as for constant buffers.
             ret->constantBufferOffsets[slot] = 0;
             ret->constantBufferCounts[slot] = Align(c_MaxPushConstantSize, c_ConstantBufferOffsetSizeAlignment) / sizeOfConstantInBytes;
@@ -244,7 +244,7 @@ BindingSetHandle CreateBindingSet(Device* device, const BindingSetDesc& desc, Bi
 
         default: {
             const char* type = Utils::ResourceTypeToString(binding.type);
-            ContextErrorf(device->m_Context, "Unsupported resource binding type: %s", type);
+            ContextErrorf(device->context, "Unsupported resource binding type: %s", type);
             continue;
         }
         }
@@ -291,10 +291,10 @@ bool IsSupersetOf(const BindingSet& set, const BindingSet& other)
 
 #define D3D11_SET_ARRAY(method, min, max, array) \
         if ((max) >= (min)) \
-            commandList->m_Context.immediateContext->method(min, ((max) - (min) + 1), &(array)[min])
+            commandList->context.immediateContext->method(min, ((max) - (min) + 1), &(array)[min])
 #define D3D11_SET_ARRAY1(method, min, max, array, offsets, counts) \
         if ((max) >= (min)) \
-            commandList->m_Context.immediateContext1->method(min, ((max) - (min) + 1), &(array)[min], &(offsets)[min], &(counts)[min])
+            commandList->context.immediateContext1->method(min, ((max) - (min) + 1), &(array)[min], &(offsets)[min], &(counts)[min])
 
 void PrepareToBindGraphicsResourceSets(const CommandList* commandList,
     const BindingSetVector& resourceSets, 
@@ -408,7 +408,7 @@ void BindGraphicsResourceSets(const CommandList* commandList,
 
         if ((stagesToBind & ShaderType_Vertex) != 0)
         {
-            if (commandList->m_Context.immediateContext1)
+            if (commandList->context.immediateContext1)
             {
                 D3D11_SET_ARRAY1(VSSetConstantBuffers1, set->minConstantBufferSlot, set->maxConstantBufferSlot, set->constantBuffers, set->constantBufferOffsets, set->constantBufferCounts);
             }
@@ -422,7 +422,7 @@ void BindGraphicsResourceSets(const CommandList* commandList,
 
         if ((stagesToBind & ShaderType_Hull) != 0)
         {
-            if (commandList->m_Context.immediateContext1)
+            if (commandList->context.immediateContext1)
             {
                 D3D11_SET_ARRAY1(HSSetConstantBuffers1, set->minConstantBufferSlot, set->maxConstantBufferSlot, set->constantBuffers, set->constantBufferOffsets, set->constantBufferCounts);
             }
@@ -436,7 +436,7 @@ void BindGraphicsResourceSets(const CommandList* commandList,
 
         if ((stagesToBind & ShaderType_Domain) != 0)
         {
-            if (commandList->m_Context.immediateContext1)
+            if (commandList->context.immediateContext1)
             {
                 D3D11_SET_ARRAY1(DSSetConstantBuffers1, set->minConstantBufferSlot, set->maxConstantBufferSlot, set->constantBuffers, set->constantBufferOffsets, set->constantBufferCounts);
             }
@@ -450,7 +450,7 @@ void BindGraphicsResourceSets(const CommandList* commandList,
 
         if ((stagesToBind & ShaderType_Geometry) != 0)
         {
-            if (commandList->m_Context.immediateContext1)
+            if (commandList->context.immediateContext1)
             {
                 D3D11_SET_ARRAY1(GSSetConstantBuffers1, set->minConstantBufferSlot, set->maxConstantBufferSlot, set->constantBuffers, set->constantBufferOffsets, set->constantBufferCounts);
             }
@@ -464,7 +464,7 @@ void BindGraphicsResourceSets(const CommandList* commandList,
 
         if ((stagesToBind & ShaderType_Pixel) != 0)
         {
-            if (commandList->m_Context.immediateContext1)
+            if (commandList->context.immediateContext1)
             {
                 D3D11_SET_ARRAY1(PSSetConstantBuffers1, set->minConstantBufferSlot, set->maxConstantBufferSlot, set->constantBuffers, set->constantBufferOffsets, set->constantBufferCounts);
             }
@@ -536,7 +536,7 @@ void BindComputeResourceSets(const CommandList* commandList,
 
             if (set->maxUAVSlot >= set->minUAVSlot)
             {
-                commandList->m_Context.immediateContext->CSSetUnorderedAccessViews(set->minUAVSlot,
+                commandList->context.immediateContext->CSSetUnorderedAccessViews(set->minUAVSlot,
                     set->maxUAVSlot - set->minUAVSlot + 1,
                     NullUAVs,
                     NullUAVInitialCounts);
@@ -549,7 +549,7 @@ void BindComputeResourceSets(const CommandList* commandList,
         if ((set->visibility & ShaderType_Compute) == 0)
             continue;
 
-        if (commandList->m_Context.immediateContext1)
+        if (commandList->context.immediateContext1)
         {
             D3D11_SET_ARRAY1(CSSetConstantBuffers1, set->minConstantBufferSlot, set->maxConstantBufferSlot, set->constantBuffers, set->constantBufferOffsets, set->constantBufferCounts);
         }
@@ -562,7 +562,7 @@ void BindComputeResourceSets(const CommandList* commandList,
 
         if (set->maxUAVSlot >= set->minUAVSlot)
         {
-            commandList->m_Context.immediateContext->CSSetUnorderedAccessViews(set->minUAVSlot,
+            commandList->context.immediateContext->CSSetUnorderedAccessViews(set->minUAVSlot,
                 set->maxUAVSlot - set->minUAVSlot + 1,
                 &set->UAVs[set->minUAVSlot],
                 NullUAVInitialCounts);

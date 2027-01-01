@@ -112,26 +112,26 @@ namespace RHI::Utils
     {
         explicit BitSetAllocator(size_t capacity, bool multithreaded);
 
-        ~BitSetAllocator() { MemFree(m_Allocated); }
+        ~BitSetAllocator() { MemFree(allocated); }
 
-        int m_NextAvailable = 0;
-        bool* m_Allocated = nullptr;
-        size_t m_Capacity = 0;
-        bool m_MultiThreaded;
-        Mutex m_Mutex;
+        int nextAvailable = 0;
+        bool* allocated = nullptr;
+        size_t capacity = 0;
+        bool multiThreaded;
+        Mutex mutex;
     };
 
     int BitSetAllocate(BitSetAllocator& allocator);
     void BitSetRelease(BitSetAllocator& allocator, int index);
-    [[nodiscard]] inline size_t BitSetCapacity(const BitSetAllocator& allocator) { return allocator.m_Capacity; }
+    [[nodiscard]] inline size_t BitSetCapacity(const BitSetAllocator& allocator) { return allocator.capacity; }
 
     // Automatic begin/end marker for command list
     struct ScopedMarker
     {
-        CommandList* m_commandList;
-        ScopedMarker(CommandList* commandList, const char* markerName) : m_commandList(commandList)
+        CommandList* commandList;
+        ScopedMarker(CommandList* commandList, const char* markerName) : commandList(commandList)
         {
-            BeginMarker(m_commandList, markerName);
+            BeginMarker(commandList, markerName);
         }
 
         ScopedMarker(CommandListHandle* commandList, const char* markerName) :
@@ -140,7 +140,7 @@ namespace RHI::Utils
 
         ~ScopedMarker()
         {
-            EndMarker(m_commandList);
+            EndMarker(commandList);
         }
     };
 

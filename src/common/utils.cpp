@@ -361,52 +361,52 @@ namespace RHI::Utils
     }
 
     BitSetAllocator::BitSetAllocator(const size_t capacity, bool multithreaded)
-        : m_MultiThreaded(multithreaded)
+        : multiThreaded(multithreaded)
     {
-        m_Allocated = (bool*)MemAlloc(capacity);
-        memset(m_Allocated, 0, capacity);
-        m_Capacity = capacity;
+        allocated = (bool*)MemAlloc(capacity);
+        memset(allocated, 0, capacity);
+        this->capacity = capacity;
     }
 
     int BitSetAllocate(BitSetAllocator& allocator)
     {
-        if (allocator.m_MultiThreaded)
-            MutexLock(&allocator.m_Mutex);
+        if (allocator.multiThreaded)
+            MutexLock(&allocator.mutex);
 
         int result = -1;
 
-        int capacity = static_cast<int>(allocator.m_Capacity);
+        int capacity = static_cast<int>(allocator.capacity);
         for (int i = 0; i < capacity; i++)
         {
-            int ii = (allocator.m_NextAvailable + i) % capacity;
+            int ii = (allocator.nextAvailable + i) % capacity;
 
-            if (!allocator.m_Allocated[ii])
+            if (!allocator.allocated[ii])
             {
                 result = ii;
-                allocator.m_NextAvailable = (ii + 1) % capacity;
-                allocator.m_Allocated[ii] = true;
+                allocator.nextAvailable = (ii + 1) % capacity;
+                allocator.allocated[ii] = true;
                 break;
             }
         }
 
-        if (allocator.m_MultiThreaded)
-            MutexUnlock(&allocator.m_Mutex);
+        if (allocator.multiThreaded)
+            MutexUnlock(&allocator.mutex);
 
         return result;
     }
 
     void BitSetRelease(BitSetAllocator& allocator, const int index)
     {
-        if (index >= 0 && index < static_cast<int>(allocator.m_Capacity))
+        if (index >= 0 && index < static_cast<int>(allocator.capacity))
         {
-            if (allocator.m_MultiThreaded)
-                MutexLock(&allocator.m_Mutex);
+            if (allocator.multiThreaded)
+                MutexLock(&allocator.mutex);
 
-            allocator.m_Allocated[index] = false;
-            allocator.m_NextAvailable = min(allocator.m_NextAvailable, index);
+            allocator.allocated[index] = false;
+            allocator.nextAvailable = min(allocator.nextAvailable, index);
 
-            if (allocator.m_MultiThreaded)
-                MutexUnlock(&allocator.m_Mutex);
+            if (allocator.multiThreaded)
+                MutexUnlock(&allocator.mutex);
         }
     }
 

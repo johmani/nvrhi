@@ -66,39 +66,39 @@ namespace RHI
     {
         ArenaDesc cacheDesc;
         cacheDesc.name = "d3d11 state cache";
-        m_CacheArena = ArenaAlloc(cacheDesc);
+        cacheArena = ArenaAlloc(cacheDesc);
 
-        m_Context.messageCallback = desc.messageCallback;
-        m_Context.immediateContext = desc.context;
-        m_Context.immediateContext->QueryInterface(IID_PPV_ARGS(&m_Context.immediateContext1));
-        desc.context->GetDevice(&m_Context.device);
+        context.messageCallback = desc.messageCallback;
+        context.immediateContext = desc.context;
+        context.immediateContext->QueryInterface(IID_PPV_ARGS(&context.immediateContext1));
+        desc.context->GetDevice(&context.device);
 
 #if NVRHI_D3D11_WITH_NVAPI
-        m_Context.nvapiAvailable = NvAPI_Initialize() == NVAPI_OK;
+        context.nvapiAvailable = NvAPI_Initialize() == NVAPI_OK;
 
-        if (m_Context.nvapiAvailable)
+        if (context.nvapiAvailable)
         {
             NV_QUERY_SINGLE_PASS_STEREO_SUPPORT_PARAMS stereoParams{};
             stereoParams.version = NV_QUERY_SINGLE_PASS_STEREO_SUPPORT_PARAMS_VER;
 
-            if (NvAPI_D3D_QuerySinglePassStereoSupport(m_Context.device, &stereoParams) == NVAPI_OK && stereoParams.bSinglePassStereoSupported)
+            if (NvAPI_D3D_QuerySinglePassStereoSupport(context.device, &stereoParams) == NVAPI_OK && stereoParams.bSinglePassStereoSupported)
             {
-                m_SinglePassStereoSupported = true;
+                singlePassStereoSupported = true;
             }
 
             // There is no query for HLSL extension UAV support, so query support for the oldest instruction available.
             bool supported = false;
-            if (NvAPI_D3D11_IsNvShaderExtnOpCodeSupported(m_Context.device, NV_EXTN_OP_SHFL, &supported) == NVAPI_OK && supported)
+            if (NvAPI_D3D11_IsNvShaderExtnOpCodeSupported(context.device, NV_EXTN_OP_SHFL, &supported) == NVAPI_OK && supported)
             {
-                m_HlslExtensionsSupported = true;
+                hlslExtensionsSupported = true;
             }
 
             // There is no query for FastGS, so query support for FP16 atomics as a proxy.
             // Both features were introduced in the same architecture (Maxwell).
             supported = false;
-            if (NvAPI_D3D11_IsNvShaderExtnOpCodeSupported(m_Context.device, NV_EXTN_OP_FP16_ATOMIC, &supported) == NVAPI_OK && supported)
+            if (NvAPI_D3D11_IsNvShaderExtnOpCodeSupported(context.device, NV_EXTN_OP_FP16_ATOMIC, &supported) == NVAPI_OK && supported)
             {
-                m_FastGeometryShaderSupported = true;
+                fastGeometryShaderSupported = true;
             }
         }
 #endif
@@ -109,24 +109,24 @@ namespace RHI
         bufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
         bufferDesc.Usage = D3D11_USAGE_DEFAULT;
         bufferDesc.CPUAccessFlags = 0;
-        const HRESULT res = m_Context.device->CreateBuffer(&bufferDesc, nullptr, &m_Context.pushConstantBuffer);
+        const HRESULT res = context.device->CreateBuffer(&bufferDesc, nullptr, &context.pushConstantBuffer);
 
         if (FAILED(res))
         {
-            ContextErrorf(m_Context, "CreateBuffer call failed for the push constants buffer, HRESULT = 0x%08x", (unsigned)res);
+            ContextErrorf(context, "CreateBuffer call failed for the push constants buffer, HRESULT = 0x%08x", (unsigned)res);
         }
 
-        m_ImmediateCommandList = CommandListHandle::Create(new CommandList(m_Context, this, CommandListParameters()));
+        immediateCommandList = CommandListHandle::Create(new CommandList(context, this, CommandListParameters()));
     }
 
     Device::~Device()
     {
-        m_ImmediateCommandList = nullptr;
+        immediateCommandList = nullptr;
 
-        MapEach(m_BlendStates, [](size_t, ID3D11BlendState* state) { state->Release(); });
-        MapEach(m_DepthStencilStates, [](size_t, ID3D11DepthStencilState* state) { state->Release(); });
-        MapEach(m_RasterizerStates, [](size_t, ID3D11RasterizerState* state) { state->Release(); });
-        ArenaRelease(m_CacheArena);
+        MapEach(blendStates, [](size_t, ID3D11BlendState* state) { state->Release(); });
+        MapEach(depthStencilStates, [](size_t, ID3D11DepthStencilState* state) { state->Release(); });
+        MapEach(rasterizerStates, [](size_t, ID3D11RasterizerState* state) { state->Release(); });
+        ArenaRelease(cacheArena);
     }
 
     GraphicsAPI GetGraphicsAPI(Device* device)
@@ -139,9 +139,9 @@ namespace RHI
         switch (objectType)
         {
         case ObjectTypes::c_D3D11_Device:
-            return Object(object->m_Context.device);
+            return Object(object->context.device);
         case ObjectTypes::c_D3D11_DeviceContext:
-            return Object(object->m_Context.immediateContext);
+            return Object(object->context.immediateContext);
         case ObjectTypes::c_Nvrhi_D3D11_Device:
             return Object(static_cast<void*>(object));
         default:
@@ -159,17 +159,17 @@ namespace RHI
     {
         if (!params.enableImmediateExecution)
         {
-            ContextError(device->m_Context, "Deferred command lists are not supported by the D3D11 backend.");
+            ContextError(device->context, "Deferred command lists are not supported by the D3D11 backend.");
             return nullptr;
         }
 
         if (params.queueType != CommandQueue_Graphics)
         {
-            ContextError(device->m_Context, "Non-graphics queues are not supported by the D3D11 backend.");
+            ContextError(device->context, "Non-graphics queues are not supported by the D3D11 backend.");
             return nullptr;
         }
 
-        return device->m_ImmediateCommandList;
+        return device->immediateCommandList;
     }
 
     void GetTextureTiling(Device* device, Texture* texture, uint32* numTiles, PackedMipDesc* desc, TileShape* tileShape, uint32* subresourceTilingsNum, SubresourceTiling* subresourceTilings)
@@ -225,9 +225,9 @@ namespace RHI
         case Feature_DeferredCommandLists:
             return false;
         case Feature_SinglePassStereo:
-            return device->m_SinglePassStereoSupported;
+            return device->singlePassStereoSupported;
         case Feature_FastGeometryShader:
-            return device->m_FastGeometryShaderSupported;
+            return device->fastGeometryShaderSupported;
         case Feature_ConservativeRasterization:
 #if NVRHI_D3D11_WITH_NVAPI
             return true;
@@ -235,9 +235,9 @@ namespace RHI
             return false;
 #endif
         case Feature_ConstantBufferRanges:
-            return device->m_Context.immediateContext1 != nullptr;
+            return device->context.immediateContext1 != nullptr;
         case Feature_HlslExtensionUAV:
-            return device->m_HlslExtensionsSupported;
+            return device->hlslExtensionsSupported;
         default:
             return false;
         }
@@ -250,7 +250,7 @@ namespace RHI
         FormatSupport result = FormatSupport_None;
 
         UINT flags = 0;
-        device->m_Context.device->CheckFormatSupport(formatMapping.rtvFormat, &flags);
+        device->context.device->CheckFormatSupport(formatMapping.rtvFormat, &flags);
 
         if (flags & D3D11_FORMAT_SUPPORT_BUFFER)
             result = result | FormatSupport_Buffer;
@@ -266,7 +266,7 @@ namespace RHI
         if (formatMapping.srvFormat != formatMapping.rtvFormat)
         {
             flags = 0;
-            device->m_Context.device->CheckFormatSupport(formatMapping.srvFormat, &flags);
+            device->context.device->CheckFormatSupport(formatMapping.srvFormat, &flags);
         }
 
         if (flags & D3D11_FORMAT_SUPPORT_IA_INDEX_BUFFER)
@@ -281,7 +281,7 @@ namespace RHI
         D3D11_FEATURE_DATA_FORMAT_SUPPORT2 featureData = {};
         featureData.InFormat = formatMapping.srvFormat;
 
-        device->m_Context.device->CheckFeatureSupport(D3D11_FEATURE_FORMAT_SUPPORT2, &featureData, sizeof(featureData));
+        device->context.device->CheckFeatureSupport(D3D11_FEATURE_FORMAT_SUPPORT2, &featureData, sizeof(featureData));
 
         if (featureData.OutFormatSupport2 & D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_ADD)
             result = result | FormatSupport_ShaderAtomic;
@@ -348,24 +348,24 @@ namespace RHI
 
     bool WaitForIdle(Device* device)
     {
-        if (!device->m_WaitForIdleQuery)
+        if (!device->waitForIdleQuery)
         {
-            device->m_WaitForIdleQuery = CreateEventQuery(device);
+            device->waitForIdleQuery = CreateEventQuery(device);
         }
 
-        if (!device->m_WaitForIdleQuery)
+        if (!device->waitForIdleQuery)
             return false;
 
-        SetEventQuery(device, device->m_WaitForIdleQuery, CommandQueue_Graphics);
-        WaitEventQuery(device, device->m_WaitForIdleQuery);
-        ResetEventQuery(device, device->m_WaitForIdleQuery);
+        SetEventQuery(device, device->waitForIdleQuery, CommandQueue_Graphics);
+        WaitEventQuery(device, device->waitForIdleQuery);
+        ResetEventQuery(device, device->waitForIdleQuery);
         return true;
     }
 
     CommandListLifetimeTrackerHandle CreateCommandListLifetimeTracker(Device* device, CommandQueue executionQueue)
     {
         (void)executionQueue;
-        ContextError(device->m_Context, "CommandListLifetimeTracker is not supported by the D3D11 backend.");
+        ContextError(device->context, "CommandListLifetimeTracker is not supported by the D3D11 backend.");
         return nullptr;
     }
 
@@ -403,10 +403,10 @@ namespace RHI
         desc11.MaxLOD = D3D11_FLOAT32_MAX;
 
         D3D11::ComPtr<ID3D11SamplerState> sState;
-        const HRESULT res = device->m_Context.device->CreateSamplerState(&desc11, &sState);
+        const HRESULT res = device->context.device->CreateSamplerState(&desc11, &sState);
         if (FAILED(res))
         {
-            ContextErrorf(device->m_Context, "CreateSamplerState call failed, HRESULT = 0x%08x", (unsigned)res);
+            ContextErrorf(device->context, "CreateSamplerState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
@@ -549,7 +549,7 @@ namespace RHI
     void QueueWaitForCommandList(Device*, CommandQueue, CommandQueue, uint64) { }
     void RunGarbageCollection(Device*) { }
     Object GetNativeQueue(Device*, ObjectType, CommandQueue) { return nullptr; }
-    MessageCallback GetMessageCallback(Device* device) { return device->m_Context.messageCallback; }
+    MessageCallback GetMessageCallback(Device* device) { return device->context.messageCallback; }
 } // namespace nvrhi
 
 #endif // NVRHI_BACKEND_D3D11

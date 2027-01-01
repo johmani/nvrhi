@@ -43,7 +43,7 @@ namespace RHI
     {
         ComputePipeline* pso = state.pipeline;
 
-        if (commandList->m_CurrentGraphicsStateValid)
+        if (commandList->currentGraphicsStateValid)
         {
             // If the previous operation has been a Draw call, there is a possibility of RT/UAV/SRV hazards.
             // Unbind everything to be sure, and to avoid checking the binding sets against each other. 
@@ -52,40 +52,40 @@ namespace RHI
             ClearState(commandList);
         }
 
-        bool updatePipeline = !commandList->m_CurrentComputeStateValid || pso != commandList->m_CurrentComputePipeline;
-        bool updateBindings = updatePipeline || ArraysAreDifferent(commandList->m_CurrentBindings, state.bindings);
+        bool updatePipeline = !commandList->currentComputeStateValid || pso != commandList->currentComputePipeline;
+        bool updateBindings = updatePipeline || ArraysAreDifferent(commandList->currentBindings, state.bindings);
 
-        if (updatePipeline) commandList->m_Context.immediateContext->CSSetShader(pso->shader, nullptr, 0);
-        if (updateBindings) BindComputeResourceSets(commandList, state.bindings, commandList->m_CurrentComputeStateValid ? &commandList->m_CurrentBindings : nullptr);
+        if (updatePipeline) commandList->context.immediateContext->CSSetShader(pso->shader, nullptr, 0);
+        if (updateBindings) BindComputeResourceSets(commandList, state.bindings, commandList->currentComputeStateValid ? &commandList->currentBindings : nullptr);
 
-        commandList->m_CurrentIndirectBuffer = state.indirectParams;
+        commandList->currentIndirectBuffer = state.indirectParams;
 
         if (updatePipeline || updateBindings)
         {
-            commandList->m_CurrentComputePipeline = pso;
+            commandList->currentComputePipeline = pso;
 
-            ArrayResize(commandList->m_CurrentBindings, state.bindings.size);
+            ArrayResize(commandList->currentBindings, state.bindings.size);
             for (size_t i = 0; i < state.bindings.size; i++)
             {
-                commandList->m_CurrentBindings[i] = state.bindings[i];
+                commandList->currentBindings[i] = state.bindings[i];
             }
 
-            commandList->m_CurrentComputeStateValid = true;
+            commandList->currentComputeStateValid = true;
         }
     }
 
     void Dispatch(CommandList* commandList, uint32 groupsX, uint32 groupsY, uint32 groupsZ)
     {
-        commandList->m_Context.immediateContext->Dispatch(groupsX, groupsY, groupsZ);
+        commandList->context.immediateContext->Dispatch(groupsX, groupsY, groupsZ);
     }
 
     void DispatchIndirect(CommandList* commandList, uint32 offsetBytes)
     {
-        Buffer* indirectParams = commandList->m_CurrentIndirectBuffer.Get();
+        Buffer* indirectParams = commandList->currentIndirectBuffer.Get();
         
         if (indirectParams) // validation layer will issue an error otherwise
         {
-            commandList->m_Context.immediateContext->DispatchIndirect(indirectParams->resource, (UINT)offsetBytes);
+            commandList->context.immediateContext->DispatchIndirect(indirectParams->resource, (UINT)offsetBytes);
         }
     }
 
