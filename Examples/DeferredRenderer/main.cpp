@@ -417,7 +417,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     sampDesc.mipFilter = true;
     RHI::SamplerHandle sampler = RHI::CreateSampler(dev, sampDesc);
 
-    RHI::BindingLayoutItem gbufBLDItems[] = { RHI::BindingLayoutItem::VolatileConstantBuffer(0) };
+    RHI::BindingLayoutItem gbufBLDItems[] = { RHI::BindingLayoutItemVolatileConstantBuffer(0) };
     RHI::BindingLayoutDesc gbufBLD = {
         .visibility = RHI::ShaderType_All,
         .bindings = gbufBLDItems
@@ -425,11 +425,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     RHI::BindingLayoutHandle gbufBL = RHI::CreateBindingLayout(dev, gbufBLD);
 
     RHI::BindingLayoutItem lightBLDItems[] = {
-        RHI::BindingLayoutItem::VolatileConstantBuffer(0),
-        RHI::BindingLayoutItem::Texture_SRV(0),
-        RHI::BindingLayoutItem::Texture_SRV(1),
-        RHI::BindingLayoutItem::Texture_SRV(2),
-        RHI::BindingLayoutItem::Sampler(0),
+        RHI::BindingLayoutItemVolatileConstantBuffer(0),
+        RHI::BindingLayoutItemTexture_SRV(0),
+        RHI::BindingLayoutItemTexture_SRV(1),
+        RHI::BindingLayoutItemTexture_SRV(2),
+        RHI::BindingLayoutItemSampler(0),
     };
     RHI::BindingLayoutDesc lightBLD = {
         .visibility = RHI::ShaderType_All,
@@ -437,18 +437,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int)
     };
     RHI::BindingLayoutHandle lightBL = RHI::CreateBindingLayout(dev, lightBLD);
 
-    RHI::BindingSetItem gbufBSDItems[] = { RHI::BindingSetItem::ConstantBuffer(0, frameCB.Get()) };
+    RHI::BindingSetItem gbufBSDItems[] = { RHI::BindingSetItemConstantBuffer(0, frameCB.Get()) };
     RHI::BindingSetDesc gbufBSD = {
         .bindings = gbufBSDItems
     };
     RHI::BindingSetHandle gbufBS = RHI::CreateBindingSet(dev, gbufBSD, gbufBL.Get());
 
     RHI::BindingSetItem lightBSDItems[] = {
-        RHI::BindingSetItem::ConstantBuffer(0, lightCB.Get()),
-        RHI::BindingSetItem::Texture_SRV(0, gAlbedo.Get()),
-        RHI::BindingSetItem::Texture_SRV(1, gNormal.Get()),
-        RHI::BindingSetItem::Texture_SRV(2, gWPos.Get()),
-        RHI::BindingSetItem::Sampler(0, sampler.Get()),
+        RHI::BindingSetItemConstantBuffer(0, lightCB.Get()),
+        RHI::BindingSetItemTexture_SRV(0, gAlbedo.Get()),
+        RHI::BindingSetItemTexture_SRV(1, gNormal.Get()),
+        RHI::BindingSetItemTexture_SRV(2, gWPos.Get()),
+        RHI::BindingSetItemSampler(0, sampler.Get()),
     };
     RHI::BindingSetDesc lightBSD = {
         .bindings = lightBSDItems

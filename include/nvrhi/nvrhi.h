@@ -1693,42 +1693,42 @@ namespace RHI
         // Descriptor array size (1 or more) for all other resource types
         // Must be 1 for VolatileConstantBuffer
         uint16 size : 16;
-
-        uint32 GetArraySize() const { return (type == ResourceType_PushConstants) ? 1 : size; }
-
-        // Helper functions for strongly typed initialization
-#define NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(TYPE) /* NOLINT(cppcoreguidelines-macro-usage) */ \
-        static BindingLayoutItem TYPE(const uint32 slot) { \
-            BindingLayoutItem result{}; \
-            result.slot = slot; \
-            result.type = ResourceType_##TYPE; \
-            result.size = 1; \
-            return result; }
-
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(Texture_SRV)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(Texture_UAV)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(TypedBuffer_SRV)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(TypedBuffer_UAV)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(StructuredBuffer_SRV)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(StructuredBuffer_UAV)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(RawBuffer_SRV)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(RawBuffer_UAV)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(ConstantBuffer)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(VolatileConstantBuffer)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(Sampler)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(RayTracingAccelStruct)
-        NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(SamplerFeedbackTexture_UAV)
-
-        static BindingLayoutItem PushConstants(const uint32 slot, const size_t size)
-        {
-            BindingLayoutItem result{};
-            result.slot = slot;
-            result.type = ResourceType_PushConstants;
-            result.size = uint16(size);
-            return result;
-        }
-#undef NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER
     };
+
+    inline uint32 GetArraySize(const BindingLayoutItem& item) { return (item.type == ResourceType_PushConstants) ? 1 : item.size; }
+
+    // Helper functions for strongly typed initialization
+#define NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(TYPE) /* NOLINT(cppcoreguidelines-macro-usage) */ \
+    inline BindingLayoutItem BindingLayoutItem##TYPE(const uint32 slot) { \
+        BindingLayoutItem result{}; \
+        result.slot = slot; \
+        result.type = ResourceType_##TYPE; \
+        result.size = 1; \
+        return result; }
+
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(Texture_SRV)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(Texture_UAV)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(TypedBuffer_SRV)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(TypedBuffer_UAV)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(StructuredBuffer_SRV)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(StructuredBuffer_UAV)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(RawBuffer_SRV)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(RawBuffer_UAV)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(ConstantBuffer)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(VolatileConstantBuffer)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(Sampler)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(RayTracingAccelStruct)
+    NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER(SamplerFeedbackTexture_UAV)
+
+    inline BindingLayoutItem BindingLayoutItemPushConstants(const uint32 slot, const size_t size)
+    {
+        BindingLayoutItem result{};
+        result.slot = slot;
+        result.type = ResourceType_PushConstants;
+        result.size = uint16(size);
+        return result;
+    }
+#undef NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER
 
     inline bool operator==(const BindingLayoutItem& a, const BindingLayoutItem& b) { return a.slot == b.slot && a.type == b.type && a.size == b.size; }
 
@@ -1864,251 +1864,249 @@ namespace RHI
         // Default constructor that doesn't initialize anything for performance:
         // BindingSetItem's are stored in large statically sized arrays.
         BindingSetItem() { }  // NOLINT(cppcoreguidelines-pro-type-member-init, modernize-use-equals-default)
-
-        // Helper functions for strongly typed initialization
-
-        static BindingSetItem None(uint32 slot = 0)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_None;
-            result.resourceHandle = nullptr;
-            result.format = Format_UNKNOWN;
-            result.dimension = TextureDimension_Unknown;
-            result.rawData[0] = 0;
-            result.rawData[1] = 0;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem Texture_SRV(uint32 slot, Texture* texture, Format format = Format_UNKNOWN,
-            TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension_Unknown,
-            uint16 overrideComponentMapping = c_ComponentMappingInherit)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_Texture_SRV;
-            result.resourceHandle = texture;
-            result.format = format;
-            result.dimension = dimension;
-            result.subresources = subresources;
-            result.unused = 0;
-            result.overrideComponentMapping = overrideComponentMapping;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem Texture_UAV(uint32 slot, Texture* texture, Format format = Format_UNKNOWN,
-            TextureSubresourceSet subresources = TextureSubresourceSet(0, 1, 0, TextureSubresourceSet::AllArraySlices),
-            TextureDimension dimension = TextureDimension_Unknown)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_Texture_UAV;
-            result.resourceHandle = texture;
-            result.format = format;
-            result.dimension = dimension;
-            result.subresources = subresources;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem TypedBuffer_SRV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_TypedBuffer_SRV;
-            result.resourceHandle = buffer;
-            result.format = format;
-            result.dimension = TextureDimension_Unknown;
-            result.range = range;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem TypedBuffer_UAV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_TypedBuffer_UAV;
-            result.resourceHandle = buffer;
-            result.format = format;
-            result.dimension = TextureDimension_Unknown;
-            result.range = range;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem ConstantBuffer(uint32 slot, Buffer* buffer, BufferRange range = EntireBuffer)
-        {
-            bool isVolatile = buffer && GetDesc(buffer).isVolatile;
-
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = isVolatile ? ResourceType_VolatileConstantBuffer : ResourceType_ConstantBuffer;
-            result.resourceHandle = buffer;
-            result.format = Format_UNKNOWN;
-            result.dimension = TextureDimension_Unknown;
-            result.range = range;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem Sampler(uint32 slot, RHI::Sampler* sampler)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_Sampler;
-            result.resourceHandle = sampler;
-            result.format = Format_UNKNOWN;
-            result.dimension = TextureDimension_Unknown;
-            result.rawData[0] = 0;
-            result.rawData[1] = 0;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem RayTracingAccelStruct(uint32 slot, RT::AccelStruct* as)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_RayTracingAccelStruct;
-            result.resourceHandle = as;
-            result.format = Format_UNKNOWN;
-            result.dimension = TextureDimension_Unknown;
-            result.rawData[0] = 0;
-            result.rawData[1] = 0;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem StructuredBuffer_SRV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_StructuredBuffer_SRV;
-            result.resourceHandle = buffer;
-            result.format = format;
-            result.dimension = TextureDimension_Unknown;
-            result.range = range;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem StructuredBuffer_UAV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_StructuredBuffer_UAV;
-            result.resourceHandle = buffer;
-            result.format = format;
-            result.dimension = TextureDimension_Unknown;
-            result.range = range;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem RawBuffer_SRV(uint32 slot, Buffer* buffer, BufferRange range = EntireBuffer)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_RawBuffer_SRV;
-            result.resourceHandle = buffer;
-            result.format = Format_UNKNOWN;
-            result.dimension = TextureDimension_Unknown;
-            result.range = range;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem RawBuffer_UAV(uint32 slot, Buffer* buffer, BufferRange range = EntireBuffer)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_RawBuffer_UAV;
-            result.resourceHandle = buffer;
-            result.format = Format_UNKNOWN;
-            result.dimension = TextureDimension_Unknown;
-            result.range = range;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem PushConstants(uint32 slot, uint32 byteSize)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_PushConstants;
-            result.resourceHandle = nullptr;
-            result.format = Format_UNKNOWN;
-            result.dimension = TextureDimension_Unknown;
-            result.range.byteOffset = 0;
-            result.range.byteSize = byteSize;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        static BindingSetItem SamplerFeedbackTexture_UAV(uint32 slot, SamplerFeedbackTexture* texture)
-        {
-            BindingSetItem result;
-            result.slot = slot;
-            result.arrayElement = 0;
-            result.type = ResourceType_SamplerFeedbackTexture_UAV;
-            result.resourceHandle = texture;
-            result.format = Format_UNKNOWN;
-            result.dimension = TextureDimension_Unknown;
-            result.subresources = AllSubresources;
-            result.unused = 0;
-            result.overrideComponentMapping = 0;
-            result.unused2 = 0;
-            return result;
-        }
-
-        // Overrides the texture's defaultComponentMapping for this binding, including
-        // when 'value' is identity -- pass ComponentMapping() to force identity and
-        // c_ComponentMappingInherit to inherit. Only valid on Texture_SRV.
-        void SetOverrideComponentMapping(const ComponentMapping& value)
-        {
-            overrideComponentMapping = ComponentMappingPackOverride(value);
-        }
     };
+
+    inline BindingSetItem BindingSetItemNone(uint32 slot = 0)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_None;
+        result.resourceHandle = nullptr;
+        result.format = Format_UNKNOWN;
+        result.dimension = TextureDimension_Unknown;
+        result.rawData[0] = 0;
+        result.rawData[1] = 0;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemTexture_SRV(uint32 slot, Texture* texture, Format format = Format_UNKNOWN,
+        TextureSubresourceSet subresources = AllSubresources, TextureDimension dimension = TextureDimension_Unknown,
+        uint16 overrideComponentMapping = c_ComponentMappingInherit)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_Texture_SRV;
+        result.resourceHandle = texture;
+        result.format = format;
+        result.dimension = dimension;
+        result.subresources = subresources;
+        result.unused = 0;
+        result.overrideComponentMapping = overrideComponentMapping;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemTexture_UAV(uint32 slot, Texture* texture, Format format = Format_UNKNOWN,
+        TextureSubresourceSet subresources = TextureSubresourceSet(0, 1, 0, TextureSubresourceSet::AllArraySlices),
+        TextureDimension dimension = TextureDimension_Unknown)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_Texture_UAV;
+        result.resourceHandle = texture;
+        result.format = format;
+        result.dimension = dimension;
+        result.subresources = subresources;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemTypedBuffer_SRV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_TypedBuffer_SRV;
+        result.resourceHandle = buffer;
+        result.format = format;
+        result.dimension = TextureDimension_Unknown;
+        result.range = range;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemTypedBuffer_UAV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_TypedBuffer_UAV;
+        result.resourceHandle = buffer;
+        result.format = format;
+        result.dimension = TextureDimension_Unknown;
+        result.range = range;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemConstantBuffer(uint32 slot, Buffer* buffer, BufferRange range = EntireBuffer)
+    {
+        bool isVolatile = buffer && GetDesc(buffer).isVolatile;
+
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = isVolatile ? ResourceType_VolatileConstantBuffer : ResourceType_ConstantBuffer;
+        result.resourceHandle = buffer;
+        result.format = Format_UNKNOWN;
+        result.dimension = TextureDimension_Unknown;
+        result.range = range;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemSampler(uint32 slot, RHI::Sampler* sampler)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_Sampler;
+        result.resourceHandle = sampler;
+        result.format = Format_UNKNOWN;
+        result.dimension = TextureDimension_Unknown;
+        result.rawData[0] = 0;
+        result.rawData[1] = 0;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemRayTracingAccelStruct(uint32 slot, RT::AccelStruct* as)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_RayTracingAccelStruct;
+        result.resourceHandle = as;
+        result.format = Format_UNKNOWN;
+        result.dimension = TextureDimension_Unknown;
+        result.rawData[0] = 0;
+        result.rawData[1] = 0;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemStructuredBuffer_SRV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_StructuredBuffer_SRV;
+        result.resourceHandle = buffer;
+        result.format = format;
+        result.dimension = TextureDimension_Unknown;
+        result.range = range;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemStructuredBuffer_UAV(uint32 slot, Buffer* buffer, Format format = Format_UNKNOWN, BufferRange range = EntireBuffer)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_StructuredBuffer_UAV;
+        result.resourceHandle = buffer;
+        result.format = format;
+        result.dimension = TextureDimension_Unknown;
+        result.range = range;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemRawBuffer_SRV(uint32 slot, Buffer* buffer, BufferRange range = EntireBuffer)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_RawBuffer_SRV;
+        result.resourceHandle = buffer;
+        result.format = Format_UNKNOWN;
+        result.dimension = TextureDimension_Unknown;
+        result.range = range;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemRawBuffer_UAV(uint32 slot, Buffer* buffer, BufferRange range = EntireBuffer)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_RawBuffer_UAV;
+        result.resourceHandle = buffer;
+        result.format = Format_UNKNOWN;
+        result.dimension = TextureDimension_Unknown;
+        result.range = range;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemPushConstants(uint32 slot, uint32 byteSize)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_PushConstants;
+        result.resourceHandle = nullptr;
+        result.format = Format_UNKNOWN;
+        result.dimension = TextureDimension_Unknown;
+        result.range.byteOffset = 0;
+        result.range.byteSize = byteSize;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    inline BindingSetItem BindingSetItemSamplerFeedbackTexture_UAV(uint32 slot, SamplerFeedbackTexture* texture)
+    {
+        BindingSetItem result;
+        result.slot = slot;
+        result.arrayElement = 0;
+        result.type = ResourceType_SamplerFeedbackTexture_UAV;
+        result.resourceHandle = texture;
+        result.format = Format_UNKNOWN;
+        result.dimension = TextureDimension_Unknown;
+        result.subresources = AllSubresources;
+        result.unused = 0;
+        result.overrideComponentMapping = 0;
+        result.unused2 = 0;
+        return result;
+    }
+
+    // Overrides the texture's defaultComponentMapping for this binding, including
+    // when 'value' is identity -- pass ComponentMapping() to force identity and
+    // c_ComponentMappingInherit to inherit. Only valid on Texture_SRV.
+    inline void SetOverrideComponentMapping(BindingSetItem& item, const ComponentMapping& value)
+    {
+        item.overrideComponentMapping = ComponentMappingPackOverride(value);
+    }
 
     inline bool operator==(const BindingSetItem& a, const BindingSetItem& b)
     {

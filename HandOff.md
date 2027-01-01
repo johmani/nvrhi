@@ -170,11 +170,11 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Ray tracing setters to free functions (needs Windows build & run):** `SetTransform`, `SetTriangles`, `SetAABBs`, `SetSpheres`, `SetLss`. Same names, the desc is the first parameter.
+- **Binding item methods to free functions (needs Windows build & run):** `BindingLayoutItemX` / `BindingSetItemX` factories, `GetArraySize`, `SetOverrideComponentMapping`.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes.
+- **Ray tracing setters to free functions (done, user confirmed builds & runs):** `SetTransform`, `SetTriangles`, `SetAABBs`, `SetSpheres`, `SetLss`. Same names, the desc is the first parameter.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 - **Comparison operators to free functions (done, user confirmed builds & runs):** `operator==` is free; `operator!=` is removed because C++20 derives it from `==`.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **Small struct methods to free functions (done, user confirmed builds & runs):** `ComponentMappingIsIdentity/Pack/Unpack`, `SpecializationUInt32/Int32/Float`, `FormatsEqual`, `AddViewportAndScissorRect`, `BitSetAllocate/Release/Capacity`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 
 ## 7. Remaining backlog (outside arena plan)
@@ -190,10 +190,7 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 ### Struct methods → free functions
 Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
 
-| File | Struct | Methods | Status |
-|---|---|---|---|
-| `include/nvrhi/nvrhi.h` | `BindingLayoutItem` | `GetArraySize`, `PushConstants`, etc. | pending |
-| `include/nvrhi/nvrhi.h` | `BindingSetItem` | `None`, `Texture_SRV`, `Texture_UAV`, `ConstantBuffer`, `Sampler`, etc. (15 factories) | pending |
+All listed structs are converted.
 
 ## 8. Open limits & risks
 

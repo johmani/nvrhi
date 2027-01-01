@@ -152,9 +152,9 @@ static void RunTests(RHI::Device* dev)
 
     // ---- compute with push constants, direct and indirect ----
     RHI::BindingLayoutItem cldItems[] = {
-        RHI::BindingLayoutItem::PushConstants(0, sizeof(Push)),
-        RHI::BindingLayoutItem::StructuredBuffer_SRV(0),
-        RHI::BindingLayoutItem::StructuredBuffer_UAV(0),
+        RHI::BindingLayoutItemPushConstants(0, sizeof(Push)),
+        RHI::BindingLayoutItemStructuredBuffer_SRV(0),
+        RHI::BindingLayoutItemStructuredBuffer_UAV(0),
     };
     RHI::BindingLayoutDesc cld = {
         .visibility = RHI::ShaderType_Compute,
@@ -163,9 +163,9 @@ static void RunTests(RHI::Device* dev)
     RHI::BindingLayoutHandle computeLayout = RHI::CreateBindingLayout(dev, cld);
 
     RHI::BindingSetItem csdItems[] = {
-        RHI::BindingSetItem::PushConstants(0, sizeof(Push)),
-        RHI::BindingSetItem::StructuredBuffer_SRV(0, in.Get()),
-        RHI::BindingSetItem::StructuredBuffer_UAV(0, out.Get()),
+        RHI::BindingSetItemPushConstants(0, sizeof(Push)),
+        RHI::BindingSetItemStructuredBuffer_SRV(0, in.Get()),
+        RHI::BindingSetItemStructuredBuffer_UAV(0, out.Get()),
     };
     RHI::BindingSetDesc csd = {
         .bindings = csdItems,
@@ -253,14 +253,14 @@ static void RunTests(RHI::Device* dev)
 
     const RHI::FramebufferInfoEx& fbInfo = RHI::GetFramebufferInfo(fb);
 
-    RHI::BindingLayoutItem gldItems[] = { RHI::BindingLayoutItem::PushConstants(0, sizeof(Push)) };
+    RHI::BindingLayoutItem gldItems[] = { RHI::BindingLayoutItemPushConstants(0, sizeof(Push)) };
     RHI::BindingLayoutDesc gld = {
         .visibility = RHI::ShaderType_All,
         .bindings = gldItems
     };
 
     RHI::BindingLayoutHandle drawLayout = RHI::CreateBindingLayout(dev, gld);
-    RHI::BindingSetItem gsdItems[] = { RHI::BindingSetItem::PushConstants(0, sizeof(Push)) };
+    RHI::BindingSetItem gsdItems[] = { RHI::BindingSetItemPushConstants(0, sizeof(Push)) };
     RHI::BindingSetDesc gsd = {
         .bindings = gsdItems
     };
@@ -389,7 +389,7 @@ static void TestDescStrings(RHI::Device* dev)
         RHI::GetDesc(shader.Get()).debugName == "kept" && RHI::GetDesc(shader.Get()).entryName == "main");
     Check("input layout keeps attribute name", RHI::GetAttributeDesc(layout.Get(), 0)->name == "POSITION");
 
-    RHI::BindingLayoutItem layoutItems[] = { RHI::BindingLayoutItem::ConstantBuffer(0) };
+    RHI::BindingLayoutItem layoutItems[] = { RHI::BindingLayoutItemConstantBuffer(0) };
     RHI::BindingLayoutDesc layoutDesc = { .visibility = RHI::ShaderType_All, .bindings = layoutItems };
     RHI::BindingLayoutHandle bindingLayout = RHI::CreateBindingLayout(dev, layoutDesc);
     layoutItems[0].slot = 1;
@@ -417,9 +417,9 @@ static void TestLifetimes(RHI::Device* dev)
             RHI::SamplerHandle sampler = RHI::CreateSampler(dev, RHI::SamplerDesc());
 
             RHI::BindingLayoutItem ldItems[] = {
-                RHI::BindingLayoutItem::StructuredBuffer_SRV(0),
-                RHI::BindingLayoutItem::Texture_SRV(1),
-                RHI::BindingLayoutItem::Sampler(0),
+                RHI::BindingLayoutItemStructuredBuffer_SRV(0),
+                RHI::BindingLayoutItemTexture_SRV(1),
+                RHI::BindingLayoutItemSampler(0),
             };
             RHI::BindingLayoutDesc ld = {
                 .visibility = RHI::ShaderType_Pixel,
@@ -428,9 +428,9 @@ static void TestLifetimes(RHI::Device* dev)
             RHI::BindingLayoutHandle layout = RHI::CreateBindingLayout(dev, ld);
 
             RHI::BindingSetItem sdItems[] = {
-                RHI::BindingSetItem::StructuredBuffer_SRV(0, buffer),
-                RHI::BindingSetItem::Texture_SRV(1, texture),
-                RHI::BindingSetItem::Sampler(0, sampler),
+                RHI::BindingSetItemStructuredBuffer_SRV(0, buffer),
+                RHI::BindingSetItemTexture_SRV(1, texture),
+                RHI::BindingSetItemSampler(0, sampler),
             };
             RHI::BindingSetDesc sd = {
                 .bindings = sdItems

@@ -266,9 +266,9 @@ struct CubeLayer : Core::Layer
 
         // ---- bindings: constant buffer b0, texture t0, sampler s0 ----
         RHI::BindingLayoutItem bldItems[] = {
-            RHI::BindingLayoutItem::VolatileConstantBuffer(0),
-            RHI::BindingLayoutItem::Texture_SRV(0),
-            RHI::BindingLayoutItem::Sampler(0),
+            RHI::BindingLayoutItemVolatileConstantBuffer(0),
+            RHI::BindingLayoutItemTexture_SRV(0),
+            RHI::BindingLayoutItemSampler(0),
         };
         RHI::BindingLayoutDesc bld = {
             .visibility = RHI::ShaderType_All,
@@ -277,9 +277,9 @@ struct CubeLayer : Core::Layer
         bindingLayout = RHI::CreateBindingLayout(device, bld);
 
         RHI::BindingSetItem bsdItems[] = {
-            RHI::BindingSetItem::ConstantBuffer(0, cb.Get()),
-            RHI::BindingSetItem::Texture_SRV(0, checker.Get()),
-            RHI::BindingSetItem::Sampler(0, sampler.Get()),
+            RHI::BindingSetItemConstantBuffer(0, cb.Get()),
+            RHI::BindingSetItemTexture_SRV(0, checker.Get()),
+            RHI::BindingSetItemSampler(0, sampler.Get()),
         };
         RHI::BindingSetDesc bsd = {
             .bindings = bsdItems

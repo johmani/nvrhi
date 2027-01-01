@@ -333,7 +333,7 @@ struct DescriptorTableManager
 		if (indexMapEntry != m_DescriptorIndexMap.end())
 			m_DescriptorIndexMap.erase(indexMapEntry);
 
-		descriptor = RHI::BindingSetItem::None(index);
+		descriptor = RHI::BindingSetItemNone(index);
 
 		m_Device->writeDescriptorTable(descriptorTable, descriptor);
 
@@ -1230,7 +1230,7 @@ void Tiny2D::Init(RHI::Device* device)
 		bindlessLayoutDesc.firstSlot = 0;
 		bindlessLayoutDesc.maxCapacity = 1024;
 		bindlessLayoutDesc.registerSpaces = {
-			RHI::BindingLayoutItem::Texture_SRV(1)
+			RHI::BindingLayoutItemTexture_SRV(1)
 		};
 		s_Data->bindlessLayout = device->createBindlessLayout(bindlessLayoutDesc);
 		s_Data->descriptorTableManager.Init(device, s_Data->bindlessLayout);
@@ -1249,7 +1249,7 @@ void Tiny2D::Init(RHI::Device* device)
 #endif
 
 	{
-		RHI::BindingLayoutItem descItems[] = { RHI::BindingLayoutItem::VolatileConstantBuffer(0) };
+		RHI::BindingLayoutItem descItems[] = { RHI::BindingLayoutItemVolatileConstantBuffer(0) };
 		RHI::BindingLayoutDesc desc = {
 			.visibility = RHI::ShaderType_All,
 			.bindings = descItems
@@ -1279,7 +1279,7 @@ void Tiny2D::Init(RHI::Device* device)
 			cl->setPermanentTextureState(s_Data->whiteTexture, RHI::ResourceStates_ShaderResource);
 			cl->commitBarriers();
 
-			auto ind = s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItem::Texture_SRV(0, s_Data->whiteTexture));
+			auto ind = s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItemTexture_SRV(0, s_Data->whiteTexture));
 		}
 
 		s_Data->defaultFont = LoadFontFromMemory(device, cl, OpenSans_Regular_ttf, OpenSans_Regular_ttf_len);
@@ -1370,7 +1370,7 @@ void Tiny2D::EndScene()
 
 	if (!viewData->bindingSet)
 	{
-		RHI::BindingSetItem descItems[] = { RHI::BindingSetItem::ConstantBuffer(0, viewData->viewBuffer.Get()) };
+		RHI::BindingSetItem descItems[] = { RHI::BindingSetItemConstantBuffer(0, viewData->viewBuffer.Get()) };
 		RHI::BindingSetDesc desc = {
 			.bindings = descItems
 		};
@@ -1815,7 +1815,7 @@ void Tiny2D::DrawCircle(const Tiny2D::CircleDesc& desc)
 #if defined(ENABLE_TINY2D_SPRITE)
 void Tiny2D::DrawQuad(const Tiny2D::QuadDesc& desc)
 {
-	int textureID = desc.texture ? s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItem::Texture_SRV(0, desc.texture)) : 0;
+	int textureID = desc.texture ? s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItemTexture_SRV(0, desc.texture)) : 0;
 
 	auto& sprite = s_Data->fd->sprite;
 
@@ -1849,7 +1849,7 @@ void Tiny2D::DrawText(const TextDesc& desc)
 	if (requiredSize >= text.maxInstanceCount)
 		text.ResizeBuffer(requiredSize * 2);
 
-	int textureID = s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItem::Texture_SRV(0, font->atlasTexture));
+	int textureID = s_Data->descriptorTableManager.CreateDescriptor(RHI::BindingSetItemTexture_SRV(0, font->atlasTexture));
 
 	const auto& fontGeometry = font->fontGeometry;
 	const auto& metrics = fontGeometry.getMetrics();
