@@ -466,26 +466,26 @@ struct FormatOut
     char* buf;
     size_t cap;
     size_t len;
-
-    void put(char c)
-    {
-        if (len + 1 < cap)
-            buf[len] = c;
-        len++;
-    }
-
-    void fill(char c, size_t count)
-    {
-        while (count--)
-            put(c);
-    }
-
-    void write(const char* s, size_t n)
-    {
-        for (size_t i = 0; i < n; i++)
-            put(s[i]);
-    }
 };
+
+void FormatPut(FormatOut& out, char c)
+{
+    if (out.len + 1 < out.cap)
+        out.buf[out.len] = c;
+    out.len++;
+}
+
+void FormatFill(FormatOut& out, char c, size_t count)
+{
+    while (count--)
+        FormatPut(out, c);
+}
+
+void FormatWrite(FormatOut& out, const char* s, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+        FormatPut(out, s[i]);
+}
 
 // Writes |value| in "%.*f" form from its exact binary value, rounding half to even.
 // text needs c_MaxFloatText chars, prec is at most c_MaxFloatPrec. Returns the length
@@ -628,7 +628,7 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
     {
         if (*p != '%')
         {
-            out.put(*p);
+            FormatPut(out, *p);
             continue;
         }
 
@@ -710,7 +710,7 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
         char spec = *p;
         if (!spec)
         {
-            out.put('%');
+            FormatPut(out, '%');
             break;
         }
 
@@ -766,13 +766,13 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
             size_t spaces = (width > 0 && (size_t)width > total) ? (size_t)width - total : 0;
 
             if (!left)
-                out.fill(' ', spaces);
+                FormatFill(out, ' ', spaces);
             if (neg)
-                out.put('-');
-            out.fill('0', zeros);
-            out.write(tmp + i, n);
+                FormatPut(out, '-');
+            FormatFill(out, '0', zeros);
+            FormatWrite(out, tmp + i, n);
             if (left)
-                out.fill(' ', spaces);
+                FormatFill(out, ' ', spaces);
         }
         else if (spec == 's' || spec == 'c')
         {
@@ -797,10 +797,10 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
 
             size_t spaces = (width > 0 && (size_t)width > n) ? (size_t)width - n : 0;
             if (!left)
-                out.fill(' ', spaces);
-            out.write(str, n);
+                FormatFill(out, ' ', spaces);
+            FormatWrite(out, str, n);
             if (left)
-                out.fill(' ', spaces);
+                FormatFill(out, ' ', spaces);
         }
         else if (spec == 'f')
         {
@@ -820,24 +820,24 @@ size_t formatBuffer(char* buf, size_t cap, const char* fmt, va_list args)
             bool zeros = zero && !left && finite;
 
             if (!left && !zeros)
-                out.fill(' ', pad);
+                FormatFill(out, ' ', pad);
             if (neg)
-                out.put('-');
+                FormatPut(out, '-');
             if (zeros)
-                out.fill('0', pad);
-            out.write(text, n);
+                FormatFill(out, '0', pad);
+            FormatWrite(out, text, n);
             if (left)
-                out.fill(' ', pad);
+                FormatFill(out, ' ', pad);
         }
         else if (spec == '%')
         {
-            out.put('%');
+            FormatPut(out, '%');
         }
         else
         {
             ASSERT(!"format: unsupported conversion");
-            out.put('%');
-            out.put(spec);
+            FormatPut(out, '%');
+            FormatPut(out, spec);
         }
     }
 

@@ -197,14 +197,14 @@ namespace RHI::D3D11
         ComPtr<ID3D11Buffer> pushConstantBuffer;
         MessageCallback messageCallback;
         bool nvapiAvailable = false;
-
-#if defined(__GNUC__) || defined(__clang__)
-        __attribute__((format(printf, 2, 3)))
-#endif
-        void errorf(const char* fmt, ...) const;
     };
 
     void ContextError(const Context& context, StringView message);
+
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__((format(printf, 2, 3)))
+#endif
+    void ContextErrorf(const Context& context, const char* fmt, ...);
 
     struct DX11_ViewportState
     {

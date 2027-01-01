@@ -465,7 +465,7 @@ namespace RHI
         const HRESULT res = device->m_Context.device->CreateBlendState(&desc11New, &d3dBlendState);
         if (FAILED(res))
         {
-            device->m_Context.errorf("CreateBlendState call failed, HRESULT = 0x%08x", (unsigned)res);
+            ContextErrorf(device->m_Context, "CreateBlendState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
@@ -516,7 +516,7 @@ namespace RHI
         const HRESULT res = device->m_Context.device->CreateDepthStencilState(&desc11New, &d3dDepthStencilState);
         if (FAILED(res))
         {
-            device->m_Context.errorf("CreateDepthStencilState call failed, HRESULT = 0x%08x", (unsigned)res);
+            ContextErrorf(device->m_Context, "CreateDepthStencilState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 
@@ -630,7 +630,7 @@ namespace RHI
 
             if (FAILED(res))
             {
-                device->m_Context.errorf("CreateRasterizerState call failed, HRESULT = 0x%08x", (unsigned)res);
+                ContextErrorf(device->m_Context, "CreateRasterizerState call failed, HRESULT = 0x%08x", (unsigned)res);
                 return nullptr;
             }
         }

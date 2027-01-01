@@ -170,11 +170,11 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
+- **Context and FormatOut methods to free functions (needs Windows build & run):** `Context::errorf` is now `ContextErrorf`; `FormatOut` methods are now `FormatPut`, `FormatFill`, `FormatWrite`; unused `Core::ScopedBuffer` deleted.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes before and after; old and new formatter output matched on Linux.
 - **D3D11 backend methods to free functions (done, user confirmed builds & runs):** object first, PascalCase names (`GetSRV`, `GetBlendState`, `BindGraphicsPipeline`), plus `ViewCacheGet` and `ContextError`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes; NVAPI blocks are not compiled by it.
 - **Tiny2D pass methods to free functions (done, user confirmed builds & runs):** `FramebufferX`, `LinePassX`, `InstancedPassX`.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **Binding item methods to free functions (done, user confirmed builds & runs):** `BindingLayoutItemX` / `BindingSetItemX` factories, `GetArraySize`, `SetOverrideComponentMapping`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 
 ## 7. Remaining backlog (outside arena plan)
@@ -188,11 +188,11 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 - Optional / undecided: `Mutex` using `SRWLOCK` on Windows; high-resolution waitable timer for frame limiter.
 
 ### Struct methods → free functions
-Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
+Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
 
-All listed structs are converted and confirmed.
+All listed structs are converted and confirmed, except `Context` and `FormatOut`, which awaits a Windows build. The example layers' non-hook helpers are still members (undecided).
 
-Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`, `ScopedBuffer`. `DX12SwapChain` waits for the DX12 port, `DescriptorTableManager` for the Tiny2D sprite/text port. The Tiny2D attribute structs keep their static members (`InstancedPass<T>` picks them through `T::`).
+Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`. `DX12SwapChain` waits for the DX12 port, `DescriptorTableManager` for the Tiny2D sprite/text port. The Tiny2D attribute structs keep their static members (`InstancedPass<T>` picks them through `T::`).
 
 ## 8. Open limits & risks
 

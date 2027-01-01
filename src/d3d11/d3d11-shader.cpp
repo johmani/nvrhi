@@ -88,7 +88,7 @@ namespace RHI
     static void createShaderFailed(const char* function, const HRESULT res, const ShaderDesc& d, const D3D11::Context& context)
     {
         const StringView debugName = Utils::DebugNameToString(d.debugName);
-        context.errorf("%s call failed for shader %.*s, HRESULT = 0x%08x", function, int(debugName.size), debugName.data, (unsigned)res);
+        ContextErrorf(context, "%s call failed for shader %.*s, HRESULT = 0x%08x", function, int(debugName.size), debugName.data, (unsigned)res);
     }
 
     ShaderHandle CreateShader(Device* device, const ShaderDesc& d, const void* binary, const size_t binarySize)
@@ -370,7 +370,7 @@ namespace RHI
         if (FAILED(res))
         {
             const StringView debugName = Utils::DebugNameToString(vertexShader->desc.debugName);
-            device->m_Context.errorf("CreateInputLayout call failed for shader %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            ContextErrorf(device->m_Context, "CreateInputLayout call failed for shader %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         for(uint32 i = 0; i < attributeCount; i++)

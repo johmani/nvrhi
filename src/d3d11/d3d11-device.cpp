@@ -36,14 +36,14 @@ namespace RHI::D3D11
         ReportMessage(context.messageCallback, MessageSeverity_Error, text.data);
     }
 
-    void Context::errorf(const char* fmt, ...) const
+    void ContextErrorf(const Context& context, const char* fmt, ...)
     {
         ArenaScope scratch(ScratchBegin());
         va_list args;
         va_start(args, fmt);
         const StringView text = PushFormatV(scratch, fmt, args);
         va_end(args);
-        ReportMessage(messageCallback, MessageSeverity_Error, text.data);
+        ReportMessage(context.messageCallback, MessageSeverity_Error, text.data);
     }
 
     void SetDebugName(ID3D11DeviceChild* pObject, StringView name)
@@ -113,7 +113,7 @@ namespace RHI
 
         if (FAILED(res))
         {
-            m_Context.errorf("CreateBuffer call failed for the push constants buffer, HRESULT = 0x%08x", (unsigned)res);
+            ContextErrorf(m_Context, "CreateBuffer call failed for the push constants buffer, HRESULT = 0x%08x", (unsigned)res);
         }
 
         m_ImmediateCommandList = CommandListHandle::Create(new CommandList(m_Context, this, CommandListParameters()));
@@ -406,7 +406,7 @@ namespace RHI
         const HRESULT res = device->m_Context.device->CreateSamplerState(&desc11, &sState);
         if (FAILED(res))
         {
-            device->m_Context.errorf("CreateSamplerState call failed, HRESULT = 0x%08x", (unsigned)res);
+            ContextErrorf(device->m_Context, "CreateSamplerState call failed, HRESULT = 0x%08x", (unsigned)res);
             return nullptr;
         }
 

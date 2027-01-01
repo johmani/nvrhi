@@ -135,21 +135,6 @@ namespace Core {
     template <typename T>
     inline T* BufferAs(Buffer buffer) { return (T*)buffer.data; }
 
-    struct ScopedBuffer
-    {
-        ScopedBuffer(Buffer buffer) : buffer(buffer) {}
-        ScopedBuffer(uint64 size) : buffer(size) {}
-        ~ScopedBuffer() { ReleaseBuffer(buffer); }
-
-        uint8* Data() { return buffer.data; }
-        uint64 Size() { return buffer.size; }
-
-        template <typename T>
-        T* As() { return BufferAs<T>(buffer); }
-        operator bool() const { return buffer; }
-        Buffer buffer;
-    };
-
 #ifdef ENABLE_IMAGE_API
 
     struct CORE_API Image

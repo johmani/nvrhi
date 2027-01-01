@@ -120,7 +120,7 @@ namespace RHI
         if (FAILED(res))
         {
             const StringView debugName = Utils::DebugNameToString(d.debugName);
-            device->m_Context.errorf("CreataeBuffer call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            ContextErrorf(device->m_Context, "CreataeBuffer call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
             return nullptr;
         }
 
@@ -157,7 +157,7 @@ namespace RHI
             if (FAILED(res))
             {
                 const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
-                commandList->m_Context.errorf("Map call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+                ContextErrorf(commandList->m_Context, "Map call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
                 return;
             }
 
@@ -319,7 +319,7 @@ namespace RHI
         if (FAILED(res))
         {
             const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
-            buffer->m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            ContextErrorf(buffer->m_Context, "CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return srv;
@@ -379,7 +379,7 @@ namespace RHI
         if (FAILED(res))
         {
             const StringView debugName = Utils::DebugNameToString(buffer->desc.debugName);
-            buffer->m_Context.errorf("CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
+            ContextErrorf(buffer->m_Context, "CreateUnorderedAccessView call failed for buffer %.*s, HRESULT = 0x%08x", int(debugName.size), debugName.data, (unsigned)res);
         }
 
         return uav;
