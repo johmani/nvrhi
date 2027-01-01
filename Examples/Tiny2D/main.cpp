@@ -32,11 +32,11 @@ struct Tiny2DLayer : Core::Layer
         orbitCamera.transform.rotation = Math::normalize(
             Math::angleAxis(0.785f, Math::float3(0.0f, 1.0f, 0.0f)) *
             Math::angleAxis(-0.45f, Math::float3(1.0f, 0.0f, 0.0f)));
-        orbitCamera.Focus({ 0.0f, 0.5f, 0.0f }, 12.0f);
+        CameraFocus(orbitCamera, { 0.0f, 0.5f, 0.0f }, 12.0f);
 
         flyCamera = FlyCamera(45.0f, aspect, 0.1f, 100.0f, 10.0f);
         flyCamera.transform = orbitCamera.transform;
-        flyCamera.UpdateView();
+        CameraUpdateView(flyCamera);
     }
 
     void OnDetach() override
@@ -51,9 +51,9 @@ struct Tiny2DLayer : Core::Layer
         if (event.type == Core::EventType_MouseScrolled)
         {
             if (useFlyCamera)
-                flyCamera.AddScroll(event.mouseScrolled.y);
+                CameraAddScroll(flyCamera, event.mouseScrolled.y);
             else
-                orbitCamera.AddScroll(event.mouseScrolled.y);
+                CameraAddScroll(orbitCamera, event.mouseScrolled.y);
             return true;
         }
         return false;
@@ -116,12 +116,12 @@ struct Tiny2DLayer : Core::Layer
             if (useFlyCamera)
             {
                 orbitCamera.transform = flyCamera.transform;
-                orbitCamera.UpdateView();
+                CameraUpdateView(orbitCamera);
             }
             else
             {
                 flyCamera.transform = orbitCamera.transform;
-                flyCamera.UpdateView();
+                CameraUpdateView(flyCamera);
             }
             useFlyCamera = !useFlyCamera;
             Core::Input::SetCursorMode(Core::Cursor::Mode_Normal);
@@ -132,9 +132,9 @@ struct Tiny2DLayer : Core::Layer
         if (Core::Input::IsKeyPressed(Core::Key_F))
         {
             if (useFlyCamera)
-                flyCamera.Focus({ 0.0f, 0.5f, 0.0f }, 12.0f);
+                CameraFocus(flyCamera, { 0.0f, 0.5f, 0.0f }, 12.0f);
             else
-                orbitCamera.Focus({ 0.0f, 0.5f, 0.0f }, 12.0f);
+                CameraFocus(orbitCamera, { 0.0f, 0.5f, 0.0f }, 12.0f);
         }
 
         RHI::Framebuffer* target = window.framebuffer;
@@ -147,13 +147,13 @@ struct Tiny2DLayer : Core::Layer
 
         if (useFlyCamera)
         {
-            flyCamera.SetViewportSize(backBufferDesc.width, backBufferDesc.height);
-            flyCamera.OnUpdate(window, ts);
+            CameraSetViewportSize(flyCamera, backBufferDesc.width, backBufferDesc.height);
+            CameraUpdate(flyCamera, window, ts);
         }
         else
         {
-            orbitCamera.SetViewportSize(backBufferDesc.width, backBufferDesc.height);
-            orbitCamera.OnUpdate(window, ts);
+            CameraSetViewportSize(orbitCamera, backBufferDesc.width, backBufferDesc.height);
+            CameraUpdate(orbitCamera, window, ts);
         }
 
         const float time = (float)Core::Application::GetTime();

@@ -194,17 +194,17 @@ Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion oper
 |---|---|---|---|
 | `include/nvrhi/nvrhi.h` | `Viewport` | `Width`, `Height` | done, user confirmed builds & runs |
 | `include/nvrhi/nvrhi.h` | `Rect` | `Width`, `Height` | done, user confirmed builds & runs |
-| `include/nvrhi/nvrhi.h` | `TextureSlice` | `Resolve` | done, needs Windows build |
-| `include/nvrhi/nvrhi.h` | `TextureSubresourceSet` | `Resolve`, `IsEntireTexture` | done, needs Windows build |
-| `include/nvrhi/nvrhi.h` | `BufferRange` | `Resolve`, `IsEntireBuffer` | done, needs Windows build |
-| `include/nvrhi/nvrhi.h` | `BlendState::RenderTarget` | `UsesConstantColor` | done, needs Windows build |
-| `include/nvrhi/nvrhi.h` | `BlendState` | `UsesConstantColor` | done, needs Windows build |
-| `include/nvrhi/nvrhi.h` | `FramebufferAttachment` | `Valid` | done, needs Windows build |
-| `include/nvrhi/nvrhi.h` | `FramebufferInfoEx` | `GetViewport` | done, needs Windows build |
-| `Libs/Camera.h` | `CameraTransform` | `GetRight`, `GetUp`, `GetForward`, `ToViewMatrix` | pending |
-| `Libs/Camera.h` | `CameraView` | `UpdateProjection`, `UpdateMatrices` | pending |
-| `Libs/Camera.h` | `OrbitCamera` | `ZoomSpeed`, `SetViewportSize`, `Focus`, `AddScroll`, `UpdateView`, `OnUpdate` | pending |
-| `Libs/Camera.h` | `FlyCamera` | `SetViewportSize`, `Focus`, `AddScroll`, `UpdateView`, `OnUpdate` | pending |
+| `include/nvrhi/nvrhi.h` | `TextureSlice` | `Resolve` | done, user confirmed builds & runs |
+| `include/nvrhi/nvrhi.h` | `TextureSubresourceSet` | `Resolve`, `IsEntireTexture` | done, user confirmed builds & runs |
+| `include/nvrhi/nvrhi.h` | `BufferRange` | `Resolve`, `IsEntireBuffer` | done, user confirmed builds & runs |
+| `include/nvrhi/nvrhi.h` | `BlendState::RenderTarget` | `UsesConstantColor` | done, user confirmed builds & runs |
+| `include/nvrhi/nvrhi.h` | `BlendState` | `UsesConstantColor` | done, user confirmed builds & runs |
+| `include/nvrhi/nvrhi.h` | `FramebufferAttachment` | `Valid` | done, user confirmed builds & runs |
+| `include/nvrhi/nvrhi.h` | `FramebufferInfoEx` | `GetViewport` | done, user confirmed builds & runs |
+| `Libs/Camera.h` | `CameraTransform` | `GetRight`, `GetUp`, `GetForward`, `ToViewMatrix` | done, needs Windows build |
+| `Libs/Camera.h` | `CameraView` | `UpdateProjection`, `UpdateMatrices` | done, needs Windows build |
+| `Libs/Camera.h` | `OrbitCamera` | `ZoomSpeed`, `SetViewportSize`, `Focus`, `AddScroll`, `UpdateView`, `OnUpdate` | done, needs Windows build |
+| `Libs/Camera.h` | `FlyCamera` | `SetViewportSize`, `Focus`, `AddScroll`, `UpdateView`, `OnUpdate` | done, needs Windows build |
 | `Libs/Tiny2D/Tiny2D.h` | `DescriptorTableManager` | `Init`, `CreateDescriptor`, `ReleaseDescriptor` | pending |
 | `Libs/Tiny2D/Tiny2D.h` | `Framebuffer` | `Reset`, `Init`, `Clear` | pending |
 | `Libs/Tiny2D/Tiny2D.h` | `LinePass`, `InstancedPass` | `Init`, `ResizeBuffer`, `Begin`, `End` | pending |
