@@ -170,10 +170,11 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
+- **`SwapChain` & `DeviceManager` de-virtualization (needs Windows build & run):** One graphics backend per build, chosen at compile time like NVRHI. A backend implements `CreateDevice(dm)` / `DestroyDevice(dm)` plus the other free functions in `Engine/Core.h`; `CreateDeviceManager` owns the `DeviceManager` itself. The separate instance step (`CreateInstance*`, `instanceCreated`) is gone, `EnumerateAdapters` takes a `DeviceInstanceDesc` instead of a device manager (Vulkan must build a temporary instance from it), and `desc.api` does not select the backend.
+  - *Checks:* `bash Scripts/sandbox-check.sh` (syntax only) passes. Not linked or run.
 - **RHI & `core.h` PascalCase & namespace rename (done — user confirmed builds & runs):** Renamed active NVRHI namespaces (`nvrhi` → `RHI`, `utils` → `Utils`, `d3d11` → `D3D11`, `rt` → `RT`, `cluster` → `Cluster`, `coopvec` → `CoopVec`, including `nvrhiHLSL.h` for `GpuVirtualAddress`/`IndirectInstanceDesc`) and `Core::RHI` → `Core::GPU` (no `::RHI::` prefixes needed). Renamed all `RHI::` free functions (`sendMessage` → `ReportMessage`), 38 struct methods in `nvrhi.h`/`utils.h`, `hash_to_u32` → `HashToU32` in `misc.h` (`b0a71fd`), plus `hashValue` → `HashValue` everywhere, 21 utility/platform free functions in `core.h`, and 22 container/`Thread`/`Mutex` methods in `core.h` (`StaticArray`, `StringView`, `Thread`, `Mutex`; keeping HLSL/math, CRT/libm wrappers, and `begin`/`end` lowercase). Extended `Scripts/refactor-ast.py` with `pascal-funcs`, `pascal-methods` (including `DECL_REF_EXPR`), and `rename-namespaces`.
   - *Checks:* `Scripts\generate.bat build --config=Debug` and `--config=Dist` exit `0` (all 5 examples build & link); user confirmed all examples run cleanly on Windows. `d3d12/`, `vulkan/`, `validation/`, and `state-tracking.*` still use the old names until ported.
 - **Style & enum cleanup (`1cb264d`, `24c7b4c`, `2afc6f3`, `68b19d6` — done):** Normalized `template <typename>`, `using` aliases, east-const, `operator==` spacing, and `nullptr` in active code. Converted all 45 NVRHI `enum class` types to plain `enum Name { Name_Value }` (`unscope-enum` added to `refactor-ast.py`). Renamed `ModuleData::currentLoadOrder` → `s_CurrentLoadOrder`.
-- **Container cleanup & AST helper (`ec7a32e` — done):** Refactored `StaticArray` and `StringView` to plain `data`/`size` fields and added `Scripts/refactor-ast.py`. (Arena migration step 63 completed in `3fd2a48`.)
 
 ## 7. Remaining backlog (outside arena plan)
 
@@ -207,7 +208,6 @@ Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, 
 | `include/nvrhi/nvrhi.h` | `BindingLayoutDesc` | `SetRegisterSpaceAndDescriptorSet` | pending |
 | `include/nvrhi/nvrhi.h` | `BindingSetItem` | `None`, `Texture_SRV`, `Texture_UAV`, `ConstantBuffer`, `Sampler`, etc. (15 factories) | pending |
 | `include/nvrhi/nvrhi.h` | `ShaderTableDesc` | `EnableCaching` | pending |
-| `Engine/Core.h` | `SwapChain`, `DeviceManager`, `Layer` | Virtual interfaces (separate de-virtualization step) | pending |
 
 ## 8. Open limits & risks
 

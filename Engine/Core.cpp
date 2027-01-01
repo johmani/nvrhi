@@ -346,9 +346,9 @@ namespace Core {
                         if (!sc || IsWindowMinimized(*window))
                             continue;
 
-                        sc->UpdateSize();
-                        if (sc->BeginFrame())
-                            window->framebuffer = sc->GetCurrentFramebuffer();
+                        UpdateSwapChainSize(*sc);
+                        if (BeginFrame(*sc))
+                            window->framebuffer = GetCurrentFramebuffer(*sc);
                     }
 
                     {
@@ -385,7 +385,7 @@ namespace Core {
                                 continue;
 
                             window->framebuffer = nullptr;
-                            window->swapChain->Present();
+                            Present(*window->swapChain);
                         }
                     }
                 }
@@ -561,7 +561,7 @@ namespace Core {
 
         if (!applicationDesc.deviceDesc.headlessDevice)
         {
-            mainWindow.swapChain = GPU::GetDeviceManager()->CreateSwapChain(mainWindow.desc.swapChainDesc, mainWindow.handle);
+            mainWindow.swapChain = GPU::CreateSwapChain(*GPU::GetDeviceManager(), mainWindow.desc.swapChainDesc, mainWindow.handle);
         }
     }
 
@@ -647,8 +647,9 @@ namespace Core {
         {
             if (manager)
             {
-                RHI::Device* device = manager->GetDevice();
+                RHI::Device* device = GPU::GetDevice(*manager);
                 RHI::WaitForIdle(device);
+                GPU::DestroyDevice(*manager);
                 delete manager;
             }
         }
@@ -691,57 +692,57 @@ namespace Core {
     // SwapChain
     //////////////////////////////////////////////////////////////////////////
 
-    void SwapChain::ResetBackBuffers()
+    void ReleaseSwapChainFramebuffers(SwapChain& sc)
     {
         CORE_PROFILE_FUNCTION();
 
-        swapChainFramebuffers.Resize(0); // releases the handles
+        sc.swapChainFramebuffers.Resize(0); // releases the handles
     }
 
-    void SwapChain::ResizeBackBuffers()
+    void CreateSwapChainFramebuffers(SwapChain& sc)
     {
         CORE_PROFILE_FUNCTION();
 
-        uint32 backBufferCount = GetBackBufferCount();
-        swapChainFramebuffers.Resize(backBufferCount);
+        uint32 backBufferCount = GetBackBufferCount(sc);
+        sc.swapChainFramebuffers.Resize(backBufferCount);
         for (uint32 index = 0; index < backBufferCount; index++)
         {
-            RHI::Texture* texture = GetBackBuffer(index);
+            RHI::Texture* texture = GetBackBuffer(sc, index);
             RHI::FramebufferAttachment attachment;
             attachment.texture = texture;
 
             RHI::FramebufferDesc framebufferDesc;
             framebufferDesc.colorAttachments.PushBack(attachment);
-            swapChainFramebuffers[index] = RHI::CreateFramebuffer(nvrhiDevice, framebufferDesc);
+            sc.swapChainFramebuffers[index] = RHI::CreateFramebuffer(sc.nvrhiDevice, framebufferDesc);
         }
     }
 
-    void SwapChain::UpdateSize()
+    void UpdateSwapChainSize(SwapChain& sc)
     {
         CORE_PROFILE_FUNCTION();
 
         int height, width;
-        GetWindowClientSize(windowHandle, width, height);
+        GetWindowClientSize(sc.windowHandle, width, height);
         if (width == 0 || height == 0)
             return;
 
-        if (int(desc.backBufferWidth) != width || int(desc.backBufferHeight) != height || (desc.vsync != isVSync && RHI::GetGraphicsAPI(nvrhiDevice) == RHI::GraphicsAPI_VULKAN))
+        if (int(sc.desc.backBufferWidth) != width || int(sc.desc.backBufferHeight) != height || (sc.desc.vsync != sc.isVSync && RHI::GetGraphicsAPI(sc.nvrhiDevice) == RHI::GraphicsAPI_VULKAN))
         {
-            isVSync = desc.vsync;
+            sc.isVSync = sc.desc.vsync;
 
-            ResizeSwapChain(width, height);
+            ResizeSwapChain(sc, width, height);
         }
     }
 
-    RHI::Framebuffer* SwapChain::GetCurrentFramebuffer()
+    RHI::Framebuffer* GetCurrentFramebuffer(const SwapChain& sc)
     {
-        return GetFramebuffer(GetCurrentBackBufferIndex());
+        return GetFramebuffer(sc, GetCurrentBackBufferIndex(sc));
     }
 
-    RHI::Framebuffer* SwapChain::GetFramebuffer(uint32 index)
+    RHI::Framebuffer* GetFramebuffer(const SwapChain& sc, uint32 index)
     {
-        if (index < swapChainFramebuffers.size)
-            return swapChainFramebuffers[index];
+        if (index < sc.swapChainFramebuffers.size)
+            return sc.swapChainFramebuffers[index];
 
         return nullptr;
     }
@@ -765,30 +766,22 @@ namespace Core {
                 return nullptr;
             }
 
-            DeviceManager* dm = nullptr;
+            DeviceManager* dm = new DeviceManager();
+            dm->desc = desc;
 
             const char* apiName = RHI::Utils::GraphicsAPIToString(desc.api);
             LOG_INFO("Trying to create backend API: %s", apiName);
 
-            switch (desc.api)
+            if (CreateDevice(*dm))
             {
-#if NVRHI_HAS_D3D11
-            case RHI::GraphicsAPI_D3D11:  dm = CreateD3D11(); break;
-#endif
-#if NVRHI_HAS_D3D12
-            case RHI::GraphicsAPI_D3D12:  dm = CreateD3D12(); break;
-#endif
-#if NVRHI_HAS_VULKAN
-            case RHI::GraphicsAPI_VULKAN: dm = CreateVULKAN(); break;
-#endif
-            }
+                RHI::GraphicsAPI backend = RHI::GetGraphicsAPI(GetDevice(*dm));
+                LOG_INFO("[Backend API] : %s", RHI::Utils::GraphicsAPIToString(backend));
 
-            if (dm && dm->CreateDevice(desc))
-            {
                 managers.PushBack(dm);
                 return dm;
             }
 
+            DestroyDevice(*dm);
             delete dm;
             LOG_ERROR("Failed to create backend API: %s", apiName);
             return nullptr;
@@ -809,7 +802,7 @@ namespace Core {
             auto& managers = GetAppContext().managers;
 
             if (index < managers.size)
-                return managers[index]->GetDevice();
+                return GetDevice(*managers[index]);
 
             return {};
         }
@@ -894,38 +887,6 @@ namespace Core {
             shader = RHI::CreateShaderLibrary(device, permutationBytecode, permutationSize);
 
             return shader;
-        }
-
-        bool DeviceManager::CreateInstance(const DeviceInstanceDesc& pDesc)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            if (instanceCreated)
-                return true;
-
-            static_cast<DeviceInstanceDesc&>(desc) = pDesc;
-
-            instanceCreated = CreateInstanceInternal();
-            return instanceCreated;
-        }
-
-        bool DeviceManager::CreateDevice(const DeviceDesc& pDesc)
-        {
-            CORE_PROFILE_FUNCTION();
-
-            desc = pDesc;
-
-            if (!CreateInstance(desc))
-                return false;
-
-            if (!CreateDevice())
-                return false;
-
-            RHI::GraphicsAPI backend = RHI::GetGraphicsAPI(GetDevice());
-            const char* apiName = RHI::Utils::GraphicsAPIToString(backend);
-            LOG_INFO("[Backend API] : %s", apiName);
-
-            return true;
         }
 
         void LogDeviceMessage(RHI::MessageSeverity severity, const char* messageText, void* userData)

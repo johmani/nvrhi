@@ -446,25 +446,26 @@ namespace Core {
         void* windowHandle = nullptr;
         StaticArray<RHI::FramebufferHandle, c_MaxBackBuffers> swapChainFramebuffers;
         RHI::DeviceHandle nvrhiDevice;
+        void* backend = nullptr; // owned by the graphics backend
         bool isVSync = false;
-
-        virtual ~SwapChain() = default;
-
-        CORE_API RHI::Framebuffer* GetCurrentFramebuffer();
-        CORE_API RHI::Framebuffer* GetFramebuffer(uint32 index);
-        CORE_API void UpdateSize();
-
-        CORE_API void ResetBackBuffers();
-        CORE_API void ResizeBackBuffers();
-
-        virtual RHI::Texture* GetCurrentBackBuffer() = 0;
-        virtual RHI::Texture* GetBackBuffer(uint32 index) = 0;
-        virtual uint32 GetCurrentBackBufferIndex() = 0;
-        virtual uint32 GetBackBufferCount() = 0;
-        virtual void ResizeSwapChain(uint32 width, uint32 height) = 0;
-        virtual bool Present() = 0;
-        virtual bool BeginFrame() = 0;
     };
+
+    CORE_API RHI::Framebuffer* GetCurrentFramebuffer(const SwapChain& sc);
+    CORE_API RHI::Framebuffer* GetFramebuffer(const SwapChain& sc, uint32 index);
+    CORE_API void UpdateSwapChainSize(SwapChain& sc);
+
+    CORE_API void ReleaseSwapChainFramebuffers(SwapChain& sc);
+    CORE_API void CreateSwapChainFramebuffers(SwapChain& sc);
+
+    // implemented by the active graphics backend
+    CORE_API void DestroySwapChain(SwapChain* sc);
+    CORE_API RHI::Texture* GetCurrentBackBuffer(const SwapChain& sc);
+    CORE_API RHI::Texture* GetBackBuffer(const SwapChain& sc, uint32 index);
+    CORE_API uint32 GetCurrentBackBufferIndex(const SwapChain& sc);
+    CORE_API uint32 GetBackBufferCount(const SwapChain& sc);
+    CORE_API void ResizeSwapChain(SwapChain& sc, uint32 width, uint32 height);
+    CORE_API bool Present(SwapChain& sc);
+    CORE_API bool BeginFrame(SwapChain& sc);
 
 
 #ifdef ENABLE_WINDOW_EVENTS
@@ -591,45 +592,31 @@ namespace Core {
         struct DeviceManager
         {
             DeviceDesc desc;
+            void* backend = nullptr; // owned by the graphics backend
             bool isNvidia = false;
-            bool instanceCreated = false;
+        };
 
-            CORE_API virtual ~DeviceManager() = default;
-            CORE_API bool CreateDevice(const DeviceDesc& desc);
-            CORE_API bool CreateInstance(const DeviceInstanceDesc& desc);
-            virtual SwapChain* CreateSwapChain(const SwapChainDesc& swapChainDesc, void* windowHandle) = 0;
-            virtual bool EnumerateAdapters(Arena* arena, Slice<AdapterInfo>& outAdapters) = 0; // the adapters and names go in arena
-            virtual RHI::Device* GetDevice() const = 0;
-            virtual StringView GetRendererString() const = 0;
-            virtual bool CreateInstanceInternal() = 0;
-            virtual bool CreateDevice() = 0;
-            virtual void ReportLiveObjects() {}
+        // implemented by the active graphics backend
+        CORE_API bool CreateDevice(DeviceManager& dm); // reads dm.desc
+        CORE_API void DestroyDevice(DeviceManager& dm); // also after a failed CreateDevice
+        CORE_API SwapChain* CreateSwapChain(DeviceManager& dm, const SwapChainDesc& swapChainDesc, void* windowHandle);
+        CORE_API bool EnumerateAdapters(Arena* arena, const DeviceInstanceDesc& desc, Slice<AdapterInfo>& outAdapters); // the adapters and names go in arena
+        CORE_API RHI::Device* GetDevice(const DeviceManager& dm);
+        CORE_API StringView GetRendererString(const DeviceManager& dm);
 
 #if NVRHI_HAS_VULKAN
-            virtual bool IsVulkanInstanceExtensionEnabled(const char* extensionName) const { return false; }
-            virtual bool IsVulkanDeviceExtensionEnabled(const char* extensionName) const { return false; }
-            virtual bool IsVulkanLayerEnabled(const char* layerName) const { return false; }
-            virtual void GetEnabledVulkanInstanceExtensions(Array<String>& extensions) const {}
-            virtual void GetEnabledVulkanDeviceExtensions(Array<String>& extensions) const {}
-            virtual void GetEnabledVulkanLayers(Array<String>& layers) const {}
+        CORE_API bool IsVulkanInstanceExtensionEnabled(const DeviceManager& dm, const char* extensionName);
+        CORE_API bool IsVulkanDeviceExtensionEnabled(const DeviceManager& dm, const char* extensionName);
+        CORE_API bool IsVulkanLayerEnabled(const DeviceManager& dm, const char* layerName);
+        CORE_API void GetEnabledVulkanInstanceExtensions(const DeviceManager& dm, Array<String>& extensions);
+        CORE_API void GetEnabledVulkanDeviceExtensions(const DeviceManager& dm, Array<String>& extensions);
+        CORE_API void GetEnabledVulkanLayers(const DeviceManager& dm, Array<String>& layers);
 #endif
-        };
 
         CORE_API DeviceManager* CreateDeviceManager(const DeviceDesc& desc);
         CORE_API DeviceManager* GetDeviceManager(uint32 index = 0);
         CORE_API RHI::DeviceHandle GetDevice(uint32 index = 0);
         CORE_API void TryCreateDefaultDevice();
-
-#if NVRHI_HAS_D3D11
-        CORE_API DeviceManager* CreateD3D11();
-#endif
-#if NVRHI_HAS_D3D12
-        CORE_API DeviceManager* CreateD3D12();
-#endif
-#if NVRHI_HAS_VULKAN
-
-        CORE_API DeviceManager* CreateVULKAN();
-#endif
 
         struct StaticShader
         {
