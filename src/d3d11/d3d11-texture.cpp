@@ -274,7 +274,7 @@ namespace RHI
         ASSERT(texture->desc.isUAV || texture->desc.isRenderTarget);
 #endif
 
-        subresources = subresources.Resolve(texture->desc, false);
+        subresources = Resolve(subresources, texture->desc, false);
         
         for(MipLevel mipLevel = subresources.baseMipLevel; mipLevel < subresources.baseMipLevel + subresources.numMipLevels; mipLevel++)
         {
@@ -312,7 +312,7 @@ namespace RHI
         ASSERT(formatInfo.hasDepth || formatInfo.hasStencil);
 #endif
 
-        subresources = subresources.Resolve(texture->desc, false);
+        subresources = Resolve(subresources, texture->desc, false);
 
         for (MipLevel mipLevel = subresources.baseMipLevel; mipLevel < subresources.baseMipLevel + subresources.numMipLevels; mipLevel++)
         {
@@ -368,7 +368,7 @@ namespace RHI
             }
         }
 
-        subresources = subresources.Resolve(texture->desc, false);
+        subresources = Resolve(subresources, texture->desc, false);
 
         for (MipLevel mipLevel = subresources.baseMipLevel; mipLevel < subresources.baseMipLevel + subresources.numMipLevels; mipLevel++)
         {
@@ -422,8 +422,8 @@ namespace RHI
     void CommandList::copyTextureResource(ID3D11Resource *dst, const TextureDesc& dstDesc, const TextureSlice& dstSlice,
                                              ID3D11Resource *src, const TextureDesc& srcDesc, const TextureSlice& srcSlice)
     {
-        auto resolvedSrcSlice = srcSlice.Resolve(srcDesc);
-        auto resolvedDstSlice = dstSlice.Resolve(dstDesc);
+        auto resolvedSrcSlice = Resolve(srcSlice, srcDesc);
+        auto resolvedDstSlice = Resolve(dstSlice, dstDesc);
 
         ASSERT(resolvedDstSlice.width == resolvedSrcSlice.width);
         ASSERT(resolvedDstSlice.height == resolvedSrcSlice.height);
@@ -474,8 +474,8 @@ namespace RHI
 
     void ResolveTexture(CommandList* commandList, Texture* dest, const TextureSubresourceSet& dstSubresources, Texture* src, const TextureSubresourceSet& srcSubresources)
     {
-        TextureSubresourceSet dstSR = dstSubresources.Resolve(dest->desc, false);
-        TextureSubresourceSet srcSR = srcSubresources.Resolve(src->desc, false);
+        TextureSubresourceSet dstSR = Resolve(dstSubresources, dest->desc, false);
+        TextureSubresourceSet srcSR = Resolve(srcSubresources, src->desc, false);
 
         if (dstSR.numArraySlices != srcSR.numArraySlices || dstSR.numMipLevels != srcSR.numMipLevels)
             // let the validation layer handle the messages
@@ -501,7 +501,7 @@ namespace RHI
         ASSERT(cpuAccess != CpuAccessMode_None);
 
         Texture *t = stagingTexture->texture;
-        auto resolvedSlice = slice.Resolve(t->desc);
+        auto resolvedSlice = Resolve(slice, t->desc);
 
         D3D11_MAP mapType;
         switch(cpuAccess)  // NOLINT(clang-diagnostic-switch-enum)
@@ -553,7 +553,7 @@ namespace RHI
             dimension = desc.dimension;
         }
 
-        subresources = subresources.Resolve(desc, false);
+        subresources = Resolve(subresources, desc, false);
 
         D3D11::ComPtr<ID3D11ShaderResourceView>& srvPtr = m_ShaderResourceViews.Get(TextureBindingKey(subresources, format));
         if (srvPtr == nullptr)
@@ -648,7 +648,7 @@ namespace RHI
             format = desc.format;
         }
 
-        subresources = subresources.Resolve(desc, true);
+        subresources = Resolve(subresources, desc, true);
 
         D3D11::ComPtr<ID3D11RenderTargetView>& rtvPtr = m_RenderTargetViews.Get(TextureBindingKey(subresources, format));
         if (rtvPtr == nullptr)
@@ -725,7 +725,7 @@ namespace RHI
 
     ID3D11DepthStencilView* Texture::getDSV(TextureSubresourceSet subresources, bool isReadOnly)
     {
-        subresources = subresources.Resolve(desc, true);
+        subresources = Resolve(subresources, desc, true);
 
 
         D3D11::ComPtr<ID3D11DepthStencilView>& dsvPtr = m_DepthStencilViews.Get(TextureBindingKey(subresources, desc.format, isReadOnly));
@@ -805,7 +805,7 @@ namespace RHI
             dimension = desc.dimension;
         }
 
-        subresources = subresources.Resolve(desc, true);
+        subresources = Resolve(subresources, desc, true);
 
         D3D11::ComPtr<ID3D11UnorderedAccessView>& uavPtr = m_UnorderedAccessViews.Get(TextureBindingKey(subresources, format));
         if (uavPtr == nullptr)

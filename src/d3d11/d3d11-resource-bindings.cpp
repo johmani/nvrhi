@@ -202,7 +202,7 @@ BindingSetHandle CreateBindingSet(Device* device, const BindingSetDesc& desc, Bi
             ASSERT(ret->constantBuffers[slot] == nullptr);
 
             const auto buffer = static_cast<Buffer*>(binding.resourceHandle);
-            const BufferRange range = binding.range.Resolve(buffer->desc);
+            const BufferRange range = Resolve(binding.range, buffer->desc);
 
             ret->constantBuffers[slot] = buffer->resource.Get();
 

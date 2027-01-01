@@ -38,11 +38,11 @@ namespace RHI
         
         for(auto colorAttachment : desc.colorAttachments)
         {
-            ASSERT(colorAttachment.Valid());
+            ASSERT(Valid(colorAttachment));
             ArrayPush(ret->RTVs, device->getRTVForAttachment(colorAttachment));
         }
 
-        if (desc.depthAttachment.Valid())
+        if (Valid(desc.depthAttachment))
         {
             ret->DSV = device->getDSVForAttachment(desc.depthAttachment);
         }
@@ -70,7 +70,7 @@ namespace RHI
         pso->pRS = device->getRasterizerState(renderState.rasterState);
         pso->pBlendState = device->getBlendState(renderState.blendState);
         pso->pDepthStencilState = device->getDepthStencilState(renderState.depthStencilState);
-        pso->requiresBlendFactor = renderState.blendState.UsesConstantColor(uint32(pso->framebufferInfo.colorFormats.size));
+        pso->requiresBlendFactor = UsesConstantColor(renderState.blendState, uint32(pso->framebufferInfo.colorFormats.size));
         
         pso->shaderMask = ShaderType_None;
 

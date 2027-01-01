@@ -190,7 +190,35 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 ### Struct methods → free functions
 Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
 
-All listed structs are converted.
+| File | Struct | Methods | Status |
+|---|---|---|---|
+| `include/nvrhi/nvrhi.h` | `Viewport` | `Width`, `Height` | done, user confirmed builds & runs |
+| `include/nvrhi/nvrhi.h` | `Rect` | `Width`, `Height` | done, user confirmed builds & runs |
+| `include/nvrhi/nvrhi.h` | `TextureSlice` | `Resolve` | done, needs Windows build |
+| `include/nvrhi/nvrhi.h` | `TextureSubresourceSet` | `Resolve`, `IsEntireTexture` | done, needs Windows build |
+| `include/nvrhi/nvrhi.h` | `BufferRange` | `Resolve`, `IsEntireBuffer` | done, needs Windows build |
+| `include/nvrhi/nvrhi.h` | `BlendState::RenderTarget` | `UsesConstantColor` | done, needs Windows build |
+| `include/nvrhi/nvrhi.h` | `BlendState` | `UsesConstantColor` | done, needs Windows build |
+| `include/nvrhi/nvrhi.h` | `FramebufferAttachment` | `Valid` | done, needs Windows build |
+| `include/nvrhi/nvrhi.h` | `FramebufferInfoEx` | `GetViewport` | done, needs Windows build |
+| `Libs/Camera.h` | `CameraTransform` | `GetRight`, `GetUp`, `GetForward`, `ToViewMatrix` | pending |
+| `Libs/Camera.h` | `CameraView` | `UpdateProjection`, `UpdateMatrices` | pending |
+| `Libs/Camera.h` | `OrbitCamera` | `ZoomSpeed`, `SetViewportSize`, `Focus`, `AddScroll`, `UpdateView`, `OnUpdate` | pending |
+| `Libs/Camera.h` | `FlyCamera` | `SetViewportSize`, `Focus`, `AddScroll`, `UpdateView`, `OnUpdate` | pending |
+| `Libs/Tiny2D/Tiny2D.h` | `DescriptorTableManager` | `Init`, `CreateDescriptor`, `ReleaseDescriptor` | pending |
+| `Libs/Tiny2D/Tiny2D.h` | `Framebuffer` | `Reset`, `Init`, `Clear` | pending |
+| `Libs/Tiny2D/Tiny2D.h` | `LinePass`, `InstancedPass` | `Init`, `ResizeBuffer`, `Begin`, `End` | pending |
+| `Libs/Tiny2D/Tiny2D.h` | `spriteAttributes`, `TextAttributes` | `GetVertexAttributeDesc`, `GetVertexBuffers` | pending |
+| `Libs/Tiny2D/Tiny2D.h` | `CircleAttributes`, `BoxAttributes` | `GetName`, `CreateInputLayout` | pending |
+| `src/d3d11/d3d11-backend.h` | `Texture` | `getSRV`, `getRTV`, `getDSV`, `getUAV` | pending |
+| `src/d3d11/d3d11-backend.h` | `Buffer` | `getSRV`, `getUAV` | pending |
+| `src/d3d11/d3d11-backend.h` | `ViewCache` | `Get` | pending |
+| `src/d3d11/d3d11-backend.h` | `BindingSet` | `isSupersetOf` | pending |
+| `src/d3d11/d3d11-backend.h` | `CommandList` | `enterUAVOverlapSection`, `leaveUAVOverlapSection`, `copyTextureResource`, `bindGraphicsPipeline`, `prepareToBindGraphicsResourceSets`, `bindGraphicsResourceSets`, `bindComputeResourceSets` | pending |
+| `src/d3d11/d3d11-backend.h` | `Device` | `createStagingBackingTexture`, `getRTVForAttachment`, `getDSVForAttachment`, `getBlendState`, `getDepthStencilState`, `getRasterizerState` | pending |
+| `src/d3d11/d3d11-backend.h` | `Context` | `error` | pending |
+
+Order is top to bottom, public API first. Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`, `ScopedBuffer`. `DX12SwapChain` waits for the DX12 port.
 
 ## 8. Open limits & risks
 

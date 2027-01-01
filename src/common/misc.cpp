@@ -30,22 +30,22 @@ namespace RHI
         return version == c_HeaderVersion;
     }
 
-    TextureSlice TextureSlice::Resolve(const TextureDesc& desc) const
+    TextureSlice Resolve(const TextureSlice& slice, const TextureDesc& desc)
     {
-        TextureSlice ret(*this);
+        TextureSlice ret(slice);
 
-        ASSERT(mipLevel < desc.mipLevels);
+        ASSERT(slice.mipLevel < desc.mipLevels);
 
-        if (width == uint32(-1))
-            ret.width = max(desc.width >> mipLevel, 1u);
+        if (slice.width == uint32(-1))
+            ret.width = max(desc.width >> slice.mipLevel, 1u);
 
-        if (height == uint32(-1))
-            ret.height = max(desc.height >> mipLevel, 1u);
+        if (slice.height == uint32(-1))
+            ret.height = max(desc.height >> slice.mipLevel, 1u);
 
-        if (depth == uint32(-1))
+        if (slice.depth == uint32(-1))
         {
             if (desc.dimension == TextureDimension_Texture3D)
-                ret.depth = max(desc.depth >> mipLevel, 1u);
+                ret.depth = max(desc.depth >> slice.mipLevel, 1u);
             else
                 ret.depth = 1;
         }
@@ -53,10 +53,10 @@ namespace RHI
         return ret;
     }
         
-    TextureSubresourceSet TextureSubresourceSet::Resolve(const TextureDesc& desc, bool singleMipLevel) const
+    TextureSubresourceSet Resolve(const TextureSubresourceSet& set, const TextureDesc& desc, bool singleMipLevel)
     {
         TextureSubresourceSet ret;
-        ret.baseMipLevel = baseMipLevel;
+        ret.baseMipLevel = set.baseMipLevel;
 
         if (singleMipLevel)
         {
@@ -64,8 +64,8 @@ namespace RHI
         }
         else
         {
-            int lastMipLevelPlusOne = min(baseMipLevel + numMipLevels, desc.mipLevels);
-            ret.numMipLevels = MipLevel(max(0u, lastMipLevelPlusOne - baseMipLevel));
+            int lastMipLevelPlusOne = min(set.baseMipLevel + set.numMipLevels, desc.mipLevels);
+            ret.numMipLevels = MipLevel(max(0u, lastMipLevelPlusOne - set.baseMipLevel));
         }
 
         switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
@@ -75,9 +75,9 @@ namespace RHI
         case TextureDimension_TextureCube:
         case TextureDimension_TextureCubeArray:
         case TextureDimension_Texture2DMSArray: {
-            ret.baseArraySlice = baseArraySlice;
-            int lastArraySlicePlusOne = min(baseArraySlice + numArraySlices, desc.arraySize);
-            ret.numArraySlices = ArraySlice(max(0u, lastArraySlicePlusOne - baseArraySlice));
+            ret.baseArraySlice = set.baseArraySlice;
+            int lastArraySlicePlusOne = min(set.baseArraySlice + set.numArraySlices, desc.arraySize);
+            ret.numArraySlices = ArraySlice(max(0u, lastArraySlicePlusOne - set.baseArraySlice));
             break;
         }
         default: 
@@ -89,9 +89,9 @@ namespace RHI
         return ret;
     }
 
-    bool TextureSubresourceSet::IsEntireTexture(const TextureDesc& desc) const
+    bool IsEntireTexture(const TextureSubresourceSet& set, const TextureDesc& desc)
     {
-        if (baseMipLevel > 0u || baseMipLevel + numMipLevels < desc.mipLevels)
+        if (set.baseMipLevel > 0u || set.baseMipLevel + set.numMipLevels < desc.mipLevels)
             return false;
 
         switch (desc.dimension)  // NOLINT(clang-diagnostic-switch-enum)
@@ -101,37 +101,37 @@ namespace RHI
         case TextureDimension_TextureCube:
         case TextureDimension_TextureCubeArray:
         case TextureDimension_Texture2DMSArray: 
-            if (baseArraySlice > 0u || baseArraySlice + numArraySlices < desc.arraySize)
+            if (set.baseArraySlice > 0u || set.baseArraySlice + set.numArraySlices < desc.arraySize)
                 return false;
         default:
             return true;
         }
     }
     
-    BufferRange BufferRange::Resolve(const BufferDesc& desc) const
+    BufferRange Resolve(const BufferRange& range, const BufferDesc& desc)
     {
         BufferRange result;
-        result.byteOffset = min(byteOffset, desc.byteSize);
-        if (byteSize == 0)
+        result.byteOffset = min(range.byteOffset, desc.byteSize);
+        if (range.byteSize == 0)
             result.byteSize = desc.byteSize - result.byteOffset;
         else
-            result.byteSize = min(byteSize, desc.byteSize - result.byteOffset);
+            result.byteSize = min(range.byteSize, desc.byteSize - result.byteOffset);
         return result;
     }
     
-    bool BlendState::RenderTarget::UsesConstantColor() const
+    bool UsesConstantColor(const BlendState::RenderTarget& target)
     {
-        return srcBlend == BlendFactor_ConstantColor || srcBlend == BlendFactor_OneMinusConstantColor ||
-            destBlend == BlendFactor_ConstantColor || destBlend == BlendFactor_OneMinusConstantColor ||
-            srcBlendAlpha == BlendFactor_ConstantColor || srcBlendAlpha == BlendFactor_OneMinusConstantColor ||
-            destBlendAlpha == BlendFactor_ConstantColor || destBlendAlpha == BlendFactor_OneMinusConstantColor;
+        return target.srcBlend == BlendFactor_ConstantColor || target.srcBlend == BlendFactor_OneMinusConstantColor ||
+            target.destBlend == BlendFactor_ConstantColor || target.destBlend == BlendFactor_OneMinusConstantColor ||
+            target.srcBlendAlpha == BlendFactor_ConstantColor || target.srcBlendAlpha == BlendFactor_OneMinusConstantColor ||
+            target.destBlendAlpha == BlendFactor_ConstantColor || target.destBlendAlpha == BlendFactor_OneMinusConstantColor;
     }
 
-    bool BlendState::UsesConstantColor(uint32 numTargets) const
+    bool UsesConstantColor(const BlendState& state, uint32 numTargets)
     {
         for (uint32 rt = 0; rt < numTargets; rt++)
         {
-            if (targets[rt].UsesConstantColor())
+            if (UsesConstantColor(state.targets[rt]))
                 return true;
         }
 
@@ -146,14 +146,14 @@ namespace RHI
             ArrayPush(colorFormats, attachment.format == Format_UNKNOWN && attachment.texture ? GetDesc(attachment.texture).format : attachment.format);
         }
 
-        if (desc.depthAttachment.Valid())
+        if (Valid(desc.depthAttachment))
         {
             const TextureDesc& textureDesc = GetDesc(desc.depthAttachment.texture);
             depthFormat = textureDesc.format;
             sampleCount = textureDesc.sampleCount;
             sampleQuality = textureDesc.sampleQuality;
         }
-        else if (!ArrayEmpty(desc.colorAttachments) && desc.colorAttachments[0].Valid())
+        else if (!ArrayEmpty(desc.colorAttachments) && Valid(desc.colorAttachments[0]))
         {
             const TextureDesc& textureDesc = GetDesc(desc.colorAttachments[0].texture);
             sampleCount = textureDesc.sampleCount;
@@ -164,18 +164,18 @@ namespace RHI
     FramebufferInfoEx::FramebufferInfoEx(const FramebufferDesc& desc)
         : FramebufferInfo(desc)
     {
-        if (desc.depthAttachment.Valid())
+        if (Valid(desc.depthAttachment))
         {
             const TextureDesc& textureDesc = GetDesc(desc.depthAttachment.texture);
-            TextureSubresourceSet const subresources = desc.depthAttachment.subresources.Resolve(textureDesc, true);
+            TextureSubresourceSet const subresources = Resolve(desc.depthAttachment.subresources, textureDesc, true);
             width = max(textureDesc.width >> subresources.baseMipLevel, 1u);
             height = max(textureDesc.height >> subresources.baseMipLevel, 1u);
             arraySize = subresources.numArraySlices;
         }
-        else if (!ArrayEmpty(desc.colorAttachments) && desc.colorAttachments[0].Valid())
+        else if (!ArrayEmpty(desc.colorAttachments) && Valid(desc.colorAttachments[0]))
         {
             const TextureDesc& textureDesc = GetDesc(desc.colorAttachments[0].texture);
-            TextureSubresourceSet const subresources = desc.colorAttachments[0].subresources.Resolve(textureDesc, true);
+            TextureSubresourceSet const subresources = Resolve(desc.colorAttachments[0].subresources, textureDesc, true);
             width = max(textureDesc.width >> subresources.baseMipLevel, 1u);
             height = max(textureDesc.height >> subresources.baseMipLevel, 1u);
             arraySize = subresources.numArraySlices;
@@ -192,13 +192,13 @@ namespace RHI
                 ResourceStates_RenderTarget);
         }
 
-        if (desc.depthAttachment.Valid())
+        if (Valid(desc.depthAttachment))
         {
             SetTextureState(commandList, desc.depthAttachment.texture, desc.depthAttachment.subresources,
                 desc.depthAttachment.isReadOnly ? ResourceStates_DepthRead : ResourceStates_DepthWrite);
         }
         
-        if (desc.shadingRateAttachment.Valid())
+        if (Valid(desc.shadingRateAttachment))
         {
             SetTextureState(commandList, desc.shadingRateAttachment.texture, desc.shadingRateAttachment.subresources,
                 RHI::ResourceStates_ShadingRateSurface);

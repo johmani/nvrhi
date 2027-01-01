@@ -99,10 +99,10 @@ namespace RHI
         Viewport(float _minX, float _maxX, float _minY, float _maxY, float _minZ, float _maxZ)
             : minX(_minX), maxX(_maxX), minY(_minY), maxY(_maxY), minZ(_minZ), maxZ(_maxZ)
         { }
-
-        [[nodiscard]] float Width() const { return maxX - minX; }
-        [[nodiscard]] float Height() const { return maxY - minY; }
     };
+
+    [[nodiscard]] inline float Width(const Viewport& r) { return r.maxX - r.minX; }
+    [[nodiscard]] inline float Height(const Viewport& r) { return r.maxY - r.minY; }
 
     inline bool operator==(const Viewport& a, const Viewport& b)
     {
@@ -129,10 +129,10 @@ namespace RHI
             , maxY(CeilToInt(viewport.maxY))
         {
         }
-
-        [[nodiscard]] int Width() const { return maxX - minX; }
-        [[nodiscard]] int Height() const { return maxY - minY; }
     };
+
+    [[nodiscard]] inline int Width(const Rect& r) { return r.maxX - r.minX; }
+    [[nodiscard]] inline int Height(const Rect& r) { return r.maxY - r.minY; }
 
     inline bool operator==(const Rect& a, const Rect& b) { return a.minX == b.minX && a.minY == b.minY && a.maxX == b.maxX && a.maxY == b.maxY; }
 
@@ -507,16 +507,16 @@ namespace RHI
         uint32 y = 0;
         uint32 z = 0;
         // -1 means the entire dimension is part of the region
-        // resolve() below will translate these values into actual dimensions
+        // Resolve() below will translate these values into actual dimensions
         uint32 width = uint32(-1);
         uint32 height = uint32(-1);
         uint32 depth = uint32(-1);
 
         MipLevel mipLevel = 0;
         ArraySlice arraySlice = 0;
-
-        [[nodiscard]] NVRHI_API TextureSlice Resolve(const TextureDesc& desc) const;
     };
+
+    [[nodiscard]] NVRHI_API TextureSlice Resolve(const TextureSlice& slice, const TextureDesc& desc);
 
     struct TextureSubresourceSet
     {
@@ -538,11 +538,12 @@ namespace RHI
         {
         }
 
-        [[nodiscard]] NVRHI_API TextureSubresourceSet Resolve(const TextureDesc& desc, bool singleMipLevel) const;
-        [[nodiscard]] NVRHI_API bool IsEntireTexture(const TextureDesc& desc) const;
 
         // see the bottom of this file for the HashValue overload for TextureSubresourceSet
     };
+
+    [[nodiscard]] NVRHI_API TextureSubresourceSet Resolve(const TextureSubresourceSet& set, const TextureDesc& desc, bool singleMipLevel);
+    [[nodiscard]] NVRHI_API bool IsEntireTexture(const TextureSubresourceSet& set, const TextureDesc& desc);
 
     inline bool operator==(const TextureSubresourceSet& a, const TextureSubresourceSet& b) { return a.baseMipLevel == b.baseMipLevel && a.numMipLevels == b.numMipLevels && a.baseArraySlice == b.baseArraySlice && a.numArraySlices == b.numArraySlices; }
 
@@ -719,9 +720,10 @@ namespace RHI
             , byteSize(_byteSize)
         { }
 
-        [[nodiscard]] NVRHI_API BufferRange Resolve(const BufferDesc& desc) const;
-        [[nodiscard]] constexpr bool IsEntireBuffer(const BufferDesc& desc) const { return (byteOffset == 0) && (byteSize == ~0ull || byteSize == desc.byteSize); }
     };
+
+    [[nodiscard]] NVRHI_API BufferRange Resolve(const BufferRange& range, const BufferDesc& desc);
+    [[nodiscard]] constexpr bool IsEntireBuffer(const BufferRange& range, const BufferDesc& desc) { return (range.byteOffset == 0) && (range.byteSize == ~0ull || range.byteSize == desc.byteSize); }
 
     constexpr bool operator==(const BufferRange& a, const BufferRange& b) { return a.byteOffset == b.byteOffset && a.byteSize == b.byteSize; }
 
@@ -932,15 +934,14 @@ namespace RHI
             BlendFactor destBlendAlpha = BlendFactor_Zero;
             BlendOp     blendOpAlpha = BlendOp_Add;
             ColorMask   colorWriteMask = ColorMask_All;
-
-            [[nodiscard]] NVRHI_API bool UsesConstantColor() const;
         };
 
         RenderTarget targets[c_MaxRenderTargets];
         bool alphaToCoverageEnable = false;
-
-        [[nodiscard]] bool UsesConstantColor(uint32 numTargets) const;
     };
+
+    [[nodiscard]] NVRHI_API bool UsesConstantColor(const BlendState::RenderTarget& target);
+    [[nodiscard]] NVRHI_API bool UsesConstantColor(const BlendState& state, uint32 numTargets);
 
     constexpr bool operator==(const BlendState::RenderTarget& a, const BlendState::RenderTarget& b)
     {
@@ -1142,9 +1143,9 @@ namespace RHI
         TextureSubresourceSet subresources = TextureSubresourceSet(0, 1, 0, 1);
         Format format = Format_UNKNOWN;
         bool isReadOnly = false;
-
-        [[nodiscard]] bool Valid() const { return texture != nullptr; }
     };
+
+    [[nodiscard]] inline bool Valid(const FramebufferAttachment& attachment) { return attachment.texture != nullptr; }
 
     constexpr void SetArraySlice(FramebufferAttachment& attachment, ArraySlice index) { attachment.subresources.baseArraySlice = index; attachment.subresources.numArraySlices = 1; }
     constexpr void SetMipLevel(FramebufferAttachment& attachment, MipLevel level) { attachment.subresources.baseMipLevel = level; attachment.subresources.numMipLevels = 1; }
@@ -1195,11 +1196,9 @@ namespace RHI
         FramebufferInfoEx() = default;
         NVRHI_API FramebufferInfoEx(const FramebufferDesc& desc);
 
-        [[nodiscard]] Viewport GetViewport(float minZ = 0.f, float maxZ = 1.f) const
-        {
-            return Viewport(0.f, float(width), 0.f, float(height), minZ, maxZ);
-        }
     };
+
+    [[nodiscard]] inline Viewport GetViewport(const FramebufferInfoEx& info, float minZ = 0.f, float maxZ = 1.f) { return Viewport(0.f, float(info.width), 0.f, float(info.height), minZ, maxZ); }
 
     struct Framebuffer;
     uint32 AddRef(Framebuffer* resource);

@@ -271,7 +271,7 @@ namespace RHI
             format = desc.format;
         }
 
-        range = range.Resolve(desc);
+        range = Resolve(range, desc);
 
         D3D11::ComPtr<ID3D11ShaderResourceView>& srv = m_ShaderResourceViews.Get(BufferBindingKey(range, format, type));
         if (srv)
@@ -332,7 +332,7 @@ namespace RHI
             format = desc.format;
         }
 
-        range = range.Resolve(desc);
+        range = Resolve(range, desc);
 
         D3D11::ComPtr<ID3D11UnorderedAccessView>& uav = m_UnorderedAccessViews.Get(BufferBindingKey(range, format, type));
         if (uav)
