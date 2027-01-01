@@ -507,16 +507,12 @@ namespace RHI
         // begin tracking the texture from the initial state and transition it to the initial state 
         // on command list close.
         bool keepInitialState = false;
-
-        constexpr void SetClearValue(const Color& value) { clearValue = value; useClearValue = true; }
-        
-        // Sets both initialState and keepInitialState
-        constexpr void EnableAutomaticStateTracking(ResourceStates _initialState)
-        {
-            initialState = _initialState;
-            keepInitialState = true;
-        }
     };
+
+    constexpr void SetClearValue(TextureDesc& desc, const Color& value) { desc.clearValue = value; desc.useClearValue = true; }
+
+    // Sets both initialState and keepInitialState
+    constexpr void EnableAutomaticStateTracking(TextureDesc& desc, ResourceStates state) { desc.initialState = state; desc.keepInitialState = true; }
 
     // Describes a 2D or 3D section of a single mip level, single array slice of a texture.
     struct TextureSlice
@@ -727,14 +723,10 @@ namespace RHI
         CpuAccessMode cpuAccess = CpuAccessMode_None;
 
         SharedResourceFlags sharedResourceFlags = SharedResourceFlags_None;
-
-        // Sets both initialState and keepInitialState
-        constexpr void EnableAutomaticStateTracking(ResourceStates _initialState)
-        {
-            initialState = _initialState;
-            keepInitialState = true;
-        }
     };
+
+    // Sets both initialState and keepInitialState
+    constexpr void EnableAutomaticStateTracking(BufferDesc& desc, ResourceStates state) { desc.initialState = state; desc.keepInitialState = true; }
 
     struct BufferRange
     {
@@ -1048,9 +1040,9 @@ namespace RHI
         bool quadFillEnable = false;
         char samplePositionsX[16]{};
         char samplePositionsY[16]{};
-        
-        constexpr void SetSamplePositions(const char* x, const char* y, int count) { for (int i = 0; i < count; i++) { samplePositionsX[i] = x[i]; samplePositionsY[i] = y[i]; } }
     };
+
+    constexpr void SetSamplePositions(RasterState& state, const char* x, const char* y, int count) { for (int i = 0; i < count; i++) { state.samplePositionsX[i] = x[i]; state.samplePositionsY[i] = y[i]; } }
 
     //////////////////////////////////////////////////////////////////////////
     // Depth Stencil State
@@ -1180,12 +1172,12 @@ namespace RHI
         TextureSubresourceSet subresources = TextureSubresourceSet(0, 1, 0, 1);
         Format format = Format_UNKNOWN;
         bool isReadOnly = false;
-        
-        constexpr void SetArraySlice(ArraySlice index) { subresources.baseArraySlice = index; subresources.numArraySlices = 1; }
-        constexpr void SetMipLevel(MipLevel level) { subresources.baseMipLevel = level; subresources.numMipLevels = 1; }
 
         [[nodiscard]] bool Valid() const { return texture != nullptr; }
     };
+
+    constexpr void SetArraySlice(FramebufferAttachment& attachment, ArraySlice index) { attachment.subresources.baseArraySlice = index; attachment.subresources.numArraySlices = 1; }
+    constexpr void SetMipLevel(FramebufferAttachment& attachment, MipLevel level) { attachment.subresources.baseMipLevel = level; attachment.subresources.numMipLevels = 1; }
 
     struct FramebufferDesc
     {
@@ -1535,9 +1527,9 @@ namespace RHI
             bool trackLiveness = true;
             bool isTopLevel = false;
             bool isVirtual = false;
-
-            void SetTopLevelMaxInstances(size_t value) { topLevelMaxInstances = value; isTopLevel = true; }
         };
+
+        inline void SetTopLevelMaxInstances(AccelStructDesc& desc, size_t value) { desc.topLevelMaxInstances = value; desc.isTopLevel = true; }
 
         //////////////////////////////////////////////////////////////////////////
         // rt::AccelStruct
@@ -1814,10 +1806,10 @@ namespace RHI
 
         Slice<BindingLayoutItem> bindings;
         VulkanBindingOffsets bindingOffsets;
-
-        // Sets both registerSpace and registerSpaceIsDescriptorSet
-        void SetRegisterSpaceAndDescriptorSet(uint32 value) { registerSpace = value; registerSpaceIsDescriptorSet = true; }
     };
+
+    // Sets both registerSpace and registerSpaceIsDescriptorSet
+    inline void SetRegisterSpaceAndDescriptorSet(BindingLayoutDesc& desc, uint32 value) { desc.registerSpace = value; desc.registerSpaceIsDescriptorSet = true; }
 
     // Bindless layouts allow applications to attach a descriptor table to an unbounded
     // resource array in the shader. The size of the array is not known ahead of time.
@@ -2538,9 +2530,9 @@ namespace RHI
             uint32 maxEntries = 0;
 
             StringView debugName;
-
-            void EnableCaching(uint32 _maxEntries) { isCached = true; maxEntries = _maxEntries; }
         };
+
+        inline void EnableCaching(ShaderTableDesc& desc, uint32 entries) { desc.isCached = true; desc.maxEntries = entries; }
 
         struct ShaderTable;
         uint32 AddRef(ShaderTable* resource);
