@@ -81,8 +81,8 @@ namespace RHI
         // Release the strong references to pipeline objects
         commandList->m_CurrentGraphicsPipeline = nullptr;
         commandList->m_CurrentFramebuffer = nullptr;
-        commandList->m_CurrentBindings.Resize(0);
-        commandList->m_CurrentVertexBuffers.Resize(0);
+        ArrayResize(commandList->m_CurrentBindings, 0);
+        ArrayResize(commandList->m_CurrentVertexBuffers, 0);
         commandList->m_CurrentIndexBuffer = nullptr;
         commandList->m_CurrentComputePipeline = nullptr;
         commandList->m_CurrentIndirectBuffer = nullptr;

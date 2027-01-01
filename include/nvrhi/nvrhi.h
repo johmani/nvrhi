@@ -1115,7 +1115,7 @@ namespace RHI
         StaticArray<Viewport, c_MaxViewports> viewports;
         StaticArray<Rect, c_MaxViewports> scissorRects;
 
-        void AddViewportAndScissorRect(const Viewport& v) { viewports.PushBack(v); scissorRects.PushBack(Rect(v)); }
+        void AddViewportAndScissorRect(const Viewport& v) { ArrayPush(viewports, v); ArrayPush(scissorRects, Rect(v)); }
     };
 
     //////////////////////////////////////////////////////////////////////////

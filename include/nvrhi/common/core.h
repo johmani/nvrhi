@@ -620,7 +620,7 @@ struct StaticArray
         : size(0)
     {
         for (auto i : il)
-            PushBack(i);
+            ArrayPush(*this, i);
     }
 
     T& operator[](size_t pos)
@@ -635,75 +635,99 @@ struct StaticArray
         return data[pos];
     }
 
-    T& Front() noexcept             { return data[0]; }
-    const T& Front() const noexcept { return data[0]; }
-    T& Back() noexcept              { return data[size - 1]; }
-    const T& Back() const noexcept  { return data[size - 1]; }
-
     T* begin() noexcept             { return data; }
     const T* begin() const noexcept { return data; }
     T* end() noexcept               { return data + size; }
     const T* end() const noexcept   { return data + size; }
 
-    bool Empty() const noexcept                { return size == 0; }
-    constexpr size_t MaxSize() const noexcept  { return N; }
-
-    void Fill(const T& value) noexcept
-    {
-        for (size_t i = 0; i < N; i++)
-            data[i] = value;
-        size = N;
-    }
-
-    void PushBack(const T& value) noexcept
-    {
-        ASSERT(size < N);
-        data[size] = value;
-        size++;
-    }
-
-    void PushBack(T&& value) noexcept
-    {
-        ASSERT(size < N);
-        data[size] = ::move(value);
-        size++;
-    }
-
-    void PopBack() noexcept
-    {
-        ASSERT(size > 0);
-        size--;
-    }
-
-    void Resize(size_t newSize) noexcept
-    {
-        ASSERT(newSize <= N);
-
-        if (size > newSize)
-        {
-            for (size_t i = newSize; i < size; i++)
-                data[i] = T{};
-        }
-        else
-        {
-            for (size_t i = size; i < newSize; i++)
-                data[i] = T{};
-        }
-
-        size = newSize;
-    }
-
-    T& EmplaceBack() noexcept
-    {
-        ASSERT(size < N);
-        ++size;
-        Back() = T{};
-        return Back();
-    }
-
     T data[N] = {};
     size_t size = 0;
 };
+
+// Keeps the pushed value out of template deduction so it converts to the element type.
+template <typename T>
+struct StaticArrayValue
+{
+    using Type = T;
+};
+
+template <typename T, uint32 N>
+T& ArrayFront(StaticArray<T, N>& array) noexcept { return array.data[0]; }
+
+template <typename T, uint32 N>
+const T& ArrayFront(const StaticArray<T, N>& array) noexcept { return array.data[0]; }
+
+template <typename T, uint32 N>
+T& ArrayBack(StaticArray<T, N>& array) noexcept { return array.data[array.size - 1]; }
+
+template <typename T, uint32 N>
+const T& ArrayBack(const StaticArray<T, N>& array) noexcept { return array.data[array.size - 1]; }
+
+template <typename T, uint32 N>
+bool ArrayEmpty(const StaticArray<T, N>& array) noexcept { return array.size == 0; }
+
+template <typename T, uint32 N>
+constexpr size_t ArrayMaxSize(const StaticArray<T, N>&) noexcept { return N; }
+
+template <typename T, uint32 N>
+void ArrayFill(StaticArray<T, N>& array, const typename StaticArrayValue<T>::Type& value) noexcept
+{
+    for (size_t i = 0; i < N; i++)
+        array.data[i] = value;
+    array.size = N;
+}
+
+template <typename T, uint32 N>
+void ArrayPush(StaticArray<T, N>& array, const typename StaticArrayValue<T>::Type& value) noexcept
+{
+    ASSERT(array.size < N);
+    array.data[array.size] = value;
+    array.size++;
+}
+
+template <typename T, uint32 N>
+void ArrayPush(StaticArray<T, N>& array, typename StaticArrayValue<T>::Type&& value) noexcept
+{
+    ASSERT(array.size < N);
+    array.data[array.size] = ::move(value);
+    array.size++;
+}
+
+template <typename T, uint32 N>
+void ArrayPop(StaticArray<T, N>& array) noexcept
+{
+    ASSERT(array.size > 0);
+    array.size--;
+}
+
+template <typename T, uint32 N>
+void ArrayResize(StaticArray<T, N>& array, size_t newSize) noexcept
+{
+    ASSERT(newSize <= N);
+
+    if (array.size > newSize)
+    {
+        for (size_t i = newSize; i < array.size; i++)
+            array.data[i] = T{};
+    }
+    else
+    {
+        for (size_t i = array.size; i < newSize; i++)
+            array.data[i] = T{};
+    }
+
+    array.size = newSize;
+}
+
+template <typename T, uint32 N>
+T& ArrayEmplace(StaticArray<T, N>& array) noexcept
+{
+    ASSERT(array.size < N);
+    array.size++;
+    T& back = ArrayBack(array);
+    back = T{};
+    return back;
+}
 
 //////////////////////////////////////////////////////////////////////////
 // Math

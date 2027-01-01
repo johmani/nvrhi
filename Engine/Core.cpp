@@ -691,7 +691,7 @@ namespace Core {
     {
         CORE_PROFILE_FUNCTION();
 
-        sc.swapChainFramebuffers.Resize(0); // releases the handles
+        ArrayResize(sc.swapChainFramebuffers, 0); // releases the handles
     }
 
     void CreateSwapChainFramebuffers(SwapChain& sc)
@@ -699,7 +699,7 @@ namespace Core {
         CORE_PROFILE_FUNCTION();
 
         uint32 backBufferCount = GetBackBufferCount(sc);
-        sc.swapChainFramebuffers.Resize(backBufferCount);
+        ArrayResize(sc.swapChainFramebuffers, backBufferCount);
         for (uint32 index = 0; index < backBufferCount; index++)
         {
             RHI::Texture* texture = GetBackBuffer(sc, index);
@@ -707,7 +707,7 @@ namespace Core {
             attachment.texture = texture;
 
             RHI::FramebufferDesc framebufferDesc;
-            framebufferDesc.colorAttachments.PushBack(attachment);
+            ArrayPush(framebufferDesc.colorAttachments, attachment);
             sc.swapChainFramebuffers[index] = RHI::CreateFramebuffer(sc.nvrhiDevice, framebufferDesc);
         }
     }
@@ -755,7 +755,7 @@ namespace Core {
             auto& c = GetAppContext();
             auto& managers = c.managers;
 
-            if (managers.size == managers.MaxSize())
+            if (managers.size == ArrayMaxSize(managers))
             {
                 LOG_ERROR("Too many device managers");
                 return nullptr;
@@ -772,7 +772,7 @@ namespace Core {
                 RHI::GraphicsAPI backend = RHI::GetGraphicsAPI(GetDevice(*dm));
                 LOG_INFO("[Backend API] : %s", RHI::Utils::GraphicsAPIToString(backend));
 
-                managers.PushBack(dm);
+                ArrayPush(managers, dm);
                 return dm;
             }
 

@@ -2922,7 +2922,7 @@ namespace Core {
         ArenaArrayInsert(context.windows, context.windows.count, &window);
 
         // the main window is created before the device, the application creates its swap chain
-        if (!context.managers.Empty())
+        if (!ArrayEmpty(context.managers))
             window.swapChain = GPU::CreateSwapChain(*GPU::GetDeviceManager(), window.desc.swapChainDesc, window.handle);
     }
 

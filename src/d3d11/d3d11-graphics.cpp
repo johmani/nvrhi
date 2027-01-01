@@ -39,7 +39,7 @@ namespace RHI
         for(auto colorAttachment : desc.colorAttachments)
         {
             ASSERT(colorAttachment.Valid());
-            ret->RTVs.PushBack(device->getRTVForAttachment(colorAttachment));
+            ArrayPush(ret->RTVs, device->getRTVForAttachment(colorAttachment));
         }
 
         if (desc.depthAttachment.Valid())
@@ -194,7 +194,7 @@ namespace RHI
 
             // Convert from RefCountPtr<T>[] to T[]
             for (const auto& RTV : framebuffer->RTVs)
-                RTVs.PushBack(RTV.Get());
+                ArrayPush(RTVs, RTV.Get());
 
             if (pipeline->pixelShaderHasUAVs)
             {
@@ -354,7 +354,7 @@ namespace RHI
             commandList->m_CurrentViewports = state.viewport;
             commandList->m_CurrentBlendConstantColor = state.blendConstantColor;
 
-            commandList->m_CurrentBindings.Resize(state.bindings.size);
+            ArrayResize(commandList->m_CurrentBindings, state.bindings.size);
             for(size_t i = 0; i < state.bindings.size; i++)
             {
                 commandList->m_CurrentBindings[i] = state.bindings[i];
@@ -363,7 +363,7 @@ namespace RHI
             commandList->m_CurrentVertexBufferBindings = state.vertexBuffers;
             commandList->m_CurrentIndexBufferBinding = state.indexBuffer;
 
-            commandList->m_CurrentVertexBuffers.Resize(state.vertexBuffers.size);
+            ArrayResize(commandList->m_CurrentVertexBuffers, state.vertexBuffers.size);
             for (size_t i = 0; i < state.vertexBuffers.size; i++)
             {
                 commandList->m_CurrentVertexBuffers[i] = state.vertexBuffers[i].buffer;

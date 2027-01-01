@@ -143,7 +143,7 @@ namespace RHI
         for (size_t i = 0; i < desc.colorAttachments.size; i++)
         {
             const FramebufferAttachment& attachment = desc.colorAttachments[i];
-            colorFormats.PushBack(attachment.format == Format_UNKNOWN && attachment.texture ? GetDesc(attachment.texture).format : attachment.format);
+            ArrayPush(colorFormats, attachment.format == Format_UNKNOWN && attachment.texture ? GetDesc(attachment.texture).format : attachment.format);
         }
 
         if (desc.depthAttachment.Valid())
@@ -153,7 +153,7 @@ namespace RHI
             sampleCount = textureDesc.sampleCount;
             sampleQuality = textureDesc.sampleQuality;
         }
-        else if (!desc.colorAttachments.Empty() && desc.colorAttachments[0].Valid())
+        else if (!ArrayEmpty(desc.colorAttachments) && desc.colorAttachments[0].Valid())
         {
             const TextureDesc& textureDesc = GetDesc(desc.colorAttachments[0].texture);
             sampleCount = textureDesc.sampleCount;
@@ -172,7 +172,7 @@ namespace RHI
             height = max(textureDesc.height >> subresources.baseMipLevel, 1u);
             arraySize = subresources.numArraySlices;
         }
-        else if (!desc.colorAttachments.Empty() && desc.colorAttachments[0].Valid())
+        else if (!ArrayEmpty(desc.colorAttachments) && desc.colorAttachments[0].Valid())
         {
             const TextureDesc& textureDesc = GetDesc(desc.colorAttachments[0].texture);
             TextureSubresourceSet const subresources = desc.colorAttachments[0].subresources.Resolve(textureDesc, true);

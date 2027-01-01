@@ -170,13 +170,14 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
+- **`StaticArray` methods to free functions (needs Windows build & run):** `ArrayFront/Back/Empty/MaxSize/Fill/Push/Pop/Resize/Emplace`. Constructors, `operator[]` and `begin`/`end` stay members. `StaticArrayValue<T>` keeps the value argument non-deduced, so implicit conversions still work.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes; Linux ASan/UBSan test of the new functions passes.
 - **`Engine` project (needs Windows build):** `premake5 vs2022` adds a static lib `Engine` to `Build\Examples.sln` that compiles `include/`, `src/` (D3D11) and `Engine/` directly, for editing with errors in the real files. Its post-build step runs `premake5 amalgamate`, and the examples depend on it; they still build against `Libs/`. `Engine/` includes are now `"Core.h"` / `"Base.h"`. A new source goes in `ImplFiles` / `EngineImplFiles`.
   - *Checks:* `sandbox-check.sh` compiles each of its sources alone (syntax only).
 - **`SwapChain` & `DeviceManager` de-virtualization (needs Windows build & run):** One graphics backend per build, chosen at compile time like NVRHI. A backend implements `CreateDevice(dm)` / `DestroyDevice(dm)` plus the other free functions in `Engine/Core.h`; `CreateDeviceManager` owns the `DeviceManager` itself. The separate instance step (`CreateInstance*`, `instanceCreated`) is gone, `EnumerateAdapters` takes a `DeviceInstanceDesc` instead of a device manager (Vulkan must build a temporary instance from it), and `desc.api` does not select the backend.
   - *Checks:* `bash Scripts/sandbox-check.sh` (syntax only) passes. Not linked or run.
 - **RHI & `core.h` PascalCase & namespace rename (done — user confirmed builds & runs):** Renamed active NVRHI namespaces (`nvrhi` → `RHI`, `utils` → `Utils`, `d3d11` → `D3D11`, `rt` → `RT`, `cluster` → `Cluster`, `coopvec` → `CoopVec`, including `nvrhiHLSL.h` for `GpuVirtualAddress`/`IndirectInstanceDesc`) and `Core::RHI` → `Core::GPU` (no `::RHI::` prefixes needed). Renamed all `RHI::` free functions (`sendMessage` → `ReportMessage`), 38 struct methods in `nvrhi.h`/`utils.h`, `hash_to_u32` → `HashToU32` in `misc.h` (`b0a71fd`), plus `hashValue` → `HashValue` everywhere, 21 utility/platform free functions in `core.h`, and 22 container/`Thread`/`Mutex` methods in `core.h` (`StaticArray`, `StringView`, `Thread`, `Mutex`; keeping HLSL/math, CRT/libm wrappers, and `begin`/`end` lowercase). Extended `Scripts/refactor-ast.py` with `pascal-funcs`, `pascal-methods` (including `DECL_REF_EXPR`), and `rename-namespaces`.
   - *Checks:* `Scripts\generate.bat build --config=Debug` and `--config=Dist` exit `0` (all 5 examples build & link); user confirmed all examples run cleanly on Windows. `d3d12/`, `vulkan/`, `validation/`, and `state-tracking.*` still use the old names until ported.
-- **Style & enum cleanup (`1cb264d`, `24c7b4c`, `2afc6f3`, `68b19d6` — done):** Normalized `template <typename>`, `using` aliases, east-const, `operator==` spacing, and `nullptr` in active code. Converted all 45 NVRHI `enum class` types to plain `enum Name { Name_Value }` (`unscope-enum` added to `refactor-ast.py`). Renamed `ModuleData::currentLoadOrder` → `s_CurrentLoadOrder`.
 
 ## 7. Remaining backlog (outside arena plan)
 
@@ -193,7 +194,6 @@ Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, 
 
 | File | Struct | Methods | Status |
 |---|---|---|---|
-| `include/nvrhi/common/core.h` | `StaticArray` | `Front`, `Back`, `Empty`, `MaxSize`, `Fill`, `PushBack`, `PopBack`, `Resize`, `EmplaceBack` | pending |
 | `include/nvrhi/utils.h` | `BitSetAllocator` | `Allocate`, `Release`, `GetCapacity` | pending |
 | `include/nvrhi/nvrhi.h` | `ComponentMapping` | `IsIdentity`, `Pack`, `Unpack` | pending |
 | `include/nvrhi/nvrhi.h` | `TextureDesc` | `SetClearValue`, `EnableAutomaticStateTracking` | pending |

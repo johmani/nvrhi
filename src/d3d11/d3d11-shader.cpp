@@ -362,7 +362,7 @@ namespace RHI
                 desc.InputSlotClass = d[i].isInstanced ? D3D11_INPUT_PER_INSTANCE_DATA : D3D11_INPUT_PER_VERTEX_DATA;
                 desc.InstanceDataStepRate = d[i].isInstanced ? 1 : 0;
 
-                elementDesc.PushBack(desc);
+                ArrayPush(elementDesc, desc);
             }
         }
 
