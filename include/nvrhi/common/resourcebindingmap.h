@@ -44,15 +44,15 @@ struct TextureBindingKey : public TextureSubresourceSet
         , componentMapping(_componentMapping)
     {
     }
-
-    bool operator==(const TextureBindingKey& other) const
-    {
-        return format == other.format &&
-            static_cast<const TextureSubresourceSet&>(*this) == static_cast<const TextureSubresourceSet&>(other) &&
-            isReadOnlyDSV == other.isReadOnlyDSV &&
-            componentMapping == other.componentMapping;
-    }
 };
+
+inline bool operator==(const TextureBindingKey& a, const TextureBindingKey& b)
+{
+    return a.format == b.format
+        && static_cast<const TextureSubresourceSet&>(a) == static_cast<const TextureSubresourceSet&>(b)
+        && a.isReadOnlyDSV == b.isReadOnlyDSV
+        && a.componentMapping == b.componentMapping;
+}
 
 struct BufferBindingKey : public BufferRange
 {
@@ -67,14 +67,14 @@ struct BufferBindingKey : public BufferRange
         , format(_format)
         , type(_type)
     { }
-
-    bool operator==(const BufferBindingKey& other) const
-    {
-        return format == other.format &&
-            type == other.type &&
-            static_cast<const BufferRange&>(*this) == static_cast<const BufferRange&>(other);
-    }
 };
+
+inline bool operator==(const BufferBindingKey& a, const BufferBindingKey& b)
+{
+    return a.format == b.format
+        && a.type == b.type
+        && static_cast<const BufferRange&>(a) == static_cast<const BufferRange&>(b);
+}
 
 inline size_t HashValue(const TextureBindingKey& s)
 {

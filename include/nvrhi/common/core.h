@@ -1066,10 +1066,9 @@ struct StringView
     const char* begin() const { return data; }
     const char* end() const { return data + size; }
     char operator[](size_t i) const { ASSERT(i < size); return data[i]; }
-
-    friend bool operator==(StringView a, StringView b) { return a.size == b.size && (a.size == 0 || memcmp(a.data, b.data, a.size) == 0); }
-    friend bool operator!=(StringView a, StringView b) { return !(a == b); }
 };
+
+inline bool operator==(StringView a, StringView b) { return a.size == b.size && (a.size == 0 || memcmp(a.data, b.data, a.size) == 0); }
 
 inline bool StrEmpty(StringView s) { return s.size == 0; }
 inline char StrFront(StringView s) { ASSERT(s.size > 0); return s.data[0]; }

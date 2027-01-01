@@ -170,12 +170,12 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
+- **Comparison operators to free functions (needs Windows build & run):** `operator==` is free; `operator!=` is removed because C++20 derives it from `==`.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes.
 - **Small struct methods to free functions (needs Windows build & run):** `ComponentMappingIsIdentity/Pack/Unpack`, `SpecializationUInt32/Int32/Float`, `FormatsEqual`, `AddViewportAndScissorRect`, `BitSetAllocate/Release/Capacity`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 - **Multi-field setters to free functions (done, user confirmed builds & runs):** `SetClearValue`, `EnableAutomaticStateTracking` (texture and buffer), `SetSamplePositions`, `SetArraySlice`, `SetMipLevel`, `SetTopLevelMaxInstances`, `SetRegisterSpaceAndDescriptorSet`, `EnableCaching`. Same names, the struct is the first parameter.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **`StaticArray` methods to free functions (done, user confirmed builds & runs):** `ArrayFront/Back/Empty/MaxSize/Fill/Push/Pop/Resize/Emplace`. Constructors, `operator[]` and `begin`/`end` stay members. `StaticArrayValue<T>` keeps the value argument non-deduced, so implicit conversions still work.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes; Linux ASan/UBSan test of the new functions passes.
 
 ## 7. Remaining backlog (outside arena plan)
 
@@ -188,7 +188,7 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 - Optional / undecided: `Mutex` using `SRWLOCK` on Windows; high-resolution waitable timer for frame limiter.
 
 ### Struct methods → free functions
-Keep C++-forced members (ctors/dtors, operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
+Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `ScopedBuffer`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.). `m_` member prefix in `utils.h`/`src/d3d11/` was intentionally kept as-is.
 
 | File | Struct | Methods | Status |
 |---|---|---|---|

@@ -82,10 +82,9 @@ namespace RHI
         Color() : r(0.f), g(0.f), b(0.f), a(0.f) { }
         Color(float c) : r(c), g(c), b(c), a(c) { }
         Color(float _r, float _g, float _b, float _a) : r(_r), g(_g), b(_b), a(_a) { }
-
-        bool operator==(const Color& _b) const { return r == _b.r && g == _b.g && b == _b.b && a == _b.a; }
-        bool operator!=(const Color& _b) const { return !(*this == _b); }
     };
+
+    inline bool operator==(const Color& a, const Color& b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
 
     struct Viewport
     {
@@ -101,20 +100,19 @@ namespace RHI
             : minX(_minX), maxX(_maxX), minY(_minY), maxY(_maxY), minZ(_minZ), maxZ(_maxZ)
         { }
 
-        bool operator==(const Viewport& b) const
-        {
-            return minX == b.minX
-                && minY == b.minY
-                && minZ == b.minZ
-                && maxX == b.maxX
-                && maxY == b.maxY
-                && maxZ == b.maxZ;
-        }
-        bool operator!=(const Viewport& b) const { return !(*this == b); }
-
         [[nodiscard]] float Width() const { return maxX - minX; }
         [[nodiscard]] float Height() const { return maxY - minY; }
     };
+
+    inline bool operator==(const Viewport& a, const Viewport& b)
+    {
+        return a.minX == b.minX
+            && a.minY == b.minY
+            && a.minZ == b.minZ
+            && a.maxX == b.maxX
+            && a.maxY == b.maxY
+            && a.maxZ == b.maxZ;
+    }
 
     struct Rect
     {
@@ -132,14 +130,11 @@ namespace RHI
         {
         }
 
-        bool operator==(const Rect& b) const {
-            return minX == b.minX && minY == b.minY && maxX == b.maxX && maxY == b.maxY;
-        }
-        bool operator!=(const Rect& b) const { return !(*this == b); }
-
         [[nodiscard]] int Width() const { return maxX - minX; }
         [[nodiscard]] int Height() const { return maxY - minY; }
     };
+
+    inline bool operator==(const Rect& a, const Rect& b) { return a.minX == b.minX && a.minY == b.minY && a.maxX == b.maxX && a.maxY == b.maxY; }
 
     enum GraphicsAPI : uint8
     {
@@ -416,13 +411,9 @@ namespace RHI
         ComponentSwizzle g = ComponentSwizzle_G;
         ComponentSwizzle b = ComponentSwizzle_B;
         ComponentSwizzle a = ComponentSwizzle_A;
-
-        constexpr bool operator==(const ComponentMapping& o) const
-        {
-            return r == o.r && g == o.g && b == o.b && a == o.a;
-        }
-        constexpr bool operator!=(const ComponentMapping& o) const { return !(*this == o); }
     };
+
+    constexpr bool operator==(const ComponentMapping& a, const ComponentMapping& b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
 
     constexpr bool ComponentMappingIsIdentity(const ComponentMapping& m) { return m.r == ComponentSwizzle_R && m.g == ComponentSwizzle_G && m.b == ComponentSwizzle_B && m.a == ComponentSwizzle_A; }
 
@@ -550,17 +541,10 @@ namespace RHI
         [[nodiscard]] NVRHI_API TextureSubresourceSet Resolve(const TextureDesc& desc, bool singleMipLevel) const;
         [[nodiscard]] NVRHI_API bool IsEntireTexture(const TextureDesc& desc) const;
 
-        bool operator==(const TextureSubresourceSet& other) const
-        {
-            return baseMipLevel == other.baseMipLevel &&
-                numMipLevels == other.numMipLevels &&
-                baseArraySlice == other.baseArraySlice &&
-                numArraySlices == other.numArraySlices;
-        }
-        bool operator!=(const TextureSubresourceSet& other) const { return !(*this == other); }
-
         // see the bottom of this file for the HashValue overload for TextureSubresourceSet
     };
+
+    inline bool operator==(const TextureSubresourceSet& a, const TextureSubresourceSet& b) { return a.baseMipLevel == b.baseMipLevel && a.numMipLevels == b.numMipLevels && a.baseArraySlice == b.baseArraySlice && a.numArraySlices == b.numArraySlices; }
 
     static constexpr TextureSubresourceSet AllSubresources = TextureSubresourceSet(0, TextureSubresourceSet::AllMipLevels, 0, TextureSubresourceSet::AllArraySlices);
 
@@ -737,8 +721,9 @@ namespace RHI
 
         [[nodiscard]] NVRHI_API BufferRange Resolve(const BufferDesc& desc) const;
         [[nodiscard]] constexpr bool IsEntireBuffer(const BufferDesc& desc) const { return (byteOffset == 0) && (byteSize == ~0ull || byteSize == desc.byteSize); }
-        constexpr bool operator==(const BufferRange& other) const { return byteOffset == other.byteOffset && byteSize == other.byteSize; }
     };
+
+    constexpr bool operator==(const BufferRange& a, const BufferRange& b) { return a.byteOffset == b.byteOffset && a.byteSize == b.byteSize; }
 
     static constexpr BufferRange EntireBuffer = BufferRange(0, ~0ull);
 
@@ -949,49 +934,39 @@ namespace RHI
             ColorMask   colorWriteMask = ColorMask_All;
 
             [[nodiscard]] NVRHI_API bool UsesConstantColor() const;
-
-            constexpr bool operator==(const RenderTarget& other) const
-            {
-                return blendEnable == other.blendEnable
-                    && srcBlend == other.srcBlend
-                    && destBlend == other.destBlend
-                    && blendOp == other.blendOp
-                    && srcBlendAlpha == other.srcBlendAlpha
-                    && destBlendAlpha == other.destBlendAlpha
-                    && blendOpAlpha == other.blendOpAlpha
-                    && colorWriteMask == other.colorWriteMask;
-            }
-
-            constexpr bool operator!=(const RenderTarget& other) const
-            {
-                return !(*this == other);
-            }
         };
 
         RenderTarget targets[c_MaxRenderTargets];
         bool alphaToCoverageEnable = false;
 
         [[nodiscard]] bool UsesConstantColor(uint32 numTargets) const;
-
-        constexpr bool operator==(const BlendState& other) const
-        {
-            if (alphaToCoverageEnable != other.alphaToCoverageEnable)
-                return false;
-
-            for (uint32 i = 0; i < c_MaxRenderTargets; ++i)
-            {
-                if (targets[i] != other.targets[i])
-                    return false;
-            }
-
-            return true;
-        }
-
-        constexpr bool operator!=(const BlendState& other) const
-        {
-            return !(*this == other);
-        }
     };
+
+    constexpr bool operator==(const BlendState::RenderTarget& a, const BlendState::RenderTarget& b)
+    {
+        return a.blendEnable == b.blendEnable
+            && a.srcBlend == b.srcBlend
+            && a.destBlend == b.destBlend
+            && a.blendOp == b.blendOp
+            && a.srcBlendAlpha == b.srcBlendAlpha
+            && a.destBlendAlpha == b.destBlendAlpha
+            && a.blendOpAlpha == b.blendOpAlpha
+            && a.colorWriteMask == b.colorWriteMask;
+    }
+
+    constexpr bool operator==(const BlendState& a, const BlendState& b)
+    {
+        if (a.alphaToCoverageEnable != b.alphaToCoverageEnable)
+            return false;
+
+        for (uint32 i = 0; i < c_MaxRenderTargets; ++i)
+        {
+            if (a.targets[i] != b.targets[i])
+                return false;
+        }
+
+        return true;
+    }
 
     //////////////////////////////////////////////////////////////////////////
     // Raster State
@@ -1200,16 +1175,15 @@ namespace RHI
 
         FramebufferInfo() = default;
         NVRHI_API FramebufferInfo(const FramebufferDesc& desc);
-        
-        bool operator==(const FramebufferInfo& other) const
-        {
-            return FormatsEqual(colorFormats, other.colorFormats)
-                && depthFormat == other.depthFormat
-                && sampleCount == other.sampleCount
-                && sampleQuality == other.sampleQuality;
-        }
-        bool operator!=(const FramebufferInfo& other) const { return !(*this == other); }
     };
+
+    inline bool operator==(const FramebufferInfo& a, const FramebufferInfo& b)
+    {
+        return FormatsEqual(a.colorFormats, b.colorFormats)
+            && a.depthFormat == b.depthFormat
+            && a.sampleCount == b.sampleCount
+            && a.sampleQuality == b.sampleQuality;
+    }
 
     // An extended version of FramebufferInfo that also contains the framebuffer dimensions.
     struct FramebufferInfoEx : FramebufferInfo
@@ -1720,14 +1694,6 @@ namespace RHI
         // Must be 1 for VolatileConstantBuffer
         uint16 size : 16;
 
-        bool operator==(const BindingLayoutItem& b) const
-        {
-            return slot == b.slot
-                && type == b.type
-                && size == b.size;
-        }
-        bool operator!=(const BindingLayoutItem& b) const { return !(*this == b); }
-
         uint32 GetArraySize() const { return (type == ResourceType_PushConstants) ? 1 : size; }
 
         // Helper functions for strongly typed initialization
@@ -1763,6 +1729,8 @@ namespace RHI
         }
 #undef NVRHI_BINDING_LAYOUT_ITEM_INITIALIZER
     };
+
+    inline bool operator==(const BindingLayoutItem& a, const BindingLayoutItem& b) { return a.slot == b.slot && a.type == b.type && a.size == b.size; }
 
     // verify the packing of BindingLayoutItem for good alignment
     static_assert(sizeof(BindingLayoutItem) == 8, "sizeof(BindingLayoutItem) is supposed to be 8 bytes");
@@ -1892,23 +1860,6 @@ namespace RHI
         // verify that the `subresources` and `range` have the same size and are covered by `rawData`
         static_assert(sizeof(TextureSubresourceSet) == 16, "sizeof(TextureSubresourceSet) is supposed to be 16 bytes");
         static_assert(sizeof(BufferRange) == 16, "sizeof(BufferRange) is supposed to be 16 bytes");
-
-        bool operator==(const BindingSetItem& b) const
-        {
-            return resourceHandle == b.resourceHandle
-                && slot == b.slot
-                && type == b.type
-                && dimension == b.dimension
-                && format == b.format
-                && overrideComponentMapping == b.overrideComponentMapping
-                && rawData[0] == b.rawData[0]
-                && rawData[1] == b.rawData[1];
-        }
-
-        bool operator!=(const BindingSetItem& b) const
-        {
-            return !(*this == b);
-        }
 
         // Default constructor that doesn't initialize anything for performance:
         // BindingSetItem's are stored in large statically sized arrays.
@@ -2159,6 +2110,18 @@ namespace RHI
         }
     };
 
+    inline bool operator==(const BindingSetItem& a, const BindingSetItem& b)
+    {
+        return a.resourceHandle == b.resourceHandle
+            && a.slot == b.slot
+            && a.type == b.type
+            && a.dimension == b.dimension
+            && a.format == b.format
+            && a.overrideComponentMapping == b.overrideComponentMapping
+            && a.rawData[0] == b.rawData[0]
+            && a.rawData[1] == b.rawData[1];
+    }
+
     // verify the packing of BindingSetItem for good alignment
     static_assert(sizeof(BindingSetItem) == 40, "sizeof(BindingSetItem) is supposed to be 40 bytes");
 
@@ -2171,14 +2134,9 @@ namespace RHI
         // By setting trackLiveness to false, you take the responsibility of not releasing it 
         // until all rendering commands using the binding set are finished.
         bool trackLiveness = true;
-
-        bool operator==(const BindingSetDesc& b) const { return bindings == b.bindings; }
-
-        bool operator!=(const BindingSetDesc& b) const
-        {
-            return !(*this == b);
-        }
     };
+
+    inline bool operator==(const BindingSetDesc& a, const BindingSetDesc& b) { return a.bindings == b.bindings; }
 
     struct BindingSet;
     uint32 AddRef(BindingSet* resource);
@@ -2223,16 +2181,9 @@ namespace RHI
         bool enabled = false;
         bool independentViewportMask = false;
         uint16 renderTargetIndexOffset = 0;
-
-        bool operator==(const SinglePassStereoState& b) const
-        {
-            return enabled == b.enabled
-                && independentViewportMask == b.independentViewportMask
-                && renderTargetIndexOffset == b.renderTargetIndexOffset;
-        }
-
-        bool operator!=(const SinglePassStereoState& b) const { return !(*this == b); }
     };
+
+    inline bool operator==(const SinglePassStereoState& a, const SinglePassStereoState& b) { return a.enabled == b.enabled && a.independentViewportMask == b.independentViewportMask && a.renderTargetIndexOffset == b.renderTargetIndexOffset; }
 
     struct RenderState
     {
@@ -2268,17 +2219,9 @@ namespace RHI
         VariableShadingRate shadingRate = VariableShadingRate_e1x1;
         ShadingRateCombiner pipelinePrimitiveCombiner = ShadingRateCombiner_Passthrough;
         ShadingRateCombiner imageCombiner = ShadingRateCombiner_Passthrough;
-
-        bool operator==(const VariableRateShadingState& b) const
-        {
-            return enabled == b.enabled
-                && shadingRate == b.shadingRate
-                && pipelinePrimitiveCombiner == b.pipelinePrimitiveCombiner
-                && imageCombiner == b.imageCombiner;
-        }
-
-        bool operator!=(const VariableRateShadingState& b) const { return !(*this == b); }
     };
+
+    inline bool operator==(const VariableRateShadingState& a, const VariableRateShadingState& b) { return a.enabled == b.enabled && a.shadingRate == b.shadingRate && a.pipelinePrimitiveCombiner == b.pipelinePrimitiveCombiner && a.imageCombiner == b.imageCombiner; }
 
     using BindingLayoutVector = StaticArray<BindingLayoutHandle, c_MaxBindingLayouts>;
     
@@ -2365,30 +2308,18 @@ namespace RHI
         Buffer* buffer = nullptr;
         uint32 slot;
         uint64 offset;
-
-        bool operator==(const VertexBufferBinding& b) const
-        {
-            return buffer == b.buffer
-                && slot == b.slot
-                && offset == b.offset;
-        }
-        bool operator!=(const VertexBufferBinding& b) const { return !(*this == b); }
     };
+
+    inline bool operator==(const VertexBufferBinding& a, const VertexBufferBinding& b) { return a.buffer == b.buffer && a.slot == b.slot && a.offset == b.offset; }
 
     struct IndexBufferBinding
     {
         Buffer* buffer = nullptr;
         Format format;
         uint32 offset;
-
-        bool operator==(const IndexBufferBinding& b) const
-        {
-            return buffer == b.buffer
-                && format == b.format
-                && offset == b.offset;
-        }
-        bool operator!=(const IndexBufferBinding& b) const { return !(*this == b); }
     };
+
+    inline bool operator==(const IndexBufferBinding& a, const IndexBufferBinding& b) { return a.buffer == b.buffer && a.format == b.format && a.offset == b.offset; }
 
     using BindingSetVector = StaticArray<BindingSet*, c_MaxBindingLayouts>;
 
