@@ -137,7 +137,6 @@
 #define BUILTIN_PROFILE_CPU_BEGIN(name) Core::Profiler::CPUBegin(name)
 #define BUILTIN_PROFILE_CPU_END() Core::Profiler::CPUEnd()
 
-// define ENABLE_GPU_PROFILER before including the engine to measure GPU scopes
 #ifdef ENABLE_GPU_PROFILER
 #define BUILTIN_PROFILE_GPU_BEGIN(device, commandList, name) Core::Profiler::GPUBegin(device, commandList, name)
 #define BUILTIN_PROFILE_GPU_END() Core::Profiler::GPUEnd()

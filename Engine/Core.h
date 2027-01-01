@@ -74,12 +74,10 @@ namespace Core {
         CORE_API uint32 Uint(uint32 min, uint32 max);
         CORE_API uint64 Uint64();
 
-        // Float ranges (0.0f, 1.0)
-        CORE_API float Float();
+        CORE_API float Float(); // Float ranges (0.0f, 1.0)
         CORE_API float Float(float min, float max);
 
-        // Float ranges (0.0f, 1.0)
-        CORE_API double Double();
+        CORE_API double Double(); // Float ranges (0.0f, 1.0)
         CORE_API double Double(double min, double max);
 
         CORE_API PCG32& GetGenerator();
@@ -188,7 +186,6 @@ namespace Core {
     // Event
     //////////////////////////////////////////////////////////////////////////
 
-
     enum MouseKey : uint16
     {
         MouseKey_None,
@@ -275,7 +272,6 @@ namespace Core {
 
 #ifdef ENABLE_WINDOW_EVENTS
 
-    // Only the member named like the type is valid, WindowClose has none
     struct Event
     {
         EventType type;
@@ -283,7 +279,7 @@ namespace Core {
         union
         {
             struct { uint32 width, height; } windowResize;
-            struct { const char** paths; int count; } windowDrop; // only valid during OnEvent
+            struct { const char** paths; int count; } windowDrop;
             struct { float x, y; } windowContentScale;
             struct { bool maximized; } windowMaximize;
             struct { bool minimized; } windowMinimized;
@@ -299,18 +295,6 @@ namespace Core {
             struct { Joystick id; GamepadAxis axis; float x, y; } gamepadAxisMoved;
             struct { Joystick id; bool connected; } gamepadConnected;
         };
-    };
-
-    struct String64
-    {
-        char data[64];
-        inline operator StringView() const
-        {
-            size_t length = 0;
-            while (length < sizeof(data) && data[length])
-                length++;
-            return StringView(data, length);
-        }
     };
 
 #endif // ENABLE_WINDOW_EVENTS
@@ -374,7 +358,7 @@ namespace Core {
         uint32 width = 0, height = 0;
         int minWidth = -1, minHeight = -1;
         int maxWidth = -1, maxHeight = -1;
-        float sizeRatio = 0.7f;				    // Percentage of screen size to use when width/height is 0
+        float sizeRatio = 0.7f;			   // Percentage of screen size to use when width/height is 0
         bool resizeable = true;
         bool customTitlebar = false;
         bool decorated = true;
@@ -390,7 +374,6 @@ namespace Core {
         SwapChainDesc swapChainDesc;
     };
 
-    // internal
     struct InputState
     {
         InputState()
@@ -431,13 +414,7 @@ namespace Core {
         Math::float2 rightStick;
     };
 
-    // implemented by the platform layer, together with Window, Application::GetTime and
-    // Input::IsKeyDown, IsMouseButtonDown, GetMousePosition and SetCursorMode
-    void PollWindowEvents();
-    void GetWindowClientSize(void* windowHandle, int& width, int& height);
-    bool GetGamepadState(Joystick id, GamepadState& state);
-
-    constexpr uint32 c_MaxBackBuffers = 16; // DXGI_MAX_SWAP_CHAIN_BUFFERS
+    constexpr uint32 c_MaxBackBuffers = 16;
 
     struct SwapChain
     {
@@ -511,6 +488,10 @@ namespace Core {
     CORE_API bool IsWindowFocused(const Window& window);
     CORE_API Math::float2 GetWindowContentScale(const Window& window);
     CORE_API void UpdateWindowEvents(Window& window);
+
+    void PollWindowEvents();
+    void GetWindowClientSize(void* windowHandle, int& width, int& height);
+    bool GetGamepadState(Joystick id, GamepadState& state);
 
     //////////////////////////////////////////////////////////////////////////
     // RHI
@@ -701,9 +682,8 @@ namespace Core {
         CORE_API bool LoadModule(StringView filePath);
         CORE_API bool IsModuleLoaded(ModuleHandle handle);
         CORE_API bool UnloadModule(ModuleHandle handle);
+        CORE_API ModuleData* GetModuleData(ModuleHandle handle); // the pointer is valid until the module is unloaded
         void ShutdownModule(ModuleData& moduleData); // calls OnModuleShutdown once, keeps the library loaded
-        // the pointer is valid until the module is unloaded
-        CORE_API ModuleData* GetModuleData(ModuleHandle handle);
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -722,6 +702,24 @@ namespace Core {
             float timeSum = 0.0;
         };
 
+
+        // an open scope, kept by CPUBegin / GPUBegin until the matching end
+        struct CPUMarker
+        {
+            int index = 0;
+            float start = 0.0f;
+        };
+
+        struct CPUScope
+        {
+            StringView name;
+            float start;
+            int index = 0;
+
+            CORE_API CPUScope(StringView pName);
+            CORE_API ~CPUScope();
+        };
+
 #ifdef ENABLE_GPU_PROFILER
         struct GPURecord
         {
@@ -735,35 +733,14 @@ namespace Core {
             float time = 0.0f;
             float timeSum = 0.0;
         };
-#endif // ENABLE_GPU_PROFILER
 
-        // an open scope, kept by CPUBegin / GPUBegin until the matching end
-        struct CPUMarker
-        {
-            int index = 0;
-            float start = 0.0f;
-        };
-
-#ifdef ENABLE_GPU_PROFILER
         struct GPUMarker
         {
             RHI::Device* device = nullptr;
             RHI::CommandList* commandList = nullptr;
             int index = 0;
         };
-#endif // ENABLE_GPU_PROFILER
 
-        struct CPUScope
-        {
-            StringView name;
-            float start;
-            int index = 0;
-
-            CORE_API CPUScope(StringView pName);
-            CORE_API ~CPUScope();
-        };
-
-#ifdef ENABLE_GPU_PROFILER
         struct GPUScope
         {
             RHI::Device* device;
@@ -774,16 +751,16 @@ namespace Core {
             CORE_API GPUScope(RHI::Device* pDevice, RHI::CommandList* pCommandList, StringView pName);
             CORE_API ~GPUScope();
         };
+
+        CORE_API void GPUBegin(RHI::Device* pDevice, RHI::CommandList* pCommandList, StringView pName);
+        CORE_API void GPUEnd();
+
 #endif // ENABLE_GPU_PROFILER
 
         void BeginFrame();
         void EndFrame();
         CORE_API void CPUBegin(StringView pName);
         CORE_API void CPUEnd();
-#ifdef ENABLE_GPU_PROFILER
-        CORE_API void GPUBegin(RHI::Device* pDevice, RHI::CommandList* pCommandList, StringView pName);
-        CORE_API void GPUEnd();
-#endif // ENABLE_GPU_PROFILER
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -796,20 +773,20 @@ namespace Core {
 
         inline virtual void OnAttach() {}
         inline virtual void OnDetach() {}
-#ifdef ENABLE_WINDOW_EVENTS
-        inline virtual bool OnEvent(const Event& event) { return false; } // true stops the layers below
-#endif // ENABLE_WINDOW_EVENTS
         inline virtual void OnBegin(Timestep ts) {}
         inline virtual void OnUpdate(Timestep ts) {}
         inline virtual void OnEnd(Timestep ts) {}
+
+#ifdef ENABLE_WINDOW_EVENTS
+        inline virtual bool OnEvent(const Event& event) { return false; } // true stops the layers below
+#endif // ENABLE_WINDOW_EVENTS
     };
 
-    // Layers come first, then overlays. The stack deletes what is still on it in Clear
     struct LayerStack
     {
         LayerStack() = default;
 
-        ArenaArray<Layer*> layers; // loop by index, a layer may push or pop from its callbacks
+        ArenaArray<Layer*> layers;
         uint32 layerInsertIndex = 0;
     };
 
@@ -950,20 +927,20 @@ namespace Core {
     namespace Jops {
 
 #ifdef ENABLE_JOPES
+
         using Taskflow = tf::Taskflow;
         using Task = tf::Task;
         using Executor = tf::Executor;
         using Future = tf::Future<void>;
 
-#endif // ENABLE_JOPES
-#ifdef ENABLE_JOPES
         CORE_API std::future<void> SubmitTask(const std::function<void()>& function);
         CORE_API Future RunTaskflow(Taskflow& taskflow);
         CORE_API void WaitForAll();
+
 #endif // ENABLE_JOPES
+
         CORE_API void SetMainThreadMaxJobsPerFrame(uint32 max);
-        // userData must stay valid until the job runs. Jobs still queued at shutdown are dropped without running
-        CORE_API void SubmitToMainThread(JobFunction function, void* userData);
+        CORE_API void SubmitToMainThread(JobFunction function, void* userData);  // userData must stay valid until the job runs. Jobs still queued at shutdown are dropped without running
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -1062,7 +1039,6 @@ namespace Core {
             PathType_Link,
         };
 
-        // what Copy does with a file that already exists
         enum CopyMode
         {
             CopyMode_Fail,
