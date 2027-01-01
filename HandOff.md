@@ -170,11 +170,11 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **Comparison operators to free functions (needs Windows build & run):** `operator==` is free; `operator!=` is removed because C++20 derives it from `==`.
+- **Ray tracing setters to free functions (needs Windows build & run):** `SetTransform`, `SetTriangles`, `SetAABBs`, `SetSpheres`, `SetLss`. Same names, the desc is the first parameter.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **Small struct methods to free functions (needs Windows build & run):** `ComponentMappingIsIdentity/Pack/Unpack`, `SpecializationUInt32/Int32/Float`, `FormatsEqual`, `AddViewportAndScissorRect`, `BitSetAllocate/Release/Capacity`.
+- **Comparison operators to free functions (done, user confirmed builds & runs):** `operator==` is free; `operator!=` is removed because C++20 derives it from `==`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **Multi-field setters to free functions (done, user confirmed builds & runs):** `SetClearValue`, `EnableAutomaticStateTracking` (texture and buffer), `SetSamplePositions`, `SetArraySlice`, `SetMipLevel`, `SetTopLevelMaxInstances`, `SetRegisterSpaceAndDescriptorSet`, `EnableCaching`. Same names, the struct is the first parameter.
+- **Small struct methods to free functions (done, user confirmed builds & runs):** `ComponentMappingIsIdentity/Pack/Unpack`, `SpecializationUInt32/Int32/Float`, `FormatsEqual`, `AddViewportAndScissorRect`, `BitSetAllocate/Release/Capacity`.
   - *Checks:* `sandbox-check.sh` (syntax only) passes.
 
 ## 7. Remaining backlog (outside arena plan)
@@ -192,8 +192,6 @@ Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion oper
 
 | File | Struct | Methods | Status |
 |---|---|---|---|
-| `include/nvrhi/nvrhi.h` | `GeometryDesc` | `SetTransform`, `SetTriangles`, `SetAABBs`, `SetSpheres`, `SetLss` | pending |
-| `include/nvrhi/nvrhi.h` | `InstanceDesc` | `SetTransform` | pending |
 | `include/nvrhi/nvrhi.h` | `BindingLayoutItem` | `GetArraySize`, `PushConstants`, etc. | pending |
 | `include/nvrhi/nvrhi.h` | `BindingSetItem` | `None`, `Texture_SRV`, `Texture_UAV`, `ConstantBuffer`, `Sampler`, etc. (15 factories) | pending |
 

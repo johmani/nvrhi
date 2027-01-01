@@ -1412,13 +1412,13 @@ namespace RHI
             GeometryType geometryType = GeometryType_Triangles;
 
             GeometryDesc() : geometryData{} { }
-
-            void SetTransform(const AffineTransform& value) { memcpy(&transform, &value, sizeof(AffineTransform)); useTransform = true; }
-            void SetTriangles(const GeometryTriangles& value) { geometryData.triangles = value; geometryType = GeometryType_Triangles; }
-            void SetAABBs(const GeometryAABBs& value) { geometryData.aabbs = value; geometryType = GeometryType_AABBs; }
-            void SetSpheres(const GeometrySpheres& value) { geometryData.spheres = value; geometryType = GeometryType_Spheres; }
-            void SetLss(const GeometryLss& value) { geometryData.lss = value; geometryType = GeometryType_Lss; }
         };
+
+        inline void SetTransform(GeometryDesc& desc, const AffineTransform& value) { memcpy(&desc.transform, &value, sizeof(AffineTransform)); desc.useTransform = true; }
+        inline void SetTriangles(GeometryDesc& desc, const GeometryTriangles& value) { desc.geometryData.triangles = value; desc.geometryType = GeometryType_Triangles; }
+        inline void SetAABBs(GeometryDesc& desc, const GeometryAABBs& value) { desc.geometryData.aabbs = value; desc.geometryType = GeometryType_AABBs; }
+        inline void SetSpheres(GeometryDesc& desc, const GeometrySpheres& value) { desc.geometryData.spheres = value; desc.geometryType = GeometryType_Spheres; }
+        inline void SetLss(GeometryDesc& desc, const GeometryLss& value) { desc.geometryData.lss = value; desc.geometryType = GeometryType_Lss; }
         
         enum InstanceFlags : unsigned
         {
@@ -1453,11 +1453,11 @@ namespace RHI
                 , flags(InstanceFlags_None)
                 , bottomLevelAS(nullptr)
             {
-                SetTransform(c_IdentityTransform);
+                memcpy(&transform, &c_IdentityTransform, sizeof(AffineTransform));
             }
-
-            void SetTransform(const AffineTransform& value) { memcpy(&transform, &value, sizeof(AffineTransform)); }
         };
+
+        inline void SetTransform(InstanceDesc& desc, const AffineTransform& value) { memcpy(&desc.transform, &value, sizeof(AffineTransform)); }
 
         static_assert(sizeof(InstanceDesc) == 64, "sizeof(InstanceDesc) is supposed to be 64 bytes");
         static_assert(sizeof(IndirectInstanceDesc) == sizeof(InstanceDesc));
