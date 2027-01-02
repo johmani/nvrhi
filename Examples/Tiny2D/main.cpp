@@ -177,7 +177,7 @@ struct Tiny2DLayer : Core::Layer
 Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineArgs args)
 {
     Core::ApplicationDesc desc;
-    desc.windowDesc.title = "engine Tiny2D";
+    desc.windowDesc.title = "Tiny2D";
     desc.windowDesc.width = 1280;
     desc.windowDesc.height = 720;
     desc.commandLineArgs = args;

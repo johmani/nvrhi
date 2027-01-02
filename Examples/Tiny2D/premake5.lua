@@ -1,46 +1,40 @@
 local dir = _SCRIPT_DIR
 local name = path.getname(dir)
 
-if RootDir == nil then
-    RootDir = path.getabsolute("../..")
-    HeaderPath = RootDir .. "/Libs/nvrhi.h"
-    EngineHeaderPath = RootDir .. "/Libs/engine.h"
-    Build = dofile(RootDir .. "/build.lua")
-    binOutputDir = dir .. "/Build/%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/Bin"
-    IntermediatesOutputDir = dir .. "/Build/Intermediates/%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/%{prj.name}"
-    Build.workspace(name, { startproject = name, location = "Build" })
-end
-
 project (name)
     kind "WindowedApp"
-    language "C++"
     cppdialect "C++latest"
-    rtti "Off"
-    exceptionhandling "Off"
-    defines { "ENABLE_MESSAGE" }
     debugdir (dir)
+    targetdir (binOutputDir)
+    objdir (IntermediatesOutputDir)
     if NoCRT then
-        Build.noCRT()
+        Build.NoCRT()
     else
         filter "configurations:not Dist"
             entrypoint "mainCRTStartup" -- the engine provides main, Dist uses WinMain
         filter {}
     end
-    targetdir (binOutputDir)
-    objdir (IntermediatesOutputDir)
 
-    local libsDir = RootDir .. "/Libs"
-    includedirs { libsDir, dir }
-    files { HeaderPath, EngineHeaderPath, libsDir .. "/Camera.h", libsDir .. "/Tiny2D/**.h", libsDir .. "/Tiny2D/Shaders/**.hlsl", dir .. "/**.h", dir .. "/**.cpp" }
+    defines {
+        "ENABLE_MESSAGE",
+    }
 
-    filter "system:windows"
-        systemversion "latest"
-    filter {}
+    includedirs {
+        LibsDir,
+        dir,
+    }
 
-    Build.shaders {
+    files {
+        LibsDir .. "/**.h",
+        LibsDir .. "/Tiny2D/Shaders/**.hlsl",
+        dir .. "/**.h",
+        dir .. "/**.cpp",
+        dir .. "/*.lua",
+    }
+
+    Build.Shaders {
         api = { D3D11 = true },
-        src = libsDir .. "/Tiny2D/Shaders",
-        cache = libsDir .. "/Tiny2D/Embeded",
+        src = LibsDir .. "/Tiny2D/Shaders",
+        cache = LibsDir .. "/Tiny2D/Embeded",
         flags = "--header",
-        shaderMake = RootDir .. "/ThirdParty/ShaderMake/ShaderMake",
     }

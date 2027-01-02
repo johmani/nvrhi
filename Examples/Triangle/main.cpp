@@ -238,15 +238,12 @@ struct TriangleLayer : Core::Layer
             .vertexCount = 3,
         };
 
-        const RHI::FramebufferDesc& framebufferDesc = RHI::GetDesc(target);
-        RHI::Texture* backBuffer = framebufferDesc.colorAttachments[0].texture;
-
         RHI::Open(commandList);
-        RHI::ClearTextureFloat(commandList, backBuffer, RHI::AllSubresources, clearColor);
+        RHI::Utils::ClearColorAttachment(commandList, target, 0, clearColor);
         RHI::SetGraphicsState(commandList, state);
         RHI::Draw(commandList, drawArguments);
         RHI::Close(commandList);
-        RHI::ExecuteCommandList(device, commandList.Get());
+        RHI::ExecuteCommandList(device, commandList);
     }
 };
 
@@ -256,7 +253,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
     AllocConsole();
 
     Core::ApplicationDesc desc;
-    desc.windowDesc.title = "engine triangle";
+    desc.windowDesc.title = "Triangle";
     desc.windowDesc.width = 1280;
     desc.windowDesc.height = 720;
     desc.windowDesc.setJoystickCallback = true; // gamepad events are off by default

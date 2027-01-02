@@ -1,11 +1,11 @@
 local Build = {}
 local rootDir = _SCRIPT_DIR
 
-function Build.capitalize(str)
+function Build.Capitalize(str)
     return str:sub(1, 1):upper() .. str:sub(2)
 end
 
-function Build.findMSBuild()
+function Build.FindMSBuild()
     local vswhere = (os.getenv("ProgramFiles(x86)") or "") .. "\\Microsoft Visual Studio\\Installer\\vswhere.exe"
     if os.isfile(vswhere) then
         local out, code = os.outputof('"' .. vswhere .. '" -latest -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe')
@@ -17,7 +17,7 @@ function Build.findMSBuild()
     return "msbuild"
 end
 
-function Build.findSdkTool(name)
+function Build.FindSdkTool(name)
     local versions = os.matchdirs("C:/Program Files (x86)/Windows Kits/10/bin/*")
     table.sort(versions, function(a, b) return a > b end)
     for _, dir in ipairs(versions) do
@@ -27,15 +27,15 @@ function Build.findSdkTool(name)
     return nil
 end
 
-function Build.findFxc()
-    return Build.findSdkTool("fxc.exe")
+function Build.FindFxc()
+    return Build.FindSdkTool("fxc.exe")
 end
 
-function Build.findDxc()
-    return Build.findSdkTool("dxc.exe")
+function Build.FindDxc()
+    return Build.FindSdkTool("dxc.exe")
 end
 
-function Build.noCRT(isLib)
+function Build.NoCRT(isLib)
     defines "NO_CRT"
     flags { "NoBufferSecurityCheck", "NoRuntimeChecks" }
     justmycode "Off"
@@ -49,17 +49,30 @@ function Build.noCRT(isLib)
     end
 end
 
-function Build.workspace(name, opts)
+function Build.Workspace(name, opts)
     opts = opts or {}
+    local loc = opts.location or "Build"
+    if LibsDir == nil then LibsDir = path.join(rootDir, "Libs") end
+    if CoreHeaderPath == nil then CoreHeaderPath = path.join(LibsDir, "core.h") end
+    if HeaderPath == nil then HeaderPath = path.join(LibsDir, "nvrhi.h") end
+    if EngineHeaderPath == nil then EngineHeaderPath = path.join(LibsDir, "engine.h") end
+    if ShaderMakePath == nil then ShaderMakePath = path.join(rootDir, "ThirdParty/ShaderMake/ShaderMake") end
+    if binOutputDir == nil then binOutputDir = path.join(loc, "%{Build.Capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/Bin") end
+    if IntermediatesOutputDir == nil then IntermediatesOutputDir = path.join(loc, "Intermediates/%{Build.Capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}/%{prj.name}") end
+
     workspace (name)
         if opts.startproject then startproject (opts.startproject) end
+        language "C++"
+        rtti "Off"
+        exceptionhandling "Off"
         staticruntime "on"
         flags { "MultiProcessorCompile" }
         configurations { "Debug", "Release", "Profile", "Dist" }
-        location (opts.location or "Build")
+        location (loc)
 
         filter "system:windows"
             architecture "x86_64"
+            systemversion "latest"
             buildoptions { "/utf-8" }
         filter "configurations:Debug"
             optimize "Off"
@@ -94,16 +107,16 @@ function Build.workspace(name, opts)
         filter {}
 
         if opts.noCRT then
-            Build.noCRT()
+            Build.NoCRT()
         end
 end
 
-function Build.shaders(opts)
+function Build.Shaders(opts)
     local ext = (os.host() == "windows") and ".exe" or ""
-    local sm = opts.shaderMake .. ext
+    local sm = (opts.shaderMake or ShaderMakePath) .. ext
     local cfg = path.join(opts.src, "shaders.cfg")
-    local dxc = opts.dxc and (opts.dxc .. ext) or Build.findDxc() or "dxc"
-    local fxc = opts.fxc or Build.findFxc()
+    local dxc = opts.dxc and (opts.dxc .. ext) or Build.FindDxc() or "dxc"
+    local fxc = opts.fxc or Build.FindFxc()
     local inc = ""
     for _, d in ipairs(opts.includeDirs or {}) do
         inc = inc .. ' -I "' .. d .. '"'

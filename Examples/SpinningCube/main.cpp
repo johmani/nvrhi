@@ -419,7 +419,7 @@ struct CubeLayer : Core::Layer
 Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineArgs args)
 {
     Core::ApplicationDesc desc;
-    desc.windowDesc.title = "engine cube";
+    desc.windowDesc.title = "SpinningCube";
     desc.windowDesc.width = 1280;
     desc.windowDesc.height = 720;
     desc.commandLineArgs = args;

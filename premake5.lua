@@ -3,16 +3,18 @@
 -------------------------------------------------------------------------------------
 RootDir = _MAIN_SCRIPT_DIR
 NvrhiDir = RootDir
-CoreHeaderPath = RootDir .. "/Libs/core.h"
-HeaderPath = RootDir .. "/Libs/nvrhi.h"
-EngineHeaderPath = RootDir .. "/Libs/engine.h"
+LibsDir = RootDir .. "/Libs"
+CoreHeaderPath = LibsDir .. "/core.h"
+HeaderPath = LibsDir .. "/nvrhi.h"
+EngineHeaderPath = LibsDir .. "/engine.h"
+ShaderMakePath = RootDir .. "/ThirdParty/ShaderMake/ShaderMake"
 ExamplesDir = RootDir .. "/Examples"
 Build = dofile(RootDir .. "/build.lua")
 
 -- true: no C runtime in Debug and Release, false: use the static C runtime
 NoCRT = true
 
-outputdir = "%{Build.capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}"
+outputdir = "%{Build.Capitalize(cfg.system)}-%{cfg.architecture}/%{cfg.buildcfg}"
 binOutputDir = "%{RootDir}/Build/%{outputdir}/Bin"
 IntermediatesOutputDir = "%{RootDir}/Build/Intermediates/%{outputdir}/%{prj.name}"
 
@@ -326,7 +328,7 @@ newaction {
             os.exit(1)
         end
 
-        local msbuild = Build.findMSBuild()
+        local msbuild = Build.FindMSBuild()
         local cmd = '""' .. msbuild .. '" "' .. buildFile .. '" /p:Configuration=' .. cfg .. ' /p:Platform=x64 /m /nologo /v:minimal"'
         print("building   : " .. buildFile .. " (" .. cfg .. "|x64)")
         if not os.execute(cmd) then os.exit(1) end
@@ -344,10 +346,12 @@ newaction {
     end
 }
 
+dofile(RootDir .. "/Scripts/new-project.lua")
+
 -------------------------------------------------------------------------------------
 -- Workspace & Projects
 -------------------------------------------------------------------------------------
-Build.workspace("Examples", {
+Build.Workspace("Examples", {
     startproject = Examples[1],
     location = "Build",
 })
@@ -361,7 +365,7 @@ project "Engine"
     exceptionhandling "Off"
     defines { "ENABLE_MESSAGE", "NVRHI_HAS_D3D11=1", "NVRHI_IMPLEMENTATION", "NOMINMAX" }
     if NoCRT then
-        Build.noCRT(true)
+        Build.NoCRT(true)
     end
     targetdir (binOutputDir)
     objdir (IntermediatesOutputDir)
