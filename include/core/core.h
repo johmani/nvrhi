@@ -866,6 +866,7 @@ namespace Math
     constexpr float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
     constexpr float3 cross(float3 a, float3 b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
     constexpr float radians(float degrees) { return degrees * (c_Pi / 180.0f); }
+    constexpr float degrees(float radians) { return radians * (180.0f / c_Pi); }
     inline float abs(float v) { return fabsf(v); }
     inline float sin(float v) { return sinf(v); }
     inline float cos(float v) { return cosf(v); }
@@ -961,6 +962,33 @@ namespace Math
         return result;
     }
 
+    constexpr float4x4 transpose(const float4x4& m)
+    {
+        float4x4 result;
+        result.columns[0] = { m.columns[0].x, m.columns[1].x, m.columns[2].x, m.columns[3].x };
+        result.columns[1] = { m.columns[0].y, m.columns[1].y, m.columns[2].y, m.columns[3].y };
+        result.columns[2] = { m.columns[0].z, m.columns[1].z, m.columns[2].z, m.columns[3].z };
+        result.columns[3] = { m.columns[0].w, m.columns[1].w, m.columns[2].w, m.columns[3].w };
+        return result;
+    }
+
+    constexpr float4x4 translate(const float4x4& m, float3 v)
+    {
+        float4x4 result = m;
+        result.columns[3] = m.columns[0] * v.x + m.columns[1] * v.y + m.columns[2] * v.z + m.columns[3];
+        return result;
+    }
+
+    constexpr float4x4 scale(const float4x4& m, float3 v)
+    {
+        float4x4 result;
+        result.columns[0] = m.columns[0] * v.x;
+        result.columns[1] = m.columns[1] * v.y;
+        result.columns[2] = m.columns[2] * v.z;
+        result.columns[3] = m.columns[3];
+        return result;
+    }
+
     // Scale, then rotate, then translate
     constexpr float4x4 transformMatrix(float3 translation, quat rotation, float3 scale)
     {
@@ -974,6 +1002,14 @@ namespace Math
         result.columns[2] = { z.x, z.y, z.z, 0.0f };
         result.columns[3] = { translation.x, translation.y, translation.z, 1.0f };
         return result;
+    }
+
+    // angle is in radians
+    inline float4x4 rotate(const float4x4& m, float angle, float3 axis)
+    {
+        const quat q = angleAxis(angle, normalize(axis));
+        const float4x4 r = transformMatrix({ 0.0f, 0.0f, 0.0f }, q, { 1.0f, 1.0f, 1.0f });
+        return m * r;
     }
 
     // Right handed view matrix
@@ -1007,6 +1043,17 @@ namespace Math
         result.columns[1] = { 0.0f, focal, 0.0f, 0.0f };
         result.columns[2] = { 0.0f, 0.0f, depthScale, -1.0f };
         result.columns[3] = { 0.0f, 0.0f, zNear * depthScale, 0.0f };
+        return result;
+    }
+
+    // Right handed, depth 0 to 1
+    constexpr float4x4 ortho(float left, float right, float bottom, float top, float zNear, float zFar)
+    {
+        float4x4 result;
+        result.columns[0] = { 2.0f / (right - left), 0.0f, 0.0f, 0.0f };
+        result.columns[1] = { 0.0f, 2.0f / (top - bottom), 0.0f, 0.0f };
+        result.columns[2] = { 0.0f, 0.0f, -1.0f / (zFar - zNear), 0.0f };
+        result.columns[3] = { -(right + left) / (right - left), -(top + bottom) / (top - bottom), -zNear / (zFar - zNear), 1.0f };
         return result;
     }
 }

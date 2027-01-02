@@ -1,7 +1,7 @@
 cbuffer Constants : register(b0)
 {
-    row_major float4x4 mvp;
-    row_major float4x4 world;
+    float4x4 mvp;
+    float4x4 world;
     float4 lightDir;
 };
 
@@ -25,8 +25,8 @@ struct VSOut
 VSOut vs(VSIn i)
 {
     VSOut o;
-    o.pos = mul(float4(i.pos, 1), mvp);
-    o.nrm = mul(i.nrm, (float3x3)world);
+    o.pos = mul(mvp, float4(i.pos, 1));
+    o.nrm = mul((float3x3)world, i.nrm);
     o.uv = i.uv;
     return o;
 }

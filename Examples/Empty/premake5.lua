@@ -29,12 +29,4 @@ project (name)
         LibsDir .. "/**.h",
         dir .. "/**.h",
         dir .. "/**.cpp",
-        dir .. "/Shaders/**.hlsl",
-    }
-
-    Build.Shaders {
-        api = { D3D11 = true },
-        src = dir .. "/Shaders",
-        cache = dir .. "/Embeded",
-        flags = "--header",
     }
