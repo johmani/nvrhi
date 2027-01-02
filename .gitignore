@@ -1,6 +1,7 @@
 build*/
 .vscode/
 nvapi/
+Libs/core.h
 Libs/nvrhi.h
 Libs/engine.h
 Log.txt

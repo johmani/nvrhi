@@ -51,7 +51,7 @@ check() # name, compiler arguments
 {
     local name="$1"; shift
     local log="$TOOLS/check.log" status=0
-    $CXX -std=c++20 -fsyntax-only -fpermissive -w -I"$STUB" -ILibs -Iinclude -IEngine -IThirdParty \
+    $CXX -std=c++20 -fsyntax-only -fpermissive -w -I"$STUB" -ILibs -Iinclude -IThirdParty \
         -include "$STUB/shaders.h" "$@" >"$log" 2>&1 || status=$?
     local new known
     new=$(grep -E "(error|Error):" "$log" | grep -vE "$KNOWN" || true)
@@ -75,15 +75,15 @@ done
 
 # The Engine project compiles the real sources, so each one has to stand alone
 echo "-- Engine project"
-for source in src/common/{core,platform-windows,format-info,misc,utils,dxgi-format}.cpp src/d3d11/*.cpp Engine/Core.cpp Engine/WindowsPlatform.cpp; do
+for source in src/core/{core,platform-windows}.cpp src/rhi/common/{format-info,misc,utils,dxgi-format}.cpp src/rhi/d3d11/*.cpp src/engine/{engine,platform-windows}.cpp; do
     check "$source" -DENABLE_MESSAGE -DNVRHI_HAS_D3D11=1 -DNVRHI_IMPLEMENTATION -DNOMINMAX -DNO_CRT "$source"
 done
 
 echo "-- linux"
-if g++ -std=c++20 -fsyntax-only -fpermissive -w -ILibs -Iinclude -IEngine -IThirdParty Engine/LinuxPlatform.cpp >"$TOOLS/check.log" 2>&1; then
-    echo "ok    Engine/LinuxPlatform.cpp"
+if g++ -std=c++20 -fsyntax-only -fpermissive -w -ILibs -Iinclude -IThirdParty src/engine/platform-linux.cpp >"$TOOLS/check.log" 2>&1; then
+    echo "ok    src/engine/platform-linux.cpp"
 else
-    echo "FAIL  Engine/LinuxPlatform.cpp"; head -20 "$TOOLS/check.log"; FAILED=1
+    echo "FAIL  src/engine/platform-linux.cpp"; head -20 "$TOOLS/check.log"; FAILED=1
 fi
 
 [ $FAILED = 0 ] && echo "ALL CHECKS PASSED (syntax only)" || echo "CHECKS FAILED"

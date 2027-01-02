@@ -13,7 +13,7 @@ Usage:
     python Scripts/refactor-ast.py getter-to-field StringView data data
     python Scripts/refactor-ast.py getter-to-field StringView data data --apply
     python Scripts/refactor-ast.py unscope-enum Format --apply
-    python Scripts/refactor-ast.py pascal-funcs nvrhi --header include/nvrhi/nvrhi.h --exclude hashValue --map sendMessage=ReportMessage --apply
+    python Scripts/refactor-ast.py pascal-funcs nvrhi --header include/rhi/nvrhi.h --exclude hashValue --map sendMessage=ReportMessage --apply
 
 Notes:
   - Dry-run by default; pass --apply to write edits.
@@ -38,25 +38,26 @@ except ImportError:
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 ACTIVE_NVRHI_TUS = [
-    "src/common/core.cpp",
-    "src/common/dxgi-format.cpp",
-    "src/common/format-info.cpp",
-    "src/common/misc.cpp",
-    "src/common/platform-windows.cpp",
-    "src/common/utils.cpp",
-    "src/d3d11/d3d11-buffer.cpp",
-    "src/d3d11/d3d11-commandlist.cpp",
-    "src/d3d11/d3d11-compute.cpp",
-    "src/d3d11/d3d11-constants.cpp",
-    "src/d3d11/d3d11-device.cpp",
-    "src/d3d11/d3d11-graphics.cpp",
-    "src/d3d11/d3d11-queries.cpp",
-    "src/d3d11/d3d11-resource-bindings.cpp",
-    "src/d3d11/d3d11-shader.cpp",
-    "src/d3d11/d3d11-texture.cpp",
+    "src/core/core.cpp",
+    "src/core/platform-windows.cpp",
+    "src/rhi/common/dxgi-format.cpp",
+    "src/rhi/common/format-info.cpp",
+    "src/rhi/common/misc.cpp",
+    "src/rhi/common/utils.cpp",
+    "src/rhi/d3d11/d3d11-buffer.cpp",
+    "src/rhi/d3d11/d3d11-commandlist.cpp",
+    "src/rhi/d3d11/d3d11-compute.cpp",
+    "src/rhi/d3d11/d3d11-constants.cpp",
+    "src/rhi/d3d11/d3d11-device.cpp",
+    "src/rhi/d3d11/d3d11-graphics.cpp",
+    "src/rhi/d3d11/d3d11-queries.cpp",
+    "src/rhi/d3d11/d3d11-resource-bindings.cpp",
+    "src/rhi/d3d11/d3d11-shader.cpp",
+    "src/rhi/d3d11/d3d11-texture.cpp",
 ]
 
 IGNORED_SUBPATHS = (
+    os.path.normcase(os.path.join("Libs", "core.h")),
     os.path.normcase(os.path.join("Libs", "nvrhi.h")),
     os.path.normcase(os.path.join("Libs", "engine.h")),
 )
@@ -108,9 +109,8 @@ def build_args():
         "-DNVRHI_WITH_DX11=1",
         "-DNVRHI_SHARED_LIBRARY_BUILD=0",
         f"-I{os.path.join(ROOT, 'include')}",
-        f"-I{os.path.join(ROOT, 'src', 'common')}",
-        f"-I{os.path.join(ROOT, 'src', 'd3d11')}",
-        f"-I{os.path.join(ROOT, 'Engine')}",
+        f"-I{os.path.join(ROOT, 'src', 'rhi', 'common')}",
+        f"-I{os.path.join(ROOT, 'src', 'rhi', 'd3d11')}",
         f"-I{os.path.join(ROOT, 'Libs')}",
     ]
     if os.name == "nt":
@@ -791,7 +791,7 @@ def cmd_rename_namespaces(opts):
         return "".join(ns_map.get(p, p) for p in parts)
 
     total = 0
-    for root in ("include", "src/common", "src/d3d11", "Engine", "Libs", "Examples"):
+    for root in ("include", "src/core", "src/rhi/common", "src/rhi/d3d11", "src/engine", "Libs", "Examples"):
         root_abs = os.path.join(ROOT, root)
         if not os.path.isdir(root_abs):
             continue

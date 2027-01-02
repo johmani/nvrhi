@@ -14,7 +14,7 @@ bash Scripts/sandbox-check.sh
 - **Agents may edit the script.** Add whatever helps validate the current step (another source file, define, variant or test), and keep reusable checks in it for the next agent. Don't remove checks or widen `KNOWN` to get a pass without telling the user why. Say in the reply what changed in the script.
 - **Attached patch = unfinished step.** Apply it before anything else, continue the same step and patch number, and return one cumulative patch against `r3` (`git add -N . && git diff --binary > nvrhi-stepNN.patch`). If it doesn't apply, tell the user instead of rewriting it.
 
-- Read this whole file before changing code. Do **not** read or grep the generated headers `Libs/nvrhi.h` or `Libs/engine.h` (gitignored); work in `include/`, `src/`, `Engine/`, and `Examples/`.
+- Read this whole file before changing code. Do **not** read or grep the generated headers `Libs/core.h`, `Libs/nvrhi.h`, or `Libs/engine.h` (gitignored); work in `include/`, `src/`, and `Examples/`.
 - Take the first step in Section 5 whose status is not `done`. Do **one step only**, and do not start the next step until the user has built and run the current one on Windows.
 - While fixing one problem, keep the same patch number. Increment only when the step is done.
 - Deliver each step as one patch on top of `r3` containing the code changes **and** this updated file.
@@ -29,11 +29,12 @@ bash Scripts/sandbox-check.sh
 
 ## 2. Goal & big picture
 
-Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase with **no `std` and no CRT requirement** (`NoCRT = true` must keep building). `include/nvrhi/common/core.h` is a general base library with no NVRHI or engine dependency.
+Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase with **no `std` and no CRT requirement** (`NoCRT = true` must keep building). `include/core/core.h` is a general base library with no RHI or engine dependency.
 
+- **Layout:** `include/{core,rhi,engine}/` and `src/{core,rhi,engine}/` (old `Engine/` removed; `Base.h` merged into `include/engine/engine.h`; `EntryPoint` is `include/engine/entry-point.h`).
 - **NVRHI restyle (done for D3D11):** plain structs (no OOP/virtuals/access specifiers), free-function API, builder pattern removed, `ComPtr` for COM, `MessageCallback` struct, `nvrhi.h` stb-style single header.
 - **Engine port (steps 1–54 done):** `Plugin` namespace, simdjson, GLFW (Windows), `DeviceContext`/`ModulesContext`, key-binding/string-map APIs, and zip API removed; `Taskflow` behind `ENABLE_JOPES`; window events behind `ENABLE_WINDOW_EVENTS`; `Libs/engine.h` stb-style single header; `Examples/Triangle`, `SpinningCube`, `FeatureTest`, `Tiny2D`, and `DeferredRenderer`.
-- **Single-header library layout (`Libs/`):** all projects add `includedirs { RootDir .. "/Libs" }`. Generated headers live at `Libs/nvrhi.h` and `Libs/engine.h` (gitignored); header-only libs sit in `Libs/` (`Libs/Camera.h`); libs with shaders use a subfolder (`Libs/Tiny2D/` with `Tiny2D.h`, `Shaders/`, `Embeded/`). Generated shader headers (`Embeded/{dxbc,dxil,spirv}`) and default log file (`Log.txt`, renamed from `Core` in `Engine/Core.h`) are also gitignored.
+- **Single-header library layout (`Libs/`):** all projects add `includedirs { RootDir .. "/Libs" }`. Generated headers live at `Libs/core.h`, `Libs/nvrhi.h` (includes `core.h`), and `Libs/engine.h` (includes `nvrhi.h`) — all gitignored; header-only libs sit in `Libs/` (`Libs/Camera.h`); libs with shaders use a subfolder (`Libs/Tiny2D/` with `Tiny2D.h`, `Shaders/`, `Embeded/`). Generated shader headers (`Embeded/{dxbc,dxil,spirv}`) and default log file (`Log.txt`, renamed from `Core` in `include/engine/engine.h`) are also gitignored.
 - **Current big task — arena migration (steps 55–63):** replace heap-owning containers with raddebugger-style arenas and arena-backed containers (`ArenaTemp`, `ArenaScope`, `Slice`, `Stack`, `Queue`, `Map`, `ChunkList`, `Array`), one container kind at a time.
 
 ## 3. Decisions, style & rules
@@ -150,7 +151,7 @@ An arena reserves a large address range (default 64 MB), commits in steps (defau
 ## 5. Current plan: arena migration (steps 55–63)
 
 > **Currently working on:** Arena migration (steps 55–63) and active PascalCase/namespace cleanup complete.
-> **Next step:** Pick the next item from Section 7 (e.g., `d3d12/`/`vulkan/` port or `Engine/Base.h` low-priority style cleanups).
+> **Next step:** Pick the next item from Section 7 (e.g., `src/rhi/d3d12/`/`src/rhi/vulkan/` port or low-priority style cleanups).
 
 Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof` & `Math` operators in `core.h`) are **done**.
 
@@ -171,12 +172,12 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
+- **`ShaderBlob.h` merged into `src/engine/engine.cpp` (done, user confirmed builds & runs):** moved `ShaderBlobEntry`, `FindPermutationInBlob`, `EnumeratePermutationsInBlob`, and `FormatShaderNotFoundMessage` directly into `Core::GPU` using `Slice<ShaderMacro>` (dropped `namespace ShaderMake`, `ShaderConstant`, and unused writer helpers); removed `ThirdParty/ShaderMake/ShaderBlob.h` (`ShaderMake.exe` stays).
+  - *Checks:* `Scripts\generate.bat build --config=Debug --target=FeatureTest` passes; `FeatureTest.exe -quiet` exits `0`; user confirmed builds and runs.
+- **Repo reorganized into `include/{core,rhi,engine}/` and `src/{core,rhi,engine}/` (done, user confirmed builds & runs):** `core.h`/`core.cpp`/`platform-windows.cpp` moved under `core/`; `nvrhi` headers and `common`/`d3d11`/`d3d12`/`vulkan`/`validation` moved under `rhi/`; `Engine/` moved to `include/engine/` & `src/engine/` with `Base.h` merged into `engine.h` and `entry-point.h` kept separate; `premake5 amalgamate` now also generates standalone `Libs/core.h` (`Libs/nvrhi.h` includes it).
+  - *Checks:* `Scripts\generate.bat build --config=Debug` builds all 5 exes; `FeatureTest.exe -quiet` exits `0`; user confirmed builds and runs.
 - **Tiny2D `CircleAttributes`/`BoxAttributes` & `BeginMarker` `StringView` (done, user confirmed builds & runs):** `CircleAttributes` and `BoxAttributes` are plain structs with `GetInstanceName<T>()` / `GetInstanceAttributes<T>()` template specializations returning `StringView` and `Slice<const RHI::VertexAttributeDesc>`; `RHI::BeginMarker` and `ScopedMarker` now take `StringView` (explicit length passed to `MultiByteToWideChar`).
   - *Checks:* `Scripts\generate.bat build --config=Debug` passes; user confirmed builds and runs.
-- **`m_` prefix removed from `src/d3d11/` and `utils` (done, user confirmed builds & runs):** members are now plain `camelBack`.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes; user confirmed builds and runs.
-- **Context and FormatOut methods to free functions (done, user confirmed builds & runs):** `Context::errorf` is now `ContextErrorf`; `FormatOut` methods are now `FormatPut`, `FormatFill`, `FormatWrite`; unused `Core::ScopedBuffer` deleted.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes; old and new formatter output matched on Linux; user confirmed builds and runs.
 
 ## 7. Remaining backlog (outside arena plan)
 
@@ -185,7 +186,7 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 - Vulkan backend: move to new NVRHI API and off GLFW once `r2`/`r3` supports Vulkan. D3D12/Vulkan also need `inline` definitions checked (like D3D11 had in step 54) and `String`, `formatString`, `Array` and `HashMap` must be replaced when ported.
 - `Tiny2D`: sprites (recommended: 16-slot texture array + `switch` in `main_ps`) and text (`msdf-atlas-gen` or another glyph source) still unported behind `ENABLE_TINY2D_SPRITE` / `ENABLE_TINY2D_TEXT`.
 - NVRHI D3D11 `writeBuffer` uses `D3D11_MAP_WRITE` for partial writes to `CpuAccessMode::Write` buffers (invalid for dynamic buffers; found in step 54, not fixed).
-- Code that still uses the removed `String`, `formatString`, `Array` or `HashMap` and does not build: `src/d3d12`, `src/vulkan`, `src/common/state-tracking.*`, the Vulkan fields in `Engine/Core.h`, `VulkanDeviceManager.cpp`, and `DX12SwapChain` in `WindowsPlatform.cpp`.
+- Code that still uses the removed `String`, `formatString`, `Array` or `HashMap` and does not build: `src/rhi/d3d12`, `src/rhi/vulkan`, `src/rhi/common/state-tracking.*`, the Vulkan fields in `include/engine/engine.h`, `src/engine/vulkan-device-manager.cpp`, and `DX12SwapChain` in `src/engine/platform-windows.cpp`.
 - Optional / undecided: `Mutex` using `SRWLOCK` on Windows; high-resolution waitable timer for frame limiter.
 
 ### Struct methods → free functions
