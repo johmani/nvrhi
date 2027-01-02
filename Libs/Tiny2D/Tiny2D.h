@@ -821,6 +821,12 @@ struct spriteAttributes
 };
 #endif
 
+template <typename T>
+StringView GetInstanceName();
+
+template <typename T>
+Slice<const RHI::VertexAttributeDesc> GetInstanceAttributes();
+
 struct CircleAttributes
 {
 	Math::float3 position;
@@ -828,22 +834,24 @@ struct CircleAttributes
 	Math::quat rotation;
 	Math::float4 color;
 	float thickness;
-
-	static const char* GetName() { return "Circles"; }
-
-	static RHI::InputLayoutHandle CreateInputLayout(RHI::Device* device, RHI::Shader* vertexShader)
-	{
-		const RHI::VertexAttributeDesc attributes[] = {
-			{ "POSITION",	 RHI::Format_RGB32_FLOAT,   1, 0, offsetof(CircleAttributes, position),	sizeof(CircleAttributes), true },
-			{ "RADIUS",		 RHI::Format_R32_FLOAT,     1, 0, offsetof(CircleAttributes, radius),	sizeof(CircleAttributes), true },
-			{ "ROTATION",	 RHI::Format_RGBA32_FLOAT,  1, 0, offsetof(CircleAttributes, rotation),	sizeof(CircleAttributes), true },
-			{ "COLOR",       RHI::Format_RGBA32_FLOAT,  1, 0, offsetof(CircleAttributes, color),		sizeof(CircleAttributes), true },
-			{ "THICKNESS",   RHI::Format_R32_FLOAT,     1, 0, offsetof(CircleAttributes, thickness), sizeof(CircleAttributes), true },
-		};
-
-		return RHI::CreateInputLayout(device, attributes, 5, vertexShader);
-	}
 };
+
+template <>
+inline StringView GetInstanceName<CircleAttributes>() { return "Circles"; }
+
+template <>
+inline Slice<const RHI::VertexAttributeDesc> GetInstanceAttributes<CircleAttributes>()
+{
+	static const RHI::VertexAttributeDesc attributes[] = {
+		{ "POSITION",	 RHI::Format_RGB32_FLOAT,   1, 0, offsetof(CircleAttributes, position),	sizeof(CircleAttributes), true },
+		{ "RADIUS",		 RHI::Format_R32_FLOAT,     1, 0, offsetof(CircleAttributes, radius),	sizeof(CircleAttributes), true },
+		{ "ROTATION",	 RHI::Format_RGBA32_FLOAT,  1, 0, offsetof(CircleAttributes, rotation),	sizeof(CircleAttributes), true },
+		{ "COLOR",       RHI::Format_RGBA32_FLOAT,  1, 0, offsetof(CircleAttributes, color),		sizeof(CircleAttributes), true },
+		{ "THICKNESS",   RHI::Format_R32_FLOAT,     1, 0, offsetof(CircleAttributes, thickness), sizeof(CircleAttributes), true },
+	};
+
+	return Slice<const RHI::VertexAttributeDesc>(attributes);
+}
 
 #if defined(ENABLE_TINY2D_TEXT)
 struct TextAttributes
@@ -889,21 +897,23 @@ struct BoxAttributes
 	Math::quat rotation;
 	Math::float3 scale;
 	Math::float4 color;
-
-	static const char* GetName() { return "Boxes"; }
-
-	static RHI::InputLayoutHandle CreateInputLayout(RHI::Device* device, RHI::Shader* vertexShader)
-	{
-		const RHI::VertexAttributeDesc attributes[] = {
-			{ "POSITION", RHI::Format_RGB32_FLOAT,  1, 0, offsetof(BoxAttributes, position), sizeof(BoxAttributes), true  },
-			{ "ROTATION", RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(BoxAttributes, rotation), sizeof(BoxAttributes), true  },
-			{ "SCALE",	  RHI::Format_RGB32_FLOAT,  1, 0, offsetof(BoxAttributes, scale),    sizeof(BoxAttributes), true  },
-			{ "COLOR",    RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(BoxAttributes, color),    sizeof(BoxAttributes), true  },
-		};
-
-		return RHI::CreateInputLayout(device, attributes, 4, vertexShader);
-	}
 };
+
+template <>
+inline StringView GetInstanceName<BoxAttributes>() { return "Boxes"; }
+
+template <>
+inline Slice<const RHI::VertexAttributeDesc> GetInstanceAttributes<BoxAttributes>()
+{
+	static const RHI::VertexAttributeDesc attributes[] = {
+		{ "POSITION", RHI::Format_RGB32_FLOAT,  1, 0, offsetof(BoxAttributes, position), sizeof(BoxAttributes), true  },
+		{ "ROTATION", RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(BoxAttributes, rotation), sizeof(BoxAttributes), true  },
+		{ "SCALE",	  RHI::Format_RGB32_FLOAT,  1, 0, offsetof(BoxAttributes, scale),    sizeof(BoxAttributes), true  },
+		{ "COLOR",    RHI::Format_RGBA32_FLOAT, 1, 0, offsetof(BoxAttributes, color),    sizeof(BoxAttributes), true  },
+	};
+
+	return Slice<const RHI::VertexAttributeDesc>(attributes);
+}
 
 template<typename T>
 struct InstancedPass
@@ -935,7 +945,8 @@ void InstancedPassInit(InstancedPass<T>& pass, RHI::Device* pDevice, RHI::Shader
 
 	// vertex input
 	{
-		pass.inputLayout = T::CreateInputLayout(pass.device, vertexShader);
+		Slice<const RHI::VertexAttributeDesc> attributes = GetInstanceAttributes<T>();
+		pass.inputLayout = RHI::CreateInputLayout(pass.device, attributes.data, (uint32)attributes.count, vertexShader);
 	}
 	
 	// vertex buffer
@@ -944,7 +955,7 @@ void InstancedPassInit(InstancedPass<T>& pass, RHI::Device* pDevice, RHI::Shader
 		RHI::BufferDesc instanceBufferDesc;
 		instanceBufferDesc.byteSize = byteSize;
 		instanceBufferDesc.isVertexBuffer = true;
-		instanceBufferDesc.debugName = T::GetName();
+		instanceBufferDesc.debugName = GetInstanceName<T>();
 		instanceBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
 		instanceBufferDesc.keepInitialState = true;
 		pass.instanceBuffer = RHI::CreateBuffer(pass.device, instanceBufferDesc);
@@ -960,16 +971,17 @@ template<typename T>
 void InstancedPassResizeBuffer(InstancedPass<T>& pass, uint32 size = 0)
 {
 	auto prevMaxQuadCount = pass.maxInstanceCount;
+	StringView name = GetInstanceName<T>();
 
 	pass.maxInstanceCount = size ? size : pass.maxInstanceCount * 2;
 
-	LOG_INFO("resize maxInstanceCount %s %u -> %u", T::GetName(), prevMaxQuadCount, pass.maxInstanceCount);
+	LOG_INFO("resize maxInstanceCount %.*s %u -> %u", (int)name.size, name.data, prevMaxQuadCount, pass.maxInstanceCount);
 
 	const size_t byteSize = sizeof(T) * pass.maxInstanceCount;
 	RHI::BufferDesc instanceBufferDesc;
 	instanceBufferDesc.byteSize = byteSize;
 	instanceBufferDesc.isVertexBuffer = true;
-	instanceBufferDesc.debugName = T::GetName();
+	instanceBufferDesc.debugName = name;
 	instanceBufferDesc.initialState = RHI::ResourceStates_VertexBuffer;
 	instanceBufferDesc.keepInitialState = true;
 
@@ -1068,7 +1080,7 @@ void InstancedPassEnd(
 		state.framebuffer = fb;
 		RHI::AddViewportAndScissorRect(state.viewport, RHI::GetViewport(fbInfo));
 
-		RHI::BeginMarker(commandList, T::GetName());
+		RHI::BeginMarker(commandList, GetInstanceName<T>());
 		{
 			state.bindings = { bindings };
 			state.vertexBuffers = { { .buffer = pass.instanceBuffer.Get(), .slot = 0, .offset = 0 } };

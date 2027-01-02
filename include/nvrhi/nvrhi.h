@@ -3152,7 +3152,7 @@ namespace RHI
     // - DX11: Maps to ID3DUserDefinedAnnotation::BeginEvent.
     // - DX12: Maps to PIXBeginEvent.
     // - Vulkan: Maps to cmdBeginDebugUtilsLabelEXT or cmdDebugMarkerBeginEXT.
-    void BeginMarker(CommandList* commandList, const char* name);
+    void BeginMarker(CommandList* commandList, StringView name);
 
     // Places a debug marker denoting the end of a range of commands in the command list.
     // - DX11: Maps to ID3DUserDefinedAnnotation::EndEvent.

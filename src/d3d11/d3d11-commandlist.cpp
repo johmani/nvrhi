@@ -129,12 +129,13 @@ namespace RHI
         commandList->numUAVOverlapCommands = max(0, commandList->numUAVOverlapCommands - 1);
     }
 
-    void BeginMarker(CommandList* commandList, const char* name)
+    void BeginMarker(CommandList* commandList, StringView name)
     {
         if (commandList->userDefinedAnnotation)
         {
             wchar_t bufW[1024] = {};
-            MultiByteToWideChar(CP_UTF8, 0, name, -1, bufW, ARRAYSIZE(bufW) - 1);
+            if (name.size > 0)
+                MultiByteToWideChar(CP_UTF8, 0, name.data, (int)name.size, bufW, ARRAYSIZE(bufW) - 1);
 
             commandList->userDefinedAnnotation->BeginEvent(bufW);
         }

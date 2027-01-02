@@ -396,6 +396,37 @@ static void TestDescStrings(RHI::Device* dev)
     Check("binding layout keeps bindings", RHI::GetDesc(bindingLayout.Get())->bindings[0].slot == 0);
 }
 
+static void TestMarkers(RHI::Device* dev)
+{
+    RHI::CommandListHandle cmd = RHI::CreateCommandList(dev);
+    RHI::Open(cmd.Get());
+
+    const char backing[] = "prefix-MARKER-suffix";
+    StringView slice(backing + 7, 6); // non-null-terminated "MARKER"
+
+    RHI::BeginMarker(cmd.Get(), "literal");
+    RHI::EndMarker(cmd.Get());
+
+    RHI::BeginMarker(cmd.Get(), StringView{});
+    RHI::EndMarker(cmd.Get());
+
+    RHI::BeginMarker(cmd.Get(), slice);
+    RHI::EndMarker(cmd.Get());
+
+    {
+        RHI::Utils::ScopedMarker scopedSlice(cmd.Get(), slice);
+        RHI::Utils::ScopedMarker scopedLiteral(cmd.Get(), "scoped");
+    }
+
+    char longMarker[1200];
+    memset(longMarker, 'm', sizeof(longMarker));
+    RHI::BeginMarker(cmd.Get(), StringView(longMarker, sizeof(longMarker)));
+    RHI::EndMarker(cmd.Get());
+
+    RHI::Close(cmd.Get());
+    Check("markers accept StringView (literal, empty, slice, long)", true);
+}
+
 // A binding set must keep its resources alive after the handles are gone.
 // The counts are always 0 when NDEBUG is defined.
 static void TestLifetimes(RHI::Device* dev)
@@ -822,6 +853,7 @@ Core::ApplicationContext* Core::CreateApplication(Core::ApplicationCommandLineAr
         RunTests(dev.Get());
         TestLifetimes(dev.Get());
         TestDescStrings(dev.Get());
+        TestMarkers(dev.Get());
         TestArena();
         TestContainers();
         TestEngine();

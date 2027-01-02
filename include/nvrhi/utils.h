@@ -129,12 +129,12 @@ namespace RHI::Utils
     struct ScopedMarker
     {
         CommandList* commandList;
-        ScopedMarker(CommandList* commandList, const char* markerName) : commandList(commandList)
+        ScopedMarker(CommandList* commandList, StringView markerName) : commandList(commandList)
         {
             BeginMarker(commandList, markerName);
         }
 
-        ScopedMarker(CommandListHandle* commandList, const char* markerName) :
+        ScopedMarker(CommandListHandle* commandList, StringView markerName) :
             ScopedMarker(commandList->Get(), markerName)
         {}
 

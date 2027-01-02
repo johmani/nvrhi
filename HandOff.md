@@ -40,6 +40,7 @@ Port the engine and NVRHI to a single-header, DX11-first C-style C++ codebase wi
 
 ### Code style
 - `std` and CRT are banned in new code (including disabled code). `std::initializer_list` stays.
+- Prefer `core.h` types and helpers (`StringView`, `Slice`, `Arena`, etc.) over raw C equivalents; null-terminate only at OS boundaries.
 - Types, functions, methods, namespaces: `PascalCase` (acronyms stay uppercase).
 - Locals, parameters, struct members: `camelBack`, no prefix.
 - Globals `g_`, statics `s_`, constants `c_`, each followed by `PascalCase`. Macros `UPPER_CASE`.
@@ -170,12 +171,12 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 
 ## 6. Recent steps & testing status (last 3 only)
 
-- **`m_` prefix removed from `src/d3d11/` and `utils` (needs Windows build & run):** members are now plain `camelBack`.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes.
-- **Context and FormatOut methods to free functions (needs Windows build & run):** `Context::errorf` is now `ContextErrorf`; `FormatOut` methods are now `FormatPut`, `FormatFill`, `FormatWrite`; unused `Core::ScopedBuffer` deleted.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes before and after; old and new formatter output matched on Linux.
-- **D3D11 backend methods to free functions (done, user confirmed builds & runs):** object first, PascalCase names (`GetSRV`, `GetBlendState`, `BindGraphicsPipeline`), plus `ViewCacheGet` and `ContextError`.
-  - *Checks:* `sandbox-check.sh` (syntax only) passes; NVAPI blocks are not compiled by it.
+- **Tiny2D `CircleAttributes`/`BoxAttributes` & `BeginMarker` `StringView` (done, user confirmed builds & runs):** `CircleAttributes` and `BoxAttributes` are plain structs with `GetInstanceName<T>()` / `GetInstanceAttributes<T>()` template specializations returning `StringView` and `Slice<const RHI::VertexAttributeDesc>`; `RHI::BeginMarker` and `ScopedMarker` now take `StringView` (explicit length passed to `MultiByteToWideChar`).
+  - *Checks:* `Scripts\generate.bat build --config=Debug` passes; user confirmed builds and runs.
+- **`m_` prefix removed from `src/d3d11/` and `utils` (done, user confirmed builds & runs):** members are now plain `camelBack`.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes; user confirmed builds and runs.
+- **Context and FormatOut methods to free functions (done, user confirmed builds & runs):** `Context::errorf` is now `ContextErrorf`; `FormatOut` methods are now `FormatPut`, `FormatFill`, `FormatWrite`; unused `Core::ScopedBuffer` deleted.
+  - *Checks:* `sandbox-check.sh` (syntax only) passes; old and new formatter output matched on Linux; user confirmed builds and runs.
 
 ## 7. Remaining backlog (outside arena plan)
 
@@ -190,9 +191,9 @@ Steps 1–54 (engine port, D3D11 `inline` fix, `Tiny2D` + `Camera.h`, `offsetof`
 ### Struct methods → free functions
 Keep C++-forced members (ctors/dtors, `=` / `[]` / `()` / `->` / conversion operators, `begin`/`end` for range-`for`, and RAII scope guards such as `LockGuard`, `ArenaScope`, `ScopedMarker`, `CPUScope`, `GPUScope`, `Window`). Use short, natural English names (matching `Window`: `InitWindow`, `DestroyWindow`, `SetWindowTitle`) and pass non-null structs by reference (`Timer&` / `const Timer&`, `FileWatcher&`, etc.).
 
-All listed structs are converted and confirmed, except `Context` and `FormatOut`, which awaits a Windows build. The example layers' non-hook helpers are still members (undecided).
+All listed structs are converted and confirmed. The example layers' non-hook helpers are still members (undecided).
 
-Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`. `DX12SwapChain` waits for the DX12 port, `DescriptorTableManager` for the Tiny2D sprite/text port. The Tiny2D attribute structs keep their static members (`InstancedPass<T>` picks them through `T::`).
+Stays as members: `Layer` hooks, `DX12DeviceManager`, `NotificationClient` (COM), `RefCountPtr`, `ComPtr`. `DX12SwapChain` waits for the DX12 port, `DescriptorTableManager` for the Tiny2D sprite/text port.
 
 ## 8. Open limits & risks
 
